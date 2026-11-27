@@ -1,9 +1,10 @@
-import { Component, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Component, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./yearReview.css";
 import { MONTHS, calcFlightTimes, parseHHMM, toHHMM } from "./logbookCalculations";
 import { getCoords } from "./airportCoords";
 import { computeYearStats, EARTH_KM, KM_PER_NM, MOON_KM, ROUND_KM } from "./yearStats.js";
 import { FLIGHT_MS, makeFlight } from "./moonFlight.js";
+import { ORBIT, TAU, lapRings, orbitMs, orbitPoint, orbitState } from "./earthOrbit.js";
 
 // Year in Review: a collapsible summary of a finished year, shown under the Annual Overview table.
 // Colours: more = further along a scale (blue to teal in the dark theme); Earth, Moon and time each have their own hue.
@@ -44,19 +45,6 @@ const SectHead = ({ label, value, color }) => (
   <div className="yir-sect-h"><span className="yir-lbl">{label}</span><span className="v" style={{ color }}>{value}</span></div>
 );
 
-function EarthRuler({ laps, scale }) {
-  const segs = Math.max(1, Math.ceil(laps));
-  return (
-    <div className="yir-sect">
-      <SectHead label="Around the Earth" value={`${laps.toFixed(1)} ×`} color="var(--yir-hi)" />
-      <div className="yir-seg" aria-hidden="true">
-        {Array.from({ length: segs }, (_, i) => <i key={i}><b style={{ width: `${Math.max(0, Math.min(1, laps - i)) * 100}%`, background: scale(segs > 1 ? i / (segs - 1) : 1) }} /></i>)}
-      </div>
-      <span className="yir-sub">each segment = 1 lap · {nf(EARTH_KM)} km</span>
-    </div>
-  );
-}
-
 function YearRuler({ year, blockDays, share, daysInYear }) {
   const dim = [31, daysInYear === 366 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   let cum = 0;
@@ -73,28 +61,108 @@ function YearRuler({ year, blockDays, share, daysInYear }) {
   );
 }
 
-// ── the Moon flight: a capsule leaves the far side of the Earth, flies to the Moon, round it and home as far as the year's distance goes ──
-const PATH_O = "M18 70 C8 40 40 22 100 30 C160 38 250 50 300 50", PATH_A = "M300 50 A20 20 0 0 1 300 90", PATH_B = "M300 90 C250 90 130 132 54 82";
+// ── the two animations ──
+// Both play once their card is on screen (the section sits below a long table), Replay plays again at once, and a finished
+// picture shows instead when animations are off or the device asks for reduced motion.
+// build(root) returns { draw(t), ms }: draw(t) shows the scene t ms into the animation.
+function usePlayOnView(animate, build) {
+  const root = useRef(null), [run, setRun] = useState(0);
+  const still = !animate || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useLayoutEffect(() => {
+    const a = build(root.current);
+    if (!a) return;
+    if (still) { a.draw(Infinity); return; }
+    a.draw(0);
+    let raf = 0, io = null;
+    const play = () => {
+      const t0 = performance.now();
+      const tick = now => { const t = Math.max(0, Math.min(a.ms, now - t0)); a.draw(t); if (t < a.ms) raf = requestAnimationFrame(tick); };
+      raf = requestAnimationFrame(tick);
+    };
+    if (run > 0 || typeof IntersectionObserver !== "function") play();
+    else { io = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { io.disconnect(); play(); } }, { threshold: 0.6 }); io.observe(root.current); }
+    return () => { cancelAnimationFrame(raf); if (io) io.disconnect(); };
+  }, [still, run, build]);
+  return { root, still, replay: () => setRun(r => r + 1) };
+}
+
 const STARS = (() => {   // the same star field every time
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  return Array.from({ length: 46 }, () => ({ x: rnd() * 340, y: rnd() * 140, r: 0.4 + rnd() * 0.9, o: 0.25 + rnd() * 0.6 }));
+  return Array.from({ length: 52 }, () => ({ x: rnd() * 340, y: rnd() * 160, r: 0.4 + rnd() * 0.9, o: 0.25 + rnd() * 0.6 }));
 })();
+const Sky = ({ h, label, children }) => (
+  <svg className="yir-sky" viewBox={`0 0 340 ${h}`} role="img" aria-label={label}>
+    <rect width="340" height={h} rx="6" fill="#070b18" />
+    {STARS.map((s, i) => <circle key={i} cx={s.x.toFixed(1)} cy={s.y.toFixed(1)} r={s.r.toFixed(1)} fill="#fff" opacity={s.o.toFixed(2)} />)}
+    {children}
+  </svg>
+);
 const Globe = ({ cx, cy, r, children }) => <g transform={`translate(${cx - r} ${cy - r}) scale(${r / 12})`}>{children}</g>;
 const EarthArt = () => <><circle cx="12" cy="12" r="11" fill="#2f6fbd" /><path d="M6 8c2-2 5-2 6 0s-1 4-3 4-4 0-3-4zM14 14c2-1 5 0 5 2s-3 4-5 3-1-4 0-5z" fill="#3fbf8a" /></>;
 const MoonArt = () => <><circle cx="12" cy="12" r="11" fill="#c9cfe0" /><circle cx="8" cy="9" r="2.4" fill="#9aa3bf" /><circle cx="15" cy="15" r="3" fill="#9aa3bf" /><circle cx="16" cy="7.5" r="1.4" fill="#9aa3bf" /></>;
+const Odo = ({ still, onReplay }) => (
+  <div className="yir-odo">
+    <span className="yir-chip" data-n="stat" />
+    <span className="yir-km" data-n="km" />
+    {!still && <button className="yir-replay" type="button" onClick={onReplay}>↻ REPLAY</button>}
+  </div>
+);
+
+// ── Around the Earth: an airliner spirals outwards round a tilted Earth, one ring per lap ──
+const PLANE = "M8 0 L3 -1 L0 -7 L-2 -7 L-1 -1 L-5 -1 L-6.5 -3.5 L-7.5 -3.5 L-6.8 0 L-7.5 3.5 L-6.5 3.5 L-5 1 L-1 1 L-2 7 L0 7 L3 1 Z";
+const Airliner = ({ n }) => <path data-n={n} d={PLANE} fill="#e8ecf5" stroke="#0a1020" strokeWidth="0.4" />;
+const DARK_SCALE = makeScale(STOPS.dark);   // the sky is dark in both themes, so the rings always use the dark colours
+
+function EarthOrbit({ laps, animate }) {
+  const rings = useMemo(() => lapRings(laps), [laps]);
+  const uid = useId().replace(/\W/g, "");
+  const build = useCallback(root => {
+    const q = n => root.querySelector(`[data-n="${n}"]`);
+    const front = q("front"), back = q("back"), stat = q("stat"), km = q("km"), trails = rings.map((_, i) => q(`lap${i}`));
+    const draw = t => {
+      const { angle, lap, done } = orbitState(t, laps);
+      rings.forEach((r, i) => trails[i].setAttribute("stroke-dasharray", `${Math.max(0, Math.min(1, (angle - r.a0) / (r.a1 - r.a0))) * 100} 100`));
+      const [x, y, depth] = orbitPoint(angle, laps), [x1, y1] = orbitPoint(angle + 0.02, laps), [x0, y0] = orbitPoint(angle - 0.02, laps);
+      const at = s => `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI).toFixed(1)}) scale(${s})`;
+      front.setAttribute("transform", at(1.15)); front.setAttribute("visibility", depth > 0 ? "visible" : "hidden");
+      back.setAttribute("transform", at(0.8)); back.setAttribute("visibility", depth > 0 ? "hidden" : "visible");
+      stat.textContent = done ? "LAPS COMPLETE" : `LAP ${lap} OF ${Math.ceil(laps)}`;
+      km.textContent = `${nf(angle / TAU * EARTH_KM)} km`;
+    };
+    return { draw, ms: orbitMs(laps) };
+  }, [rings, laps]);
+  const { root, still, replay } = usePlayOnView(animate, build);
+  const { cx, cy, h, tilt } = ORBIT;
+
+  return (
+    <div ref={root}>
+      <Sky h={h} label={`Animation of an airliner flying ${laps.toFixed(1)} laps round the Earth`}>
+        <defs><clipPath id={`front${uid}`}><rect x="0" y={cy} width="340" height={h} transform={`rotate(${tilt * 180 / Math.PI} ${cx} ${cy})`} /></clipPath></defs>
+        <circle cx={cx} cy={cy} r="40" fill="rgba(79,195,247,0.12)" />
+        <g opacity="0.45"><g id={`trail${uid}`}>
+          {rings.map((r, i) => <path key={i} data-n={`lap${i}`} d={r.d} fill="none" stroke={DARK_SCALE(rings.length > 1 ? i / (rings.length - 1) : 1)} strokeWidth="1.6" strokeLinecap="round" pathLength="100" strokeDasharray="0 100" />)}
+        </g></g>
+        <Airliner n="back" />
+        <Globe cx={cx} cy={cy} r={31}><EarthArt /></Globe>
+        <use href={`#trail${uid}`} clipPath={`url(#front${uid})`} />
+        <Airliner n="front" />
+      </Sky>
+      <Odo still={still} onReplay={replay} />
+    </div>
+  );
+}
+
+// ── the Moon flight: a capsule leaves the far side of the Earth, flies to the Moon, round it and home as far as the year's distance goes ──
+const PATH_O = "M18 70 C8 40 40 22 100 30 C160 38 250 50 300 50", PATH_A = "M300 50 A20 20 0 0 1 300 90", PATH_B = "M300 90 C250 90 130 132 54 82";
 
 function MoonFlight({ km, animate }) {
-  const root = useRef(null), [run, setRun] = useState(0);
-  const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const still = !animate || reduce;
-
-  useLayoutEffect(() => {
-    const q = n => root.current.querySelector(`[data-n="${n}"]`);
+  const build = useCallback(root => {
+    const q = n => root.querySelector(`[data-n="${n}"]`);
     const e = Object.fromEntries(["po", "pa", "pb", "to", "ta", "tb", "ship", "flame", "ring", "stat", "km"].map(n => [n, q(n)]));
     const seg = { o: e.po, a: e.pa, b: e.pb }, tr = { o: e.to, a: e.ta, b: e.tb };
     const len = { o: seg.o.getTotalLength(), a: seg.a.getTotalLength(), b: seg.b.getTotalLength() };
-    if (!len.o) return;
+    if (!len.o) return null;
     const fl = makeFlight(len.o, len.a, len.b, km);
     const draw = t => {
       const st = fl(t), k = st.k, s = st.u * len[k];
@@ -109,25 +177,13 @@ function MoonFlight({ km, animate }) {
       e.stat.textContent = st.stat;
       e.km.textContent = `${nf(st.km)} km`;
     };
-    if (still) { draw(Infinity); return; }
-    draw(0);
-    let raf = 0, io = null;
-    const play = () => {
-      const t0 = performance.now();
-      const tick = now => { const t = Math.max(0, Math.min(FLIGHT_MS, now - t0)); draw(t); if (t < FLIGHT_MS) raf = requestAnimationFrame(tick); };
-      raf = requestAnimationFrame(tick);
-    };
-    // First play waits until the card is on screen (the section sits below a long table); Replay starts at once.
-    if (run > 0 || typeof IntersectionObserver !== "function") play();
-    else { io = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { io.disconnect(); play(); } }, { threshold: 0.6 }); io.observe(root.current); }
-    return () => { cancelAnimationFrame(raf); if (io) io.disconnect(); };
-  }, [km, still, run]);
+    return { draw, ms: FLIGHT_MS };
+  }, [km]);
+  const { root, still, replay } = usePlayOnView(animate, build);
 
   return (
     <div ref={root}>
-      <svg className="yir-sky" viewBox="0 0 340 140" role="img" aria-label={`Animation of a capsule flying to the Moon and back, ${nf(km)} kilometres in total`}>
-        <rect width="340" height="140" rx="6" fill="#070b18" />
-        {STARS.map((s, i) => <circle key={i} cx={s.x.toFixed(1)} cy={s.y.toFixed(1)} r={s.r.toFixed(1)} fill="#fff" opacity={s.o.toFixed(2)} />)}
+      <Sky h={140} label={`Animation of a capsule flying to the Moon and back, ${nf(km)} kilometres in total`}>
         <circle cx="36" cy="72" r="22" fill="rgba(79,195,247,0.12)" />
         <Globe cx={36} cy={72} r={18}><EarthArt /></Globe>
         <Globe cx={300} cy={70} r={9}><MoonArt /></Globe>
@@ -145,12 +201,8 @@ function MoonFlight({ km, animate }) {
           <rect x="-6" y="-6.6" width="5" height="2" fill="#3B8DFF" /><rect x="-6" y="4.6" width="5" height="2" fill="#3B8DFF" />
           <path d="M0 -3 L7.5 -1.5 L7.5 1.5 L0 3 Z" fill="#e8ecf5" /><circle cx="3.6" cy="0" r="0.9" fill="#3B8DFF" />
         </g>
-      </svg>
-      <div className="yir-odo">
-        <span className="yir-chip" data-n="stat" />
-        <span className="yir-km" data-n="km" />
-        {!still && <button className="yir-replay" type="button" onClick={() => setRun(r => r + 1)}>↻ REPLAY</button>}
-      </div>
+      </Sky>
+      <Odo still={still} onReplay={replay} />
     </div>
   );
 }
@@ -221,7 +273,11 @@ function Section({ data, year, settings }) {
                   <span className="yir-lbl">Distance flown</span>
                   <span className="yir-big" style={{ color: "var(--yir-mid)" }}>{nf(f.nm)}<small>NM</small></span>
                   <span className="yir-sub">{nf(st.km)} km · straight-line (great-circle) between airports</span>
-                  <EarthRuler laps={f.laps} scale={scale} />
+                  <div className="yir-sect">
+                    <SectHead label="Around the Earth" value={`${f.laps.toFixed(1)} ×`} color="var(--yir-hi)" />
+                    <EarthOrbit laps={f.laps} animate={settings.animEnabled !== false} />
+                    <span className="yir-sub">each ring = 1 lap · {nf(EARTH_KM)} km round the equator</span>
+                  </div>
                   <div className="yir-sect">
                     <SectHead label="To the Moon and back" value={`${f.moonTrips.toFixed(1)} ×`} color="var(--yir-sh)" />
                     <MoonFlight km={st.km} animate={settings.animEnabled !== false} />

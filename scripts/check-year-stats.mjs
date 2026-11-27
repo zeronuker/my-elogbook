@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { computeYearStats, daysInYear, KM_PER_NM, EARTH_KM, MOON_KM, ROUND_KM } from "../src/yearStats.js";
 import { greatCircleKm } from "../src/routeMapStats.js";
 import { makeFlight, FLIGHT_MS } from "../src/moonFlight.js";
+import { ORBIT, TAU, ringStep, orbitMs, orbitPoint, lapRings, orbitState } from "../src/earthOrbit.js";
 
 let passed = 0;
 const check = (name, fn) => {
@@ -157,6 +158,51 @@ check("flight: more than one round trip ends back home with the real total", () 
   assert.ok(Math.abs(z.u - 1) < 1e-9);
   assert.ok(Math.abs(z.km - 1000000) < 1e-6);
   assert.equal(z.stat, "YEAR END · BACK HOME");
+});
+
+// ── Around the Earth orbit ──
+const dist = p => Math.hypot(p[0] - ORBIT.cx, p[1] - ORBIT.cy);
+
+check("orbit: starts clear of the Earth and each lap sits one ring further out", () => {
+  assert.ok(dist(orbitPoint(0, 4.6)) >= 40, "clear of the globe");
+  assert.ok(Math.abs(dist(orbitPoint(TAU, 4.6)) - dist(orbitPoint(0, 4.6)) - ringStep(4.6)) < 1e-9);
+  assert.ok(ringStep(23.2) < ringStep(4.6) && ringStep(1) === 8, "a big year gets thinner rings");
+});
+
+check("orbit: in front of the Earth for half of each lap, behind for the other half", () => {
+  assert.ok(orbitPoint(Math.PI / 2, 4.6)[2] > 0);
+  assert.ok(orbitPoint(3 * Math.PI / 2, 4.6)[2] < 0);
+  assert.ok(orbitPoint(TAU + Math.PI / 2, 4.6)[2] > 0);
+});
+
+check("orbit: one ring per lap, the last one partial, and the rings join up", () => {
+  const r = lapRings(4.6);
+  assert.equal(r.length, 5);
+  assert.deepEqual(r.map(x => x.a0), [0, 1, 2, 3, 4].map(i => i * TAU));
+  assert.ok(Math.abs(r[4].a1 - 4.6 * TAU) < 1e-9);
+  const full = lapRings(3), p = orbitPoint(TAU, 3);
+  assert.ok(full[0].d.startsWith("M") && full[0].d.endsWith(`L${p[0].toFixed(1)} ${p[1].toFixed(1)}`));
+  assert.ok(full[1].d.startsWith(`M${p[0].toFixed(1)} ${p[1].toFixed(1)}`));
+  assert.equal(lapRings(0.4).length, 1);
+});
+
+check("orbit: takes longer for more laps, up to 9 s, and stops on the year's last lap", () => {
+  assert.ok(orbitMs(2.3) < orbitMs(4.6) && orbitMs(4.6) < orbitMs(13.9));
+  assert.equal(orbitMs(100), 9000);
+  const a = orbitState(0, 4.6), z = orbitState(orbitMs(4.6), 4.6);
+  assert.deepEqual([a.angle, a.lap, a.done], [0, 1, false]);
+  assert.ok(Math.abs(z.angle - 4.6 * TAU) < 1e-9);
+  assert.deepEqual([z.lap, z.done], [5, true]);
+  assert.equal(orbitState(Infinity, 0.4).lap, 1);
+  assert.equal(orbitState(-300, 4.6).angle, 0);
+});
+
+check("orbit: smooth, never going backwards", () => {
+  const ms = orbitMs(4.6), s = Array.from({ length: Math.floor(ms / 16) }, (_, i) => orbitState(i * 16, 4.6).angle);
+  const steps = s.slice(1).map((x, i) => x - s[i]);
+  assert.ok(steps.every(d => d >= 0));
+  const maxStep = Math.max(...steps), maxJerk = Math.max(...steps.slice(1).map((d, i) => Math.abs(d - steps[i])));
+  assert.ok(maxJerk < 0.04 * maxStep, `speed changes by ${(maxJerk / maxStep * 100).toFixed(1)}% in one frame`);
 });
 
 console.log(`\n${passed} checks passed`);
