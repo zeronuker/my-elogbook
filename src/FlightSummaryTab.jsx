@@ -3,6 +3,7 @@ import { MONTHS, YEARS, calcFlightTimes, parseHHMM, toHHMM, makeMonthRows } from
 import { thStyle, thSubStyle, tdStyle } from "./logbookConstants";
 import { useTransitionAnim } from "./useTransitionAnim";
 import DatePicker from "./DatePicker";
+import YearInReview from "./YearInReview";
 
 // Transition order: Annual Overview years in sequence, then Grand Total.
 const SUB_ORDER = [...YEARS.map(y => `annual-${y}`), "grand"];
@@ -265,6 +266,8 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
         <div style={{ fontSize: 12, color: "#3a5a7a", marginTop: 10 }}>
           Click any month row to jump to its logbook page.
         </div>
+        {/* Year in Review shows once the year is over: from 1 Jan at 00:00 on this device. */}
+        {selectedYear < new Date().getFullYear() && <YearInReview data={data} year={selectedYear} settings={settings} />}
       </div>
 
       )}

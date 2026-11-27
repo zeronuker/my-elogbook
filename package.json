@@ -14,7 +14,8 @@
     "brand:icons": "node brand-kit/scripts/generate-brand-icons.mjs",
     "brand:sync": "git submodule update --remote brand-kit && git add brand-kit && git commit -m \"Bump claudeborne-brand-kit\"",
     "check:routemap": "node scripts/check-route-map.mjs",
-    "check:mapview": "node scripts/check-map-view.mjs"
+    "check:mapview": "node scripts/check-map-view.mjs",
+    "check:yearstats": "node scripts/check-year-stats.mjs"
   },
   "dependencies": {
     "@maplibre/maplibre-gl-leaflet": "^0.1.4",

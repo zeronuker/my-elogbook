@@ -1,0 +1,309 @@
+import { Component, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import "./yearReview.css";
+import { MONTHS, calcFlightTimes, parseHHMM, toHHMM } from "./logbookCalculations";
+import { getCoords } from "./airportCoords";
+import { computeYearStats, EARTH_KM, KM_PER_NM, MOON_KM, ROUND_KM } from "./yearStats.js";
+import { FLIGHT_MS, makeFlight } from "./moonFlight.js";
+
+// Year in Review: a collapsible summary of a finished year, shown under the Annual Overview table.
+// Colours: more = further along a scale (blue to teal in the dark theme); Earth, Moon and time each have their own hue.
+const TOKENS = {
+  dark: { "--yir-day": "#f5c542", "--yir-night": "#3B8DFF", "--yir-pm": "#a393ff", "--yir-lo": "#3a5f9e", "--yir-mid": "#4fc3f7", "--yir-hi": "#3FE0C5", "--yir-sh": "#e8ecf5", "--yir-al": "#8a6a1e", "--yir-ah": "#f5c542" },
+  light: { "--yir-day": "#b7860b", "--yir-night": "#2563eb", "--yir-pm": "#6d5be0", "--yir-lo": "#9db8e0", "--yir-mid": "#2a9bd6", "--yir-hi": "#0e9f8a", "--yir-sh": "#3d4666", "--yir-al": "#e8c872", "--yir-ah": "#b7860b" },
+};
+const STOPS = { dark: [[0x3a, 0x5f, 0x9e], [0x4f, 0xc3, 0xf7], [0x3f, 0xe0, 0xc5]], light: [[0x9d, 0xb8, 0xe0], [0x2a, 0x9b, 0xd6], [0x0e, 0x9f, 0x8a]] };
+const makeScale = stops => t => {
+  const x = Math.max(0, Math.min(1, t)) * 2, i = Math.min(1, Math.floor(x)), f = x - i;
+  return `rgb(${stops[i].map((v, k) => Math.round(v + (stops[i + 1][k] - v) * f))})`;
+};
+const nf = n => Math.round(n).toLocaleString("en-US");
+const norm = (v, min, max) => (max === min ? 1 : (v - min) / (max - min));
+const plural = (n, word) => `${nf(n)} ${word}${n === 1 ? "" : "s"}`;
+
+// ── small pieces ──
+function Bars({ rows, fmt, scale }) {
+  const vals = rows.map(r => r[1]), max = Math.max(...vals), min = Math.min(...vals);
+  return (
+    <div className="yir-bars">
+      {rows.map(([n, v]) => (
+        <div className="yir-bar-row" key={n}>
+          <span className="n">{n}</span>
+          <span className="tr"><i style={{ width: `${v / max * 100}%`, background: scale(norm(v, min, max)) }} /></span>
+          <span className="c">{fmt(v)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const Rec = ({ label, route, meta }) => (
+  <div className="yir-rec"><div><div className="yir-lbl">{label}</div><div className="r">{route}</div></div><div className="m">{meta}</div></div>
+);
+
+const SectHead = ({ label, value, color }) => (
+  <div className="yir-sect-h"><span className="yir-lbl">{label}</span><span className="v" style={{ color }}>{value}</span></div>
+);
+
+function EarthRuler({ laps, scale }) {
+  const segs = Math.max(1, Math.ceil(laps));
+  return (
+    <div className="yir-sect">
+      <SectHead label="Around the Earth" value={`${laps.toFixed(1)} ×`} color="var(--yir-hi)" />
+      <div className="yir-seg" aria-hidden="true">
+        {Array.from({ length: segs }, (_, i) => <i key={i}><b style={{ width: `${Math.max(0, Math.min(1, laps - i)) * 100}%`, background: scale(segs > 1 ? i / (segs - 1) : 1) }} /></i>)}
+      </div>
+      <span className="yir-sub">each segment = 1 lap · {nf(EARTH_KM)} km</span>
+    </div>
+  );
+}
+
+function YearRuler({ year, blockDays, share, daysInYear }) {
+  const dim = [31, daysInYear === 366 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  let cum = 0;
+  const marks = dim.map((d, i) => { const mid = (cum + d / 2) / daysInYear * 100; cum += d; return { edge: cum / daysInYear * 100, mid, c: "JFMAMJJASOND"[i] }; });
+  return (
+    <div className="yir-sect">
+      <SectHead label="Block time vs the year" value={`${(share * 100).toFixed(1)}%`} color="var(--yir-ah)" />
+      <div aria-hidden="true">
+        <div className="yir-yt"><b style={{ width: `${share * 100}%` }} />{marks.slice(0, -1).map((m, i) => <i key={i} style={{ left: `${m.edge}%` }} />)}</div>
+        <div className="yir-yml">{marks.map((m, i) => <span key={i} style={{ left: `${m.mid}%` }}>{m.c}</span>)}</div>
+      </div>
+      <span className="yir-sub">{blockDays.toFixed(1)} days of block time out of {daysInYear} in {year} · each divider is a month</span>
+    </div>
+  );
+}
+
+// ── the Moon flight: a capsule leaves the far side of the Earth, flies to the Moon, round it and home as far as the year's distance goes ──
+const PATH_O = "M18 70 C8 40 40 22 100 30 C160 38 250 50 300 50", PATH_A = "M300 50 A20 20 0 0 1 300 90", PATH_B = "M300 90 C250 90 130 132 54 82";
+const STARS = (() => {   // the same star field every time
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  return Array.from({ length: 46 }, () => ({ x: rnd() * 340, y: rnd() * 140, r: 0.4 + rnd() * 0.9, o: 0.25 + rnd() * 0.6 }));
+})();
+const Globe = ({ cx, cy, r, children }) => <g transform={`translate(${cx - r} ${cy - r}) scale(${r / 12})`}>{children}</g>;
+const EarthArt = () => <><circle cx="12" cy="12" r="11" fill="#2f6fbd" /><path d="M6 8c2-2 5-2 6 0s-1 4-3 4-4 0-3-4zM14 14c2-1 5 0 5 2s-3 4-5 3-1-4 0-5z" fill="#3fbf8a" /></>;
+const MoonArt = () => <><circle cx="12" cy="12" r="11" fill="#c9cfe0" /><circle cx="8" cy="9" r="2.4" fill="#9aa3bf" /><circle cx="15" cy="15" r="3" fill="#9aa3bf" /><circle cx="16" cy="7.5" r="1.4" fill="#9aa3bf" /></>;
+
+function MoonFlight({ km, animate }) {
+  const root = useRef(null), [run, setRun] = useState(0);
+  const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = !animate || reduce;
+
+  useLayoutEffect(() => {
+    const q = n => root.current.querySelector(`[data-n="${n}"]`);
+    const e = Object.fromEntries(["po", "pa", "pb", "to", "ta", "tb", "ship", "flame", "ring", "stat", "km"].map(n => [n, q(n)]));
+    const seg = { o: e.po, a: e.pa, b: e.pb }, tr = { o: e.to, a: e.ta, b: e.tb };
+    const len = { o: seg.o.getTotalLength(), a: seg.a.getTotalLength(), b: seg.b.getTotalLength() };
+    if (!len.o) return;
+    const fl = makeFlight(len.o, len.a, len.b, km);
+    const draw = t => {
+      const st = fl(t), k = st.k, s = st.u * len[k];
+      tr.o.setAttribute("stroke-dasharray", `${k === "o" ? s : len.o} 9999`);
+      tr.a.setAttribute("stroke-dasharray", `${k === "o" ? 0 : k === "a" ? s : len.a} 9999`);
+      tr.b.setAttribute("stroke-dasharray", `${k === "b" ? s : 0} 9999`);
+      const path = seg[k], pt = path.getPointAtLength(s), a = path.getPointAtLength(Math.max(0, s - 1)), b = path.getPointAtLength(Math.min(len[k], s + 1));
+      e.ship.setAttribute("transform", `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)}) rotate(${(Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI).toFixed(1)})`);
+      e.flame.setAttribute("visibility", st.flame ? "visible" : "hidden");
+      e.ring.setAttribute("visibility", st.done ? "visible" : "hidden");
+      e.ring.setAttribute("cx", pt.x.toFixed(1)); e.ring.setAttribute("cy", pt.y.toFixed(1));
+      e.stat.textContent = st.stat;
+      e.km.textContent = `${nf(st.km)} km`;
+    };
+    if (still) { draw(Infinity); return; }
+    draw(0);
+    let raf = 0, io = null;
+    const play = () => {
+      const t0 = performance.now();
+      const tick = now => { const t = Math.max(0, Math.min(FLIGHT_MS, now - t0)); draw(t); if (t < FLIGHT_MS) raf = requestAnimationFrame(tick); };
+      raf = requestAnimationFrame(tick);
+    };
+    // First play waits until the card is on screen (the section sits below a long table); Replay starts at once.
+    if (run > 0 || typeof IntersectionObserver !== "function") play();
+    else { io = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { io.disconnect(); play(); } }, { threshold: 0.6 }); io.observe(root.current); }
+    return () => { cancelAnimationFrame(raf); if (io) io.disconnect(); };
+  }, [km, still, run]);
+
+  return (
+    <div ref={root}>
+      <svg className="yir-sky" viewBox="0 0 340 140" role="img" aria-label={`Animation of a capsule flying to the Moon and back, ${nf(km)} kilometres in total`}>
+        <rect width="340" height="140" rx="6" fill="#070b18" />
+        {STARS.map((s, i) => <circle key={i} cx={s.x.toFixed(1)} cy={s.y.toFixed(1)} r={s.r.toFixed(1)} fill="#fff" opacity={s.o.toFixed(2)} />)}
+        <circle cx="36" cy="72" r="22" fill="rgba(79,195,247,0.12)" />
+        <Globe cx={36} cy={72} r={18}><EarthArt /></Globe>
+        <Globe cx={300} cy={70} r={9}><MoonArt /></Globe>
+        <text x="36" y="102" textAnchor="middle" fontSize="7" fill="#7c87a3" letterSpacing="1" style={{ fontFamily: "var(--elb-font)" }}>EARTH</text>
+        <text x="300" y="108" textAnchor="middle" fontSize="7" fill="#7c87a3" letterSpacing="1" style={{ fontFamily: "var(--elb-font)" }}>MOON</text>
+        <text x="334" y="135" textAnchor="end" fontSize="6" fill="#56608a" style={{ fontFamily: "var(--elb-font)" }}>NOT TO SCALE</text>
+        <path d={`${PATH_O} ${PATH_A.replace("M300 50", "")} ${PATH_B.replace("M300 90", "")}`} fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" strokeDasharray="2 4" />
+        <path data-n="po" d={PATH_O} fill="none" stroke="none" /><path data-n="pa" d={PATH_A} fill="none" stroke="none" /><path data-n="pb" d={PATH_B} fill="none" stroke="none" />
+        {[["to", PATH_O], ["ta", PATH_A], ["tb", PATH_B]].map(([n, d]) => <path key={n} data-n={n} d={d} fill="none" stroke="#cfd6ee" strokeWidth="2" strokeDasharray="0 9999" />)}
+        <circle data-n="ring" className="yir-ping" r="6" fill="none" stroke="#3FE0C5" strokeWidth="1.5" visibility="hidden" />
+        <g data-n="ship">
+          <path data-n="flame" d="M-10 -2 L-20 0 L-10 2 Z" fill="#f5c542" />
+          <path d="M-10 -1.6 L-6.5 -2.8 L-6.5 2.8 L-10 1.6 Z" fill="#8892b8" />
+          <rect x="-7" y="-3" width="7" height="6" fill="#cfd6ee" />
+          <rect x="-6" y="-6.6" width="5" height="2" fill="#3B8DFF" /><rect x="-6" y="4.6" width="5" height="2" fill="#3B8DFF" />
+          <path d="M0 -3 L7.5 -1.5 L7.5 1.5 L0 3 Z" fill="#e8ecf5" /><circle cx="3.6" cy="0" r="0.9" fill="#3B8DFF" />
+        </g>
+      </svg>
+      <div className="yir-odo">
+        <span className="yir-chip" data-n="stat" />
+        <span className="yir-km" data-n="km" />
+        {!still && <button className="yir-replay" type="button" onClick={() => setRun(r => r + 1)}>↻ REPLAY</button>}
+      </div>
+    </div>
+  );
+}
+
+// The three lines under the Moon flight, for a year that stops short of the Moon, on the way home, or beyond a full round trip.
+function moonLines(km) {
+  const P = km / ROUND_KM;
+  if (P < 0.5) return [["OUT →", `${nf(km)} of ${nf(MOON_KM)} km · ${Math.round(P / 0.5 * 100)}% of the way to the Moon`], [null, `${Math.round(P * 100)}% of the full ${nf(ROUND_KM)} km round trip`]];
+  if (P < 1) return [["OUT →", `${nf(MOON_KM)} km · reached the Moon`], ["← BACK", `${nf(km - MOON_KM)} of ${nf(MOON_KM)} km · ${Math.round((P - 0.5) / 0.5 * 100)}% of the way home`], [null, `${Math.round(P * 100)}% of the full ${nf(ROUND_KM)} km round trip`]];
+  return [["OUT →", `${nf(MOON_KM)} km · reached the Moon`], ["← BACK", `${nf(MOON_KM)} km · home again`], [null, `${P.toFixed(1)} × the full ${nf(ROUND_KM)} km round trip`]];
+}
+
+// ── the section ──
+function Section({ data, year, settings }) {
+  const [open, setOpen] = useState(true);
+  const bodyId = useId();
+  const light = settings.theme === "light";
+  const scale = useMemo(() => makeScale(STOPS[light ? "light" : "dark"]), [light]);
+  const st = useMemo(() => computeYearStats(data, year, (row, m) => {
+    const ft = calcFlightTimes(row, settings.dayNightMethod, year, m);
+    const mins = keys => keys.reduce((t, k) => t + parseHHMM(ft[k] || ""), 0);
+    return { day: mins(["dayP1", "dayP1US", "dayP2"]), night: mins(["nightP1", "nightP1US", "nightP2"]) };
+  }, getCoords), [data, year, settings.dayNightMethod]);
+  if (!st.sectors) return null;
+
+  const f = st.facts, hasTime = st.totalMins > 0, hasKm = st.km > 0;
+  const dayPct = hasTime ? Math.round(st.dayMins / st.totalMins * 100) : null;
+  const pfPct = Math.round(st.pf / st.sectors * 100);
+  const maxMonth = Math.max(...st.months), minMonth = Math.min(...st.months);
+  const kmMeta = km => <>{nf(km)} km<br />{nf(km / KM_PER_NM)} NM</>;
+  const dayLabel = d => `${d.day} ${MONTHS[d.month].slice(0, 3)}`;
+  const hasRecords = st.longest || st.longestTime || st.busiestDay;
+
+  return (
+    <section className="yir" style={TOKENS[light ? "light" : "dark"]}>
+      <button className="yir-bar" type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(o => !o)}>
+        <span className="yir-chev" aria-hidden="true">▾</span>
+        <span className="yir-t">{year} YEAR IN REVIEW</span>
+        {!open && <span className="yir-sum">{plural(st.sectors, "sector")}{hasTime && ` · ${toHHMM(st.totalMins)}`}{hasKm && ` · ${nf(f.nm)} NM · ${f.laps.toFixed(1)}× around the Earth`}</span>}
+        <span className="yir-hint">{open ? "TAP TO COLLAPSE" : "TAP TO OPEN"}</span>
+      </button>
+
+      {open && (
+        <div className="yir-body" id={bodyId}>
+          <div className="yir-grid">
+            <div className="yir-card"><span className="yir-lbl">Sectors flown</span><span className="yir-big" style={{ color: "var(--yir-hi)" }}>{nf(st.sectors)}</span><span className="yir-sub">on {plural(st.daysFlown, "different day")}</span></div>
+            <div className="yir-card"><span className="yir-lbl">Block hours</span><span className="yir-big" style={{ color: "var(--yir-mid)" }}>{hasTime ? toHHMM(st.totalMins) : "—"}</span><span className="yir-sub">{hasTime ? `average ${toHHMM(Math.round(st.totalMins / st.sectors))} per sector` : "no times logged"}</span></div>
+            {hasTime && (
+              <div className="yir-card">
+                <span className="yir-lbl">Day / night</span>
+                <span className="yir-big"><span style={{ color: "var(--yir-day)" }}>{dayPct}%</span> <small>/</small> <span style={{ color: "var(--yir-night)" }}>{100 - dayPct}%</span></span>
+                <div className="yir-split"><i style={{ width: `${st.dayMins / st.totalMins * 100}%`, background: "var(--yir-day)" }} /><i style={{ width: `${st.nightMins / st.totalMins * 100}%`, background: "var(--yir-night)" }} /></div>
+                <span className="yir-sub"><span style={{ color: "var(--yir-day)" }}>☀ {toHHMM(st.dayMins)}</span> · <span style={{ color: "var(--yir-night)" }}>☾ {toHHMM(st.nightMins)}</span></span>
+              </div>
+            )}
+            <div className="yir-card">
+              <span className="yir-lbl">Pilot Flying / Pilot Monitoring</span>
+              <span className="yir-big"><span style={{ color: "var(--yir-hi)" }}>{nf(st.pf)}</span> <small>/</small> <span style={{ color: "var(--yir-pm)" }}>{nf(st.pm)}</span></span>
+              <div className="yir-split"><i style={{ width: `${st.pf / st.sectors * 100}%`, background: "var(--yir-hi)" }} /><i style={{ width: `${st.pm / st.sectors * 100}%`, background: "var(--yir-pm)" }} /></div>
+              <span className="yir-sub"><span style={{ color: "var(--yir-hi)" }}>PF {pfPct}%</span> · <span style={{ color: "var(--yir-pm)" }}>PM {100 - pfPct}%</span> of sectors</span>
+            </div>
+          </div>
+
+          {(hasKm || hasRecords) && (
+            <div className="yir-grid wide">
+              {hasKm && (
+                <div className="yir-card">
+                  <span className="yir-lbl">Distance flown</span>
+                  <span className="yir-big" style={{ color: "var(--yir-mid)" }}>{nf(f.nm)}<small>NM</small></span>
+                  <span className="yir-sub">{nf(st.km)} km · straight-line (great-circle) between airports</span>
+                  <EarthRuler laps={f.laps} scale={scale} />
+                  <div className="yir-sect">
+                    <SectHead label="To the Moon and back" value={`${f.moonTrips.toFixed(1)} ×`} color="var(--yir-sh)" />
+                    <MoonFlight km={st.km} animate={settings.animEnabled !== false} />
+                    <div className="yir-cap">{moonLines(st.km).map(([b, t], i) => <span key={i}>{b && <b>{b} </b>}{t}</span>)}</div>
+                  </div>
+                  <YearRuler year={year} blockDays={f.blockDays} share={f.yearShare} daysInYear={f.daysInYear} />
+                </div>
+              )}
+              {hasRecords && (
+                <div className="yir-card">
+                  <span className="yir-lbl">Records</span>
+                  <div>
+                    {st.longest && <Rec label="Longest sector" route={`${st.longest.a} → ${st.longest.b}`} meta={kmMeta(st.longest.km)} />}
+                    {st.shortest && <Rec label="Shortest sector" route={`${st.shortest.a} → ${st.shortest.b}`} meta={kmMeta(st.shortest.km)} />}
+                    {st.longestTime && <Rec label="Longest by time" route={`${st.longestTime.a} → ${st.longestTime.b}`} meta={<>{toHHMM(st.longestTime.mins)}{st.longestTime.day > 0 && <><br />on {dayLabel(st.longestTime)}</>}</>} />}
+                    {st.busiestDay && <Rec label="Busiest day" route={dayLabel({ day: st.busiestDay.d, month: st.busiestDay.m })} meta={<>{plural(st.busiestDay.n, "sector")}{st.busiestDay.mins > 0 && <><br />{toHHMM(st.busiestDay.mins)} block</>}</>} />}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {(st.routes.length > 0 || st.airports > 0 || st.types.length > 0) && (
+            <div className="yir-grid wide">
+              {st.routes.length > 0 && (
+                <div className="yir-card">
+                  <div className="yir-hd"><span className="yir-lbl">Most flown sectors · either direction</span><span className="yir-legend">FEWER <i /> MORE</span></div>
+                  <Bars rows={st.routes.map(r => [`${r.a} ⇄ ${r.b}`, r.n])} fmt={n => plural(n, "sector")} scale={scale} />
+                </div>
+              )}
+              {(st.airports > 0 || st.types.length > 0) && (
+                <div className="yir-card">
+                  {st.types.length > 0 && <><span className="yir-lbl">Aircraft · block hours</span><Bars rows={st.types} fmt={toHHMM} scale={scale} /></>}
+                  {st.airports > 0 && (
+                    <>
+                      <span className="yir-lbl">Airports &amp; countries</span>
+                      <div className="yir-stats3">
+                        <div><span className="yir-big" style={{ color: "var(--yir-hi)" }}>{st.airports}</span><div className="yir-sub">airports</div></div>
+                        <div><span className="yir-big" style={{ color: "var(--yir-hi)" }}>{st.countries.length}</span><div className="yir-sub">countries</div></div>
+                        <div><span className="yir-big" style={{ color: "var(--yir-mid)" }}>{st.busiest.icao}</span><div className="yir-sub">most visited · {st.busiest.n}</div></div>
+                      </div>
+                      {st.countries.length > 0 && <div className="yir-chips">{st.countries.map(c => <span className="yir-chipc" key={c}>{c}</span>)}</div>}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {hasTime && (
+            <div className="yir-card">
+              <div className="yir-hd"><span className="yir-lbl">Block hours per month</span><span className="yir-legend">LESS <i /> MORE</span></div>
+              <div className="yir-months">
+                {st.months.map((mins, i) => (
+                  <div className="yir-mo" key={i}>
+                    <span className="val">{Math.round(mins / 60)}</span>
+                    <div className="col" style={{ height: `${mins / maxMonth * 78}%`, background: scale(norm(mins, minMonth, maxMonth)) }} />
+                    <span className="k">{MONTHS[i].slice(0, 3).toUpperCase()}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="yir-note">
+            {st.notCounted > 0 && `${plural(st.notCounted, "sector")} not counted for distance (airport not in the coordinates list). `}
+            Hours and sector counts include every logged sector.{hasKm && ` The Moon is taken at its average distance of ${nf(MOON_KM)} km.`}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// If anything in the review fails, the rest of Flight Summary keeps working.
+class Boundary extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(err) { console.error("Year in Review failed:", err); }
+  render() { return this.state.failed ? <div className="yir-fail">Year in Review could not be shown.</div> : this.props.children; }
+}
+
+export default function YearInReview(props) {
+  return <Boundary key={props.year}><Section {...props} /></Boundary>;
+}
