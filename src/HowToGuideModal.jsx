@@ -833,7 +833,7 @@ const SECTIONS = [
         <h4>Main tabs</h4>
         <ul>
           <li><strong>📋 Logbook</strong> — your month-by-month flight records. This is where you enter and edit individual sectors.</li>
-          <li><strong>📊 Flight Summary</strong> — two views: Annual Overview (hours by month for the selected year) and Grand Total (hours by aircraft type for any period). Once a year is over, the Annual Overview also shows a collapsible <strong>Year in Review</strong> under the table: your sectors, hours, distance flown (compared with laps round the Earth and a trip to the Moon and back, each with a short animation), records, most flown sectors, airports and aircraft. It appears from 1 January for the year before.</li>
+          <li><strong>📊 Flight Summary</strong> — two views: Annual Overview (hours by month for the selected year) and Grand Total (hours by aircraft type for any period). Once a year is over, the Annual Overview also shows a collapsible <strong>Year in Review</strong> under the table: your sectors, hours, distance flown (compared with laps round the Earth and a trip to the Moon and back, each with a short animation over a turning Earth and Moon), records, most flown sectors, airports and aircraft. It appears from 1 January for the year before.</li>
           <li><strong>⏱ Compliance</strong> — real-time regulatory monitoring. Flight time limits, duty hour limits, and takeoff/landing recency per aircraft type.</li>
         </ul>
         <h4>Toolbar</h4>

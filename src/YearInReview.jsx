@@ -1,10 +1,12 @@
-import { Component, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Component, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./yearReview.css";
 import { MONTHS, calcFlightTimes, parseHHMM, toHHMM } from "./logbookCalculations";
 import { getCoords } from "./airportCoords";
 import { computeYearStats, EARTH_KM, KM_PER_NM, MOON_KM, ROUND_KM } from "./yearStats.js";
 import { FLIGHT_MS, makeFlight } from "./moonFlight.js";
 import { ORBIT, TAU, lapRings, orbitMs, orbitPoint, orbitState } from "./earthOrbit.js";
+import { BODY, FLAT_TEXTURES, bodyRotation, makeGlobe, makeMilkyWay, makeStars, starLook } from "./planets.js";
+import { loadPlanetTextures } from "./planetTextures.js";
 
 // Year in Review: a collapsible summary of a finished year, shown under the Annual Overview table.
 // Colours: more = further along a scale (blue to teal in the dark theme); Earth, Moon and time each have their own hue.
@@ -86,21 +88,91 @@ function usePlayOnView(animate, build) {
   return { root, still, replay: () => setRun(r => r + 1) };
 }
 
-const STARS = (() => {   // the same star field every time
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  return Array.from({ length: 52 }, () => ({ x: rnd() * 340, y: rnd() * 160, r: 0.4 + rnd() * 0.9, o: 0.25 + rnd() * 0.6 }));
-})();
-const Sky = ({ h, label, children }) => (
-  <svg className="yir-sky" viewBox={`0 0 340 ${h}`} role="img" aria-label={label}>
-    <rect width="340" height={h} rx="6" fill="#070b18" />
-    {STARS.map((s, i) => <circle key={i} cx={s.x.toFixed(1)} cy={s.y.toFixed(1)} r={s.r.toFixed(1)} fill="#fff" opacity={s.o.toFixed(2)} />)}
-    {children}
-  </svg>
+// ── the space behind both scenes: twinkling stars, a faint Milky Way, and the Earth and Moon turning on their axes ──
+// A canvas sits under the drawn flight. It only runs while it is on screen, at up to 30 frames a second. When animations are
+// off, or the device asks for reduced motion, it shows one still picture instead.
+function SpaceCanvas({ h, bodies, still }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const cv = ref.current, ctx = cv.getContext("2d");
+    if (!ctx) return undefined;
+    const stars = makeStars(340, h, 7 + h);
+    let textures = null, built = null, gone = false, visible = typeof IntersectionObserver !== "function", raf = 0, clock = 0, lastTick = 0, lastDraw = 0;
+
+    const build = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), W = Math.max(2, Math.round(cv.clientWidth * dpr)), k = W / 340;
+      cv.width = W; cv.height = Math.round(W * h / 340);
+      const mw = makeMilkyWay(170, Math.round(170 * h / 340)), milky = document.createElement("canvas");
+      milky.width = mw.width; milky.height = mw.height;
+      milky.getContext("2d").putImageData(new ImageData(mw.data, mw.width, mw.height), 0, 0);
+      built = {
+        W, H: cv.height, k, milky,
+        globes: bodies.map(b => {
+          const g = makeGlobe(b.r * k, { ...BODY[b.kind], tex: (textures || FLAT_TEXTURES)[b.kind] }), c = document.createElement("canvas");
+          c.width = c.height = g.S;
+          const cx = c.getContext("2d");
+          return { b, g, c, cx, img: cx.createImageData(g.S, g.S) };
+        }),
+      };
+    };
+    const draw = () => {
+      if (!built) return;
+      const { W, H, k } = built, t = still ? 1.3 : clock;
+      ctx.fillStyle = "#04060d"; ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(built.milky, 0, 0, W, H);
+      for (const s of stars) {
+        const { a, tw } = starLook(s, t), [r, g, b] = s.c, x = s.x * k, y = s.y * k;
+        ctx.fillStyle = `rgba(${r},${g},${b},${a.toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(x, y, s.r * k * (0.85 + 0.25 * tw), 0, TAU); ctx.fill();
+        if (s.r > 1 && tw > 0.7) {   // the brightest stars glint
+          const L = s.r * 3.2 * k * tw;
+          ctx.strokeStyle = `rgba(${r},${g},${b},${(a * 0.45).toFixed(3)})`; ctx.lineWidth = 0.6 * k;
+          ctx.beginPath(); ctx.moveTo(x - L, y); ctx.lineTo(x + L, y); ctx.moveTo(x, y - L); ctx.lineTo(x, y + L); ctx.stroke();
+        }
+      }
+      for (const o of built.globes) {
+        const x = o.b.x * k, y = o.b.y * k, R = o.b.r * k, rot = bodyRotation(o.b.kind, still ? 0 : clock);
+        if (o.b.kind === "earth") {   // a blue glow round the air
+          const gr = ctx.createRadialGradient(x, y, R * 0.96, x, y, R * 1.38);
+          gr.addColorStop(0, "rgba(90,160,255,0.38)"); gr.addColorStop(0.45, "rgba(60,120,230,0.12)"); gr.addColorStop(1, "rgba(40,90,220,0)");
+          ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, R * 1.38, 0, TAU); ctx.fill();
+        }
+        o.g.draw(o.img.data, rot.ground, rot.clouds);
+        o.cx.putImageData(o.img, 0, 0);
+        ctx.drawImage(o.c, x - o.g.S / 2, y - o.g.S / 2);
+      }
+    };
+    const loop = now => {
+      raf = 0;
+      if (!visible || document.hidden) { lastTick = 0; return; }
+      if (lastTick) clock += Math.min(0.1, (now - lastTick) / 1000);
+      lastTick = now;
+      if (now - lastDraw >= 33) { lastDraw = now; draw(); }
+      raf = requestAnimationFrame(loop);
+    };
+    const wake = () => { if (!still && visible && !document.hidden && !raf) raf = requestAnimationFrame(loop); };
+
+    const io = typeof IntersectionObserver === "function" ? new IntersectionObserver(([e]) => { visible = e.isIntersecting; wake(); }) : null;
+    const ro = new ResizeObserver(() => { build(); draw(); });
+    if (io) io.observe(cv);
+    ro.observe(cv);
+    document.addEventListener("visibilitychange", wake);
+    loadPlanetTextures().then(tx => { if (gone) return; textures = tx; build(); draw(); wake(); });
+    wake();
+    return () => { gone = true; cancelAnimationFrame(raf); if (io) io.disconnect(); ro.disconnect(); document.removeEventListener("visibilitychange", wake); };
+  }, [h, bodies, still]);
+  return <canvas ref={ref} className="yir-space" aria-hidden="true" />;
+}
+
+// A scene: the space canvas underneath, and the drawn flight (paths, ships, labels) on top.
+const Scene = ({ h, label, bodies, still, children }) => (
+  <div className="yir-scene" style={{ aspectRatio: `340 / ${h}` }}>
+    <SpaceCanvas h={h} bodies={bodies} still={still} />
+    <svg className="yir-sky" viewBox={`0 0 340 ${h}`} role="img" aria-label={label}>{children}</svg>
+  </div>
 );
-const Globe = ({ cx, cy, r, children }) => <g transform={`translate(${cx - r} ${cy - r}) scale(${r / 12})`}>{children}</g>;
-const EarthArt = () => <><circle cx="12" cy="12" r="11" fill="#2f6fbd" /><path d="M6 8c2-2 5-2 6 0s-1 4-3 4-4 0-3-4zM14 14c2-1 5 0 5 2s-3 4-5 3-1-4 0-5z" fill="#3fbf8a" /></>;
-const MoonArt = () => <><circle cx="12" cy="12" r="11" fill="#c9cfe0" /><circle cx="8" cy="9" r="2.4" fill="#9aa3bf" /><circle cx="15" cy="15" r="3" fill="#9aa3bf" /><circle cx="16" cy="7.5" r="1.4" fill="#9aa3bf" /></>;
+const MOON_BODIES = [{ kind: "earth", x: 36, y: 72, r: 18 }, { kind: "moon", x: 300, y: 70, r: 9 }];
+const ORBIT_BODIES = [{ kind: "earth", x: ORBIT.cx, y: ORBIT.cy, r: 31 }];
 const Odo = ({ still, onReplay }) => (
   <div className="yir-odo">
     <span className="yir-chip" data-n="stat" />
@@ -133,21 +205,23 @@ function EarthOrbit({ laps, animate }) {
     return { draw, ms: orbitMs(laps) };
   }, [rings, laps]);
   const { root, still, replay } = usePlayOnView(animate, build);
-  const { cx, cy, h, tilt } = ORBIT;
+  const { cx, cy, h, tilt } = ORBIT, R = ORBIT_BODIES[0].r;
+  const behind = `M0 0H340V${h}H0Z M${cx - R} ${cy}a${R} ${R} 0 1 0 ${2 * R} 0a${R} ${R} 0 1 0 ${-2 * R} 0Z`;   // everything except the Earth's disc
 
   return (
     <div ref={root}>
-      <Sky h={h} label={`Animation of an airliner flying ${laps.toFixed(1)} laps round the Earth`}>
-        <defs><clipPath id={`front${uid}`}><rect x="0" y={cy} width="340" height={h} transform={`rotate(${tilt * 180 / Math.PI} ${cx} ${cy})`} /></clipPath></defs>
-        <circle cx={cx} cy={cy} r="40" fill="rgba(79,195,247,0.12)" />
-        <g opacity="0.45"><g id={`trail${uid}`}>
+      <Scene h={h} label={`Animation of an airliner flying ${laps.toFixed(1)} laps round the Earth`} bodies={ORBIT_BODIES} still={still}>
+        <defs>
+          <clipPath id={`front${uid}`}><rect x="0" y={cy} width="340" height={h} transform={`rotate(${tilt * 180 / Math.PI} ${cx} ${cy})`} /></clipPath>
+          <clipPath id={`behind${uid}`}><path clipRule="evenodd" d={behind} /></clipPath>
+        </defs>
+        <g opacity="0.45" clipPath={`url(#behind${uid})`}><g id={`trail${uid}`}>
           {rings.map((r, i) => <path key={i} data-n={`lap${i}`} d={r.d} fill="none" stroke={DARK_SCALE(rings.length > 1 ? i / (rings.length - 1) : 1)} strokeWidth="1.6" strokeLinecap="round" pathLength="100" strokeDasharray="0 100" />)}
         </g></g>
-        <Airliner n="back" />
-        <Globe cx={cx} cy={cy} r={31}><EarthArt /></Globe>
+        <g clipPath={`url(#behind${uid})`}><Airliner n="back" /></g>
         <use href={`#trail${uid}`} clipPath={`url(#front${uid})`} />
         <Airliner n="front" />
-      </Sky>
+      </Scene>
       <Odo still={still} onReplay={replay} />
     </div>
   );
@@ -183,10 +257,7 @@ function MoonFlight({ km, animate }) {
 
   return (
     <div ref={root}>
-      <Sky h={140} label={`Animation of a capsule flying to the Moon and back, ${nf(km)} kilometres in total`}>
-        <circle cx="36" cy="72" r="22" fill="rgba(79,195,247,0.12)" />
-        <Globe cx={36} cy={72} r={18}><EarthArt /></Globe>
-        <Globe cx={300} cy={70} r={9}><MoonArt /></Globe>
+      <Scene h={140} label={`Animation of a capsule flying to the Moon and back, ${nf(km)} kilometres in total`} bodies={MOON_BODIES} still={still}>
         <text x="36" y="102" textAnchor="middle" fontSize="7" fill="#7c87a3" letterSpacing="1" style={{ fontFamily: "var(--elb-font)" }}>EARTH</text>
         <text x="300" y="108" textAnchor="middle" fontSize="7" fill="#7c87a3" letterSpacing="1" style={{ fontFamily: "var(--elb-font)" }}>MOON</text>
         <text x="334" y="135" textAnchor="end" fontSize="6" fill="#56608a" style={{ fontFamily: "var(--elb-font)" }}>NOT TO SCALE</text>
@@ -201,7 +272,7 @@ function MoonFlight({ km, animate }) {
           <rect x="-6" y="-6.6" width="5" height="2" fill="#3B8DFF" /><rect x="-6" y="4.6" width="5" height="2" fill="#3B8DFF" />
           <path d="M0 -3 L7.5 -1.5 L7.5 1.5 L0 3 Z" fill="#e8ecf5" /><circle cx="3.6" cy="0" r="0.9" fill="#3B8DFF" />
         </g>
-      </Sky>
+      </Scene>
       <Odo still={still} onReplay={replay} />
     </div>
   );

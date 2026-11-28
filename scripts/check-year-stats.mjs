@@ -5,6 +5,7 @@ import { computeYearStats, daysInYear, KM_PER_NM, EARTH_KM, MOON_KM, ROUND_KM } 
 import { greatCircleKm } from "../src/routeMapStats.js";
 import { makeFlight, FLIGHT_MS } from "../src/moonFlight.js";
 import { ORBIT, TAU, ringStep, orbitMs, orbitPoint, lapRings, orbitState } from "../src/earthOrbit.js";
+import { BODY, FLAT_TEXTURES, bodyRotation, makeGlobe, makeMilkyWay, makeStars, mips, starLook } from "../src/planets.js";
 
 let passed = 0;
 const check = (name, fn) => {
@@ -203,6 +204,69 @@ check("orbit: smooth, never going backwards", () => {
   assert.ok(steps.every(d => d >= 0));
   const maxStep = Math.max(...steps), maxJerk = Math.max(...steps.slice(1).map((d, i) => Math.abs(d - steps[i])));
   assert.ok(maxJerk < 0.04 * maxStep, `speed changes by ${(maxJerk / maxStep * 100).toFixed(1)}% in one frame`);
+});
+
+// ── Earth, Moon and stars ──
+const paint = (R, cfg) => { const g = makeGlobe(R, cfg), out = new Uint8ClampedArray(g.S * g.S * 4); g.draw(out, 0, 0); return { S: g.S, out }; };
+const px = (p, x, y) => { const o = (y * p.S + x) * 4; return { r: p.out[o], g: p.out[o + 1], b: p.out[o + 2], a: p.out[o + 3] }; };
+
+check("globe: a round disc with a soft edge and clear space around it", () => {
+  const p = paint(40, { ...BODY.moon, tex: FLAT_TEXTURES.moon });
+  assert.equal(px(p, 0, 0).a, 0);
+  assert.equal(px(p, p.S / 2, p.S / 2).a, 255);
+  assert.ok(px(p, p.S - 1, p.S / 2).a === 0);
+});
+
+check("globe: the Sun is on the upper left, so the left is lit and the right is in shadow", () => {
+  const p = paint(40, { ...BODY.moon, tex: FLAT_TEXTURES.moon }), y = p.S / 2;
+  assert.ok(px(p, p.S / 2 - 25, y).r > px(p, p.S / 2 + 25, y).r + 40, "left brighter than right");
+  assert.ok(px(p, p.S / 2 - 15, p.S / 2 - 15).r > px(p, p.S / 2 + 15, p.S / 2 + 15).r, "upper left brighter than lower right");
+});
+
+check("globe: turning it carries the surface from left to right", () => {
+  const W = 64, H = 32, d = new Uint8ClampedArray(W * H * 4).fill(0);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = (y * W + x) * 4; d[o + 3] = 255; if (x === 32 || x === 31) d[o] = d[o + 1] = d[o + 2] = 255; }   // one bright line down the middle of the map
+  const g = makeGlobe(40, { roll: 0, pitch: 0, ambient: 1, atmosphere: false, tex: { tex: mips(d, W, H, 4, 1) } });
+  const brightest = turn => { const out = new Uint8ClampedArray(g.S * g.S * 4); g.draw(out, turn, 0); let best = 0, at = 0; for (let x = 0; x < g.S; x++) { const v = out[((g.S >> 1) * g.S + x) * 4]; if (v > best) { best = v; at = x; } } return at; };
+  assert.ok(Math.abs(brightest(0) - g.S / 2) <= 2, "the line starts in the middle");
+  assert.ok(brightest(0.05) > brightest(0) + 5, "then moves right");
+});
+
+check("rotation: the Earth opens over Southeast Asia, the Moon turns 4 times slower, clouds drift ahead", () => {
+  assert.ok(Math.abs(-bodyRotation("earth", 0).ground * 360 - 105) < 1e-9);
+  assert.equal(bodyRotation("moon", 0).ground, 0);
+  assert.ok(Math.abs(bodyRotation("earth", 24).ground - bodyRotation("earth", 0).ground - 1) < 1e-9, "one Earth turn in 24 s");
+  assert.ok(Math.abs(bodyRotation("moon", 96).ground - 1) < 1e-9, "one Moon turn in 96 s");
+  const e0 = bodyRotation("earth", 0), e1 = bodyRotation("earth", 10);
+  assert.ok(Math.abs((e1.clouds - e0.clouds) / (e1.ground - e0.ground) - 1.16) < 1e-9);
+});
+
+check("globe: the plain Earth shown before the textures arrive is blue with a lit atmosphere", () => {
+  const p = paint(40, { ...BODY.earth, tex: FLAT_TEXTURES.earth }), m = px(p, p.S / 2 - 10, p.S / 2);
+  assert.ok(m.b > m.r + 30 && m.a === 255);
+  assert.ok(px(p, p.S / 2 - 38, p.S / 2).b > 150, "blue air at the edge");
+});
+
+check("stars: repeatable, inside the sky, and they twinkle within bounds", () => {
+  const a = makeStars(340, 160, 7), b = makeStars(340, 160, 7);
+  assert.deepEqual(a, b);
+  assert.equal(a.length, 340);
+  assert.ok(a.every(s => s.x >= 0 && s.x <= 340 && s.y >= 0 && s.y <= 160));
+  let moved = 0;
+  for (const s of a) {
+    let lo = 1, hi = 0;
+    for (let t = 0; t < 12; t += 0.05) { const l = starLook(s, t); assert.ok(l.tw >= 0 && l.tw <= 1 && l.a >= 0 && l.a <= 0.9); lo = Math.min(lo, l.tw); hi = Math.max(hi, l.tw); }
+    if (hi - lo > 0.5) moved++;
+  }
+  assert.ok(moved > a.length * 0.8, "most stars visibly twinkle");
+});
+
+check("sky: the Milky Way is faint, and mip levels halve", () => {
+  const m = makeMilkyWay(170, 80);
+  assert.equal(m.data.length, 170 * 80 * 4);
+  let top = 0; for (let i = 3; i < m.data.length; i += 4) top = Math.max(top, m.data[i]);
+  assert.ok(top > 5 && top <= 60);
+  assert.deepEqual(mips(new Uint8ClampedArray(8 * 4), 8, 4, 1, 3).map(l => [l.w, l.h]), [[8, 4], [4, 2], [2, 1]]);
 });
 
 console.log(`\n${passed} checks passed`);
