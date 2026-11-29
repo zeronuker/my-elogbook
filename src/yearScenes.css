@@ -3,9 +3,9 @@
 .yir-scene { position: relative; width: 100%; overflow: hidden; border-radius: 6px; background: #04060d; }
 .yir-space, .yir-sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .yir-odo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
-.yir-chip { font-size: 12px; padding: 3px 9px; border: 1px solid var(--yir-hi); border-radius: 3px; color: var(--yir-hi); letter-spacing: 0.1em; }
-.yir-km { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--yir-sh); }
-.yir-replay { margin-left: auto; font-size: 11px; letter-spacing: 0.1em; padding: 5px 12px; cursor: pointer; border-radius: 3px; color: var(--elb-txt-muted, #b8c0d4); background: transparent; border: 1px solid var(--elb-border, rgba(255,255,255,0.12)); }
+.yir-chip { font-size: calc(12px * var(--ys-fs, 1)); padding: 3px 9px; border: 1px solid var(--yir-hi); border-radius: 3px; color: var(--yir-hi); letter-spacing: 0.1em; }
+.yir-km { font-size: calc(18px * var(--ys-fs, 1)); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--yir-sh); }
+.yir-replay { margin-left: auto; font-size: calc(11px * var(--ys-fs, 1)); letter-spacing: 0.1em; padding: 5px 12px; cursor: pointer; border-radius: 3px; color: var(--elb-txt-muted, #b8c0d4); background: transparent; border: 1px solid var(--elb-border, rgba(255,255,255,0.12)); }
 .yir-replay:hover { color: var(--elb-acc, #3FE0C5); border-color: var(--elb-acc, #3FE0C5); }
 .yir-ping { transform-box: fill-box; transform-origin: center; animation: yir-ping 1.4s ease-out infinite; }
 @keyframes yir-ping { from { transform: scale(0.6); opacity: 1; } to { transform: scale(2.6); opacity: 0; } }
