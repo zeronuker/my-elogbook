@@ -1,33 +1,44 @@
-/* Year in Review story: a full-screen, swipeable slideshow over a real space photo. Always dark, like the sky scenes, in both themes.
+/* Year in Review story: a swipeable slideshow over a real space photo, like an Instagram or WhatsApp story: full screen on a phone, a
+   phone-shaped frame in the middle of the screen on an iPad or desktop. Always dark, like the sky scenes, in both themes.
    The --yir-* colours are the dark-theme ones from the Year in Review card, so the Earth and Moon scenes look the same here. */
-.ys { position: fixed; inset: 0; z-index: 2000; background: #04060d; color: #e8ecf5; font-family: var(--elb-font, 'Courier New', monospace); overflow: hidden; outline: none;
-  touch-action: none; user-select: none; -webkit-user-select: none;
+.ys { position: fixed; inset: 0; z-index: 2000; background: #020307; color: #e8ecf5; font-family: var(--elb-font, 'Courier New', monospace); overflow: hidden; outline: none;
+  display: flex; align-items: center; justify-content: center; gap: 16px;
   --yir-day: #f5c542; --yir-night: #3B8DFF; --yir-pm: #a393ff; --yir-lo: #3a5f9e; --yir-mid: #4fc3f7; --yir-hi: #3FE0C5; --yir-sh: #e8ecf5; --yir-al: #8a6a1e; --yir-ah: #f5c542;
   --ys-dim: #7c87a3; --ys-muted: #b8c0d4; --ys-line: rgba(255,255,255,0.14); --ys-acc: #3FE0C5; }
-.ys > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* the story itself */
+.ys-frame { position: relative; flex: 1 1 auto; width: 100%; height: 100%; background: #04060d; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
+  --ys-top: env(safe-area-inset-top, 0px); --ys-bot: env(safe-area-inset-bottom, 0px); }
+@media (min-width: 600px) {
+  .ys-frame { flex: none; width: auto; aspect-ratio: 9 / 16; height: min(calc(100dvh - 32px), calc((100vw - 32px) * 16 / 9)); border-radius: 18px; box-shadow: 0 0 0 1px rgba(255,255,255,0.1), 0 24px 80px rgba(0,0,0,0.7); --ys-top: 0px; --ys-bot: 0px; }
+}
+.ys-frame > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* back and next arrows, for a mouse */
+.ys-arrow { display: none; flex: none; width: 44px; height: 44px; place-items: center; border-radius: 50%; border: 1px solid var(--ys-line); background: rgba(255,255,255,0.08); font-size: 24px; line-height: 1; cursor: pointer; color: #fff; }
+.ys-arrow:hover { background: rgba(255,255,255,0.18); }
+@media (min-width: 600px) and (hover: hover) and (pointer: fine) { .ys-arrow { display: grid; } }
 .ys button { font-family: inherit; color: inherit; }
 
 /* top bar */
-.ys-prog { position: absolute; z-index: 5; top: calc(12px + env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 3px; max-width: 480px; margin: 0 auto; }
+.ys-prog { position: absolute; z-index: 5; top: calc(12px + var(--ys-top)); left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 3px; max-width: 480px; margin: 0 auto; }
 .ys-prog span { flex: 1; height: 3px; background: rgba(255,255,255,0.2); border-radius: 2px; overflow: hidden; }
 .ys-prog i { display: block; height: 100%; width: 0; background: #fff; }
 .ys-prog i.fill { animation: ys-fill linear forwards; }
 @keyframes ys-fill { from { width: 0; } to { width: 100%; } }
-.ys-head2 { position: absolute; z-index: 5; top: calc(24px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(100% - 24px, 480px); display: flex; justify-content: space-between; align-items: center; font-size: 11px; letter-spacing: 0.2em; color: var(--ys-muted); }
+.ys-head2 { position: absolute; z-index: 5; top: calc(24px + var(--ys-top)); left: 50%; transform: translateX(-50%); width: min(100% - 24px, 480px); display: flex; justify-content: space-between; align-items: center; font-size: 11px; letter-spacing: 0.2em; color: var(--ys-muted); }
 .ys-x { width: 40px; height: 40px; display: grid; place-items: center; background: transparent; border: 0; cursor: pointer; font-size: 16px; color: var(--ys-muted); margin-right: -8px; }
 .ys-x:hover { color: #fff; }
 .ys button:focus-visible { outline: 2px solid var(--ys-acc); outline-offset: 2px; }
 
 /* slides: each carries its own glow, so the background moves with the swipe */
 .ys-slide { position: absolute; inset: 0; display: flex; justify-content: center; will-change: transform; transition: transform 0.42s cubic-bezier(0.22, 0.8, 0.25, 1); }
-.ys.drag .ys-slide { transition: none; }
+.ys-frame.drag .ys-slide { transition: none; }
 .ys-glow { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 55% at 50% 0%, color-mix(in srgb, var(--tint) 30%, transparent), transparent 70%), radial-gradient(120% 40% at 50% 110%, color-mix(in srgb, var(--tint) 20%, transparent), transparent 70%); }
-.ys-col { position: relative; z-index: 1; width: min(100%, 480px); padding: calc(76px + env(safe-area-inset-top, 0px)) 24px calc(92px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.ys-col { position: relative; z-index: 1; width: min(100%, 480px); padding: calc(76px + var(--ys-top)) 24px calc(92px + var(--ys-bot)); display: flex; flex-direction: column; justify-content: center; gap: 14px; }
 .ys-col > * { min-width: 0; }
 .ys-col { text-shadow: 0 1px 6px rgba(0,0,0,0.7), 0 0 2px rgba(0,0,0,0.55); }   /* keeps the text readable over bright parts of a photo */
 .ys-card, .ys-cell, .ys-btns button { text-shadow: none; }
-.ys-credit { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: min(100% - 28px, 480px); text-align: center; font-size: 9px; line-height: 1.25; color: rgba(232,236,245,0.72); pointer-events: none; }
-.ys-toast { position: absolute; z-index: 6; left: 50%; top: calc(58px + env(safe-area-inset-top, 0px)); transform: translate(-50%, -8px); font-size: 11px; letter-spacing: 0.1em; padding: 7px 12px; background: var(--ys-acc); color: #04120f; opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none; white-space: nowrap; }
+.ys-credit { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); bottom: calc(8px + var(--ys-bot)); width: min(100% - 28px, 480px); text-align: center; font-size: 9px; line-height: 1.25; color: rgba(232,236,245,0.72); pointer-events: none; }
+.ys-toast { position: absolute; z-index: 6; left: 50%; top: calc(58px + var(--ys-top)); transform: translate(-50%, -8px); font-size: 11px; letter-spacing: 0.1em; padding: 7px 12px; background: var(--ys-acc); color: #04120f; opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none; white-space: nowrap; }
 .ys-toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* motion: things rise or pop in when their slide becomes the current one */

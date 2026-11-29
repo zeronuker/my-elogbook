@@ -47,7 +47,7 @@ export default function YearStory({ st, year, settings, onClose }) {
   const [credit, setCredit] = useState(0);
   const [toast, setToast] = useState(false);
 
-  const root = useRef(null), photoCv = useRef(null), starCv = useRef(null), els = useRef([]), bg = useRef(null);
+  const outer = useRef(null), root = useRef(null), photoCv = useRef(null), starCv = useRef(null), els = useRef([]), bg = useRef(null);
   const curRef = useRef(0), axis = useRef("x"), drag = useRef({ x: 0, y: 0 }), where = useRef({ x: 0, y: 0 }), down = useRef(null), toastT = useRef(0);
 
   // put every slide where it belongs: the current one in view, the others one screen away along the swipe axis
@@ -107,7 +107,7 @@ export default function YearStory({ st, year, settings, onClose }) {
   }, [place]);
 
   useEffect(() => {
-    root.current.focus();
+    outer.current.focus();
     const was = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = was; clearTimeout(toastT.current); };
@@ -154,8 +154,10 @@ export default function YearStory({ st, year, settings, onClose }) {
 
   const last = cur === N - 1, timerOn = auto && settled && !last;
   return createPortal(
-    <div ref={root} className={`ys${still ? " ys-still" : ""}`} role="dialog" aria-modal="true" aria-label={`${year} Year in Review`} tabIndex={-1}
-      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} onKeyDown={onKeyDown}>
+    <div ref={outer} className={`ys${still ? " ys-still" : ""}`} role="dialog" aria-modal="true" aria-label={`${year} Year in Review`} tabIndex={-1}
+      onKeyDown={onKeyDown} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <button className="ys-arrow" type="button" aria-label="Previous slide" style={{ visibility: cur > 0 ? "visible" : "hidden" }} onClick={() => { takeControl(); go(curRef.current - 1); }}>‹</button>
+      <div ref={root} className="ys-frame" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}>
       <canvas ref={photoCv} className="ys-photo" aria-hidden="true" />
       <canvas ref={starCv} aria-hidden="true" />
       <div className="ys-prog" aria-hidden="true">
@@ -179,6 +181,8 @@ export default function YearStory({ st, year, settings, onClose }) {
       ))}
       <div className="ys-credit">Photo: {photos[credit]?.credit}</div>
       <div className={`ys-toast${toast ? " show" : ""}`}>YOU'RE IN CONTROL · AUTO OFF</div>
+      </div>
+      <button className="ys-arrow" type="button" aria-label="Next slide" style={{ visibility: cur < N - 1 ? "visible" : "hidden" }} onClick={() => { takeControl(); go(curRef.current + 1); }}>›</button>
     </div>,
     document.body,
   );
