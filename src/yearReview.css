@@ -2,6 +2,9 @@
    the --yir-* colours (day, night, the scales) are set by YearInReview for the light or dark theme. */
 .yir { margin-top: 24px; border: 1px solid var(--elb-border, rgba(255,255,255,0.12)); background: var(--elb-bg2, #141a2e); font-family: var(--elb-font, 'Courier New', monospace); color: var(--elb-txt, #e8ecf5); text-align: left; }
 .yir button { font-family: inherit; }
+.yir-play { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 12px 16px; cursor: pointer; font-family: inherit; text-align: center; font-size: 13px; font-weight: 700; letter-spacing: 0.18em; color: var(--elb-acc, #3FE0C5); background: color-mix(in srgb, var(--elb-acc, #3FE0C5) 8%, transparent); border-bottom: 1px solid var(--elb-border2, rgba(255,255,255,0.1)); }
+.yir-play:hover { background: color-mix(in srgb, var(--elb-acc, #3FE0C5) 16%, transparent); }
+.yir-play:focus-visible { outline: 2px solid var(--elb-acc, #3FE0C5); outline-offset: -2px; }
 .yir-bar { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; cursor: pointer; font-family: inherit; }
 .yir-bar:focus-visible { outline: 2px solid var(--elb-acc, #3FE0C5); outline-offset: -2px; }
 .yir-chev { color: var(--elb-acc, #3FE0C5); font-size: 16px; width: 16px; transition: transform var(--elb-dur, 200ms); }

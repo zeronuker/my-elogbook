@@ -42,3 +42,32 @@ export function countryOf(icao) {
   if (EXACT[c]) return EXACT[c];
   return TWO[c.slice(0, 2)] || ONE[c[0]] || null;
 }
+
+// Two-letter ISO code for each country name above, which is what the flag images are filed under.
+const ISO = {
+  "Malaysia": "MY", "Singapore": "SG", "Indonesia": "ID", "Timor-Leste": "TL", "Thailand": "TH", "Vietnam": "VN", "Cambodia": "KH", "Laos": "LA", "Myanmar": "MM",
+  "Hong Kong": "HK", "Macau": "MO", "India": "IN", "Sri Lanka": "LK", "Maldives": "MV", "Bangladesh": "BD", "Nepal": "NP", "Bhutan": "BT", "Brunei": "BN",
+  "Japan": "JP", "South Korea": "KR", "Taiwan": "TW", "Philippines": "PH", "North Korea": "KP", "Mongolia": "MN", "China": "CN",
+  "Papua New Guinea": "PG", "New Zealand": "NZ", "Fiji": "FJ", "Kiribati": "KI", "Samoa": "WS", "French Polynesia": "PF", "Vanuatu": "VU", "New Caledonia": "NC",
+  "Cook Islands": "CK", "United States": "US", "Guam": "GU", "Marshall Islands": "MH", "Micronesia": "FM", "Australia": "AU",
+  "Saudi Arabia": "SA", "UAE": "AE", "Qatar": "QA", "Bahrain": "BH", "Kuwait": "KW", "Oman": "OM", "Jordan": "JO", "Lebanon": "LB", "Syria": "SY", "Iran": "IR",
+  "Iraq": "IQ", "Yemen": "YE", "Pakistan": "PK", "Afghanistan": "AF", "Kazakhstan": "KZ", "Azerbaijan": "AZ", "Kyrgyzstan": "KG", "Armenia": "AM", "Georgia": "GE",
+  "Ukraine": "UA", "Belarus": "BY", "Uzbekistan": "UZ", "Russia": "RU",
+  "United Kingdom": "GB", "Ireland": "IE", "Netherlands": "NL", "Belgium": "BE", "Luxembourg": "LU", "Germany": "DE", "Denmark": "DK", "Norway": "NO", "Sweden": "SE",
+  "Finland": "FI", "Poland": "PL", "Latvia": "LV", "Lithuania": "LT", "Estonia": "EE", "Iceland": "IS", "Greenland": "GL", "Kosovo": "XK", "France": "FR", "Spain": "ES",
+  "Italy": "IT", "Portugal": "PT", "Switzerland": "CH", "Austria": "AT", "Czechia": "CZ", "Hungary": "HU", "Greece": "GR", "Turkey": "TR", "Romania": "RO",
+  "Bulgaria": "BG", "Croatia": "HR", "Slovenia": "SI", "Slovakia": "SK", "Serbia": "RS", "Bosnia and Herzegovina": "BA", "North Macedonia": "MK", "Albania": "AL",
+  "Malta": "MT", "Cyprus": "CY", "Israel": "IL", "Moldova": "MD", "Gibraltar": "GI",
+  "Algeria": "DZ", "Tunisia": "TN", "Nigeria": "NG", "Ghana": "GH", "Ivory Coast": "CI", "Niger": "NE", "Burkina Faso": "BF", "Togo": "TG", "Benin": "BJ",
+  "Morocco": "MA", "Senegal": "SN", "Mauritania": "MR", "Mali": "ML", "Gambia": "GM", "Sierra Leone": "SL", "Guinea-Bissau": "GW", "Liberia": "LR", "Guinea": "GN",
+  "Cape Verde": "CV", "Egypt": "EG", "Libya": "LY", "Sudan": "SD", "Ethiopia": "ET", "Kenya": "KE", "Tanzania": "TZ", "Uganda": "UG", "Rwanda": "RW", "Burundi": "BI",
+  "Somalia": "SO", "Djibouti": "DJ", "Eritrea": "ER", "South Africa": "ZA", "Botswana": "BW", "Congo": "CG", "Eswatini": "SZ", "Central African Republic": "CF",
+  "Equatorial Guinea": "GQ", "Mauritius": "MU", "Cameroon": "CM", "Zambia": "ZM", "Madagascar": "MG", "Angola": "AO", "Gabon": "GA", "Sao Tome and Principe": "ST",
+  "Mozambique": "MZ", "Seychelles": "SC", "Chad": "TD", "Zimbabwe": "ZW", "Malawi": "MW", "Lesotho": "LS", "Namibia": "NA", "DR Congo": "CD",
+  "Mexico": "MX", "Guatemala": "GT", "Honduras": "HN", "Nicaragua": "NI", "Costa Rica": "CR", "Panama": "PA", "El Salvador": "SV", "Belize": "BZ", "Bahamas": "BS",
+  "Jamaica": "JM", "Cuba": "CU", "Dominican Republic": "DO", "Haiti": "HT", "Puerto Rico": "PR", "Trinidad and Tobago": "TT", "Barbados": "BB", "Bermuda": "BM",
+  "Canada": "CA", "Brazil": "BR", "Argentina": "AR", "Chile": "CL", "Colombia": "CO", "Ecuador": "EC", "Peru": "PE", "Venezuela": "VE", "Uruguay": "UY",
+  "Bolivia": "BO", "Paraguay": "PY", "Suriname": "SR", "Guyana": "GY",
+};
+export const isoOf = country => ISO[country] || null;
+export const isoOfAirport = icao => isoOf(countryOf(icao));

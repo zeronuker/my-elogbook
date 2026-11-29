@@ -1,7 +1,10 @@
-// Checks the Year in Review's numbers and the Moon flight's timeline (the parts a typo would silently break).
+// Checks the Year in Review's numbers, the Moon flight's timeline and the story's helpers (the parts a typo would silently break).
 // Run: npm run check:yearstats
 import assert from "node:assert/strict";
-import { computeYearStats, daysInYear, KM_PER_NM, EARTH_KM, MOON_KM, ROUND_KM } from "../src/yearStats.js";
+import { computeYearStats, daysInYear, KM_PER_NM, EARTH_KM, MOON_KM, ROUND_KM, moonLines, nf, plural } from "../src/yearStats.js";
+import { countryOf, isoOf, isoOfAirport } from "../src/icaoCountries.js";
+import { makerOf } from "../src/aircraftMakers.js";
+import { deal } from "../src/deal.js";
 import { greatCircleKm } from "../src/routeMapStats.js";
 import { makeFlight, FLIGHT_MS } from "../src/moonFlight.js";
 import { ORBIT, TAU, ringStep, orbitMs, orbitPoint, lapRings, orbitState } from "../src/earthOrbit.js";
@@ -267,6 +270,69 @@ check("sky: the Milky Way is faint, and mip levels halve", () => {
   let top = 0; for (let i = 3; i < m.data.length; i += 4) top = Math.max(top, m.data[i]);
   assert.ok(top > 5 && top <= 60);
   assert.deepEqual(mips(new Uint8ClampedArray(8 * 4), 8, 4, 1, 3).map(l => [l.w, l.h]), [[8, 4], [4, 2], [2, 1]]);
+});
+
+// ── the story: away from home, photo deal, flags, manufacturers ──
+const awayOf = home => computeYearStats(data, 2025, getMinutes, getCoords, home).away;
+
+check("away: the home base from Settings and its country are left out", () => {
+  const a = awayOf("WMKK · Kuala Lumpur");
+  assert.equal(a.base, "WMKK");
+  assert.equal(a.airports, 4);                       // WSSS, WMKP, RJAA and the unlisted XXXX
+  assert.deepEqual(a.busiest, { icao: "WSSS", n: 3 });
+  assert.deepEqual(a.countries, [{ name: "Japan", iso: "JP", n: 1 }, { name: "Singapore", iso: "SG", n: 1 }]);   // landings; Malaysia is home
+});
+
+check("away: with no usable Settings text, home is the most visited airport; an ICAO code is found anywhere in the text", () => {
+  assert.equal(awayOf("").base, "WMKK");
+  assert.equal(awayOf("Kuala Lumpur").base, "WMKK");
+  assert.equal(awayOf("HOME WSSS").base, "WSSS");   // HOME is four capitals but not an airport
+  const a = awayOf("WSSS");
+  assert.deepEqual(a.busiest, { icao: "WMKK", n: 9 });
+  assert.deepEqual(a.countries.map(c => [c.name, c.n]), [["Malaysia", 5], ["Japan", 1]]);
+});
+
+check("away: an empty year has no away figures", () => {
+  const e = computeYearStats(data, 2030, getMinutes, getCoords, "WMKK").away;
+  assert.deepEqual([e.airports, e.busiest, e.countries], [0, null, []]);
+});
+
+check("deal: n different photos in a random order, the same for the same random source, and the list is left alone", () => {
+  const list = Array.from({ length: 15 }, (_, i) => i), seeded = seed => { let x = seed; return () => (x = (x * 16807) % 2147483647) / 2147483647; };
+  const a = deal(list, 13, seeded(7)), b = deal(list, 13, seeded(7)), c = deal(list, 13, seeded(8));
+  assert.equal(a.length, 13);
+  assert.equal(new Set(a).size, 13);
+  assert.ok(a.every(v => list.includes(v)));
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a, c);
+  assert.deepEqual(list, Array.from({ length: 15 }, (_, i) => i));
+  assert.equal(deal(list, 20).length, 15);
+});
+
+check("flags: every country the airport codes can give has a flag code", () => {
+  assert.equal(isoOf("Malaysia"), "MY");
+  assert.equal(isoOfAirport("WSSS"), "SG");
+  assert.equal(isoOfAirport("OMDB"), "AE");
+  assert.equal(isoOfAirport("XXXX"), null);
+  const L = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", missing = [];
+  for (const a of L) for (const b of L) { const name = countryOf(a + b + "AA"); if (name && !isoOf(name)) missing.push(name); }
+  assert.deepEqual([...new Set(missing)], []);
+});
+
+check("aircraft makers: common types are recognised, odd ones are left blank", () => {
+  const cases = { A320: "AIRBUS", A20N: "AIRBUS", "A330-300": "AIRBUS", B738: "BOEING", "B737-800": "BOEING", B38M: "BOEING", B77W: "BOEING", "B787-9": "BOEING",
+    E190: "EMBRAER", "ATR 72": "ATR", AT76: "ATR", DH8D: "DE HAVILLAND", Q400: "DE HAVILLAND", CRJ9: "BOMBARDIER", C919: "COMAC" };
+  for (const [t, m] of Object.entries(cases)) assert.equal(makerOf(t), m, t);
+  for (const t of ["", null, "XYZ", "A109", "C172"]) assert.equal(makerOf(t), null, String(t));
+});
+
+check("wording: thousands separators, plurals and the Moon captions", () => {
+  assert.equal(nf(1234567.4), "1,234,567");
+  assert.equal(plural(1, "sector"), "1 sector");
+  assert.equal(plural(2, "sector"), "2 sectors");
+  assert.equal(moonLines(MOON_KM / 2)[0][0], "OUT →");
+  assert.equal(moonLines(MOON_KM * 1.5).at(-1)[1], "75% of the full 768,800 km round trip");
+  assert.equal(moonLines(ROUND_KM * 2).at(-1)[1], "2.0 × the full 768,800 km round trip");
 });
 
 console.log(`\n${passed} checks passed`);

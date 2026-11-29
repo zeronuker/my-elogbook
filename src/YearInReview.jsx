@@ -1,12 +1,15 @@
-import { Component, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Component, Suspense, lazy, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./yearReview.css";
 import { MONTHS, calcFlightTimes, parseHHMM, toHHMM } from "./logbookCalculations";
 import { getCoords } from "./airportCoords";
-import { computeYearStats, EARTH_KM, KM_PER_NM, MOON_KM, ROUND_KM } from "./yearStats.js";
+import { computeYearStats, EARTH_KM, KM_PER_NM, MOON_KM, moonLines, nf, plural } from "./yearStats.js";
 import { FLIGHT_MS, makeFlight } from "./moonFlight.js";
 import { ORBIT, TAU, lapRings, orbitMs, orbitPoint, orbitState } from "./earthOrbit.js";
 import { BODY, FLAT_TEXTURES, bodyRotation, makeGlobe, makeMilkyWay, makeStars, starLook } from "./planets.js";
 import { loadPlanetTextures } from "./planetTextures.js";
+
+// The full-screen story loads only when someone presses play, so it adds nothing to the app's start-up.
+const YearStory = lazy(() => import("./YearStory.jsx"));
 
 // Year in Review: a collapsible summary of a finished year, shown under the Annual Overview table.
 // Colours: more = further along a scale (blue to teal in the dark theme); Earth, Moon and time each have their own hue.
@@ -19,9 +22,7 @@ const makeScale = stops => t => {
   const x = Math.max(0, Math.min(1, t)) * 2, i = Math.min(1, Math.floor(x)), f = x - i;
   return `rgb(${stops[i].map((v, k) => Math.round(v + (stops[i + 1][k] - v) * f))})`;
 };
-const nf = n => Math.round(n).toLocaleString("en-US");
 const norm = (v, min, max) => (max === min ? 1 : (v - min) / (max - min));
-const plural = (n, word) => `${nf(n)} ${word}${n === 1 ? "" : "s"}`;
 
 // ── small pieces ──
 function Bars({ rows, fmt, scale }) {
@@ -186,7 +187,7 @@ const PLANE = "M8 0 L3 -1 L0 -7 L-2 -7 L-1 -1 L-5 -1 L-6.5 -3.5 L-7.5 -3.5 L-6.8
 const Airliner = ({ n }) => <path data-n={n} d={PLANE} fill="#e8ecf5" stroke="#0a1020" strokeWidth="0.4" />;
 const DARK_SCALE = makeScale(STOPS.dark);   // the sky is dark in both themes, so the rings always use the dark colours
 
-function EarthOrbit({ laps, animate }) {
+export function EarthOrbit({ laps, animate }) {
   const rings = useMemo(() => lapRings(laps), [laps]);
   const uid = useId().replace(/\W/g, "");
   const build = useCallback(root => {
@@ -230,7 +231,7 @@ function EarthOrbit({ laps, animate }) {
 // ── the Moon flight: a capsule leaves the far side of the Earth, flies to the Moon, round it and home as far as the year's distance goes ──
 const PATH_O = "M18 70 C8 40 40 22 100 30 C160 38 250 50 300 50", PATH_A = "M300 50 A20 20 0 0 1 300 90", PATH_B = "M300 90 C250 90 130 132 54 82";
 
-function MoonFlight({ km, animate }) {
+export function MoonFlight({ km, animate }) {
   const build = useCallback(root => {
     const q = n => root.querySelector(`[data-n="${n}"]`);
     const e = Object.fromEntries(["po", "pa", "pb", "to", "ta", "tb", "ship", "flame", "ring", "stat", "km"].map(n => [n, q(n)]));
@@ -278,17 +279,10 @@ function MoonFlight({ km, animate }) {
   );
 }
 
-// The three lines under the Moon flight, for a year that stops short of the Moon, on the way home, or beyond a full round trip.
-function moonLines(km) {
-  const P = km / ROUND_KM;
-  if (P < 0.5) return [["OUT →", `${nf(km)} of ${nf(MOON_KM)} km · ${Math.round(P / 0.5 * 100)}% of the way to the Moon`], [null, `${Math.round(P * 100)}% of the full ${nf(ROUND_KM)} km round trip`]];
-  if (P < 1) return [["OUT →", `${nf(MOON_KM)} km · reached the Moon`], ["← BACK", `${nf(km - MOON_KM)} of ${nf(MOON_KM)} km · ${Math.round((P - 0.5) / 0.5 * 100)}% of the way home`], [null, `${Math.round(P * 100)}% of the full ${nf(ROUND_KM)} km round trip`]];
-  return [["OUT →", `${nf(MOON_KM)} km · reached the Moon`], ["← BACK", `${nf(MOON_KM)} km · home again`], [null, `${P.toFixed(1)} × the full ${nf(ROUND_KM)} km round trip`]];
-}
-
 // ── the section ──
 function Section({ data, year, settings }) {
   const [open, setOpen] = useState(true);
+  const [playing, setPlaying] = useState(false);
   const bodyId = useId();
   const light = settings.theme === "light";
   const scale = useMemo(() => makeScale(STOPS[light ? "light" : "dark"]), [light]);
@@ -296,7 +290,7 @@ function Section({ data, year, settings }) {
     const ft = calcFlightTimes(row, settings.dayNightMethod, year, m);
     const mins = keys => keys.reduce((t, k) => t + parseHHMM(ft[k] || ""), 0);
     return { day: mins(["dayP1", "dayP1US", "dayP2"]), night: mins(["nightP1", "nightP1US", "nightP2"]) };
-  }, getCoords), [data, year, settings.dayNightMethod]);
+  }, getCoords, settings.homeBase), [data, year, settings.dayNightMethod, settings.homeBase]);
   if (!st.sectors) return null;
 
   const f = st.facts, hasTime = st.totalMins > 0, hasKm = st.km > 0;
@@ -309,6 +303,8 @@ function Section({ data, year, settings }) {
 
   return (
     <section className="yir" style={TOKENS[light ? "light" : "dark"]}>
+      <button className="yir-play" type="button" onClick={() => setPlaying(true)}>▶ PLAY YOUR {year} STORY</button>
+      <Suspense fallback={null}>{playing && <YearStory st={st} year={year} settings={settings} onClose={() => setPlaying(false)} />}</Suspense>
       <button className="yir-bar" type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(o => !o)}>
         <span className="yir-chev" aria-hidden="true">▾</span>
         <span className="yir-t">{year} YEAR IN REVIEW</span>

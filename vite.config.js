@@ -55,6 +55,15 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff,woff2,ttf,webmanifest}'],
         // Main bundle is ~2.4MB — raise limit to accommodate
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024, // 3 MiB
+        // The Year in Review story's photos (~10 MB) and country flags are not downloaded when the app installs. They are
+        // fetched when first shown and then kept, so the story also works offline once it has been seen.
+        // (Small flags are inlined into their own tiny .js file, larger ones stay .svg.)
+        globIgnores: ['**/assets/sky-*.jpg', '**/assets/[A-Z][A-Z]-*.svg', '**/assets/[A-Z][A-Z]-*.js'],
+        runtimeCaching: [{
+          urlPattern: /\/assets\/(sky-[^/]*\.jpg|[A-Z]{2}-[^/]*\.(svg|js))$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'story-media', expiration: { maxEntries: 80 }, cacheableResponse: { statuses: [200] } },
+        }],
       },
     }),
   ],

@@ -1,0 +1,105 @@
+/* Year in Review story: a full-screen, swipeable slideshow over a real space photo. Always dark, like the sky scenes, in both themes.
+   The --yir-* colours are the dark-theme ones from the Year in Review card, so the Earth and Moon scenes look the same here. */
+.ys { position: fixed; inset: 0; z-index: 2000; background: #04060d; color: #e8ecf5; font-family: var(--elb-font, 'Courier New', monospace); overflow: hidden; outline: none;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  --yir-day: #f5c542; --yir-night: #3B8DFF; --yir-pm: #a393ff; --yir-lo: #3a5f9e; --yir-mid: #4fc3f7; --yir-hi: #3FE0C5; --yir-sh: #e8ecf5; --yir-al: #8a6a1e; --yir-ah: #f5c542;
+  --ys-dim: #7c87a3; --ys-muted: #b8c0d4; --ys-line: rgba(255,255,255,0.14); --ys-acc: #3FE0C5; }
+.ys > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ys button { font-family: inherit; color: inherit; }
+
+/* top bar */
+.ys-prog { position: absolute; z-index: 5; top: calc(12px + env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 3px; max-width: 480px; margin: 0 auto; }
+.ys-prog span { flex: 1; height: 3px; background: rgba(255,255,255,0.2); border-radius: 2px; overflow: hidden; }
+.ys-prog i { display: block; height: 100%; width: 0; background: #fff; }
+.ys-prog i.fill { animation: ys-fill linear forwards; }
+@keyframes ys-fill { from { width: 0; } to { width: 100%; } }
+.ys-head2 { position: absolute; z-index: 5; top: calc(24px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(100% - 24px, 480px); display: flex; justify-content: space-between; align-items: center; font-size: 11px; letter-spacing: 0.2em; color: var(--ys-muted); }
+.ys-x { width: 40px; height: 40px; display: grid; place-items: center; background: transparent; border: 0; cursor: pointer; font-size: 16px; color: var(--ys-muted); margin-right: -8px; }
+.ys-x:hover { color: #fff; }
+.ys button:focus-visible { outline: 2px solid var(--ys-acc); outline-offset: 2px; }
+
+/* slides: each carries its own glow, so the background moves with the swipe */
+.ys-slide { position: absolute; inset: 0; display: flex; justify-content: center; will-change: transform; transition: transform 0.42s cubic-bezier(0.22, 0.8, 0.25, 1); }
+.ys.drag .ys-slide { transition: none; }
+.ys-glow { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 55% at 50% 0%, color-mix(in srgb, var(--tint) 30%, transparent), transparent 70%), radial-gradient(120% 40% at 50% 110%, color-mix(in srgb, var(--tint) 20%, transparent), transparent 70%); }
+.ys-col { position: relative; z-index: 1; width: min(100%, 480px); padding: calc(76px + env(safe-area-inset-top, 0px)) 24px calc(92px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.ys-col > * { min-width: 0; }
+.ys-col { text-shadow: 0 1px 6px rgba(0,0,0,0.7), 0 0 2px rgba(0,0,0,0.55); }   /* keeps the text readable over bright parts of a photo */
+.ys-card, .ys-cell, .ys-btns button { text-shadow: none; }
+.ys-credit { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: min(100% - 28px, 480px); text-align: center; font-size: 9px; line-height: 1.25; color: rgba(232,236,245,0.72); pointer-events: none; }
+.ys-toast { position: absolute; z-index: 6; left: 50%; top: calc(58px + env(safe-area-inset-top, 0px)); transform: translate(-50%, -8px); font-size: 11px; letter-spacing: 0.1em; padding: 7px 12px; background: var(--ys-acc); color: #04120f; opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none; white-space: nowrap; }
+.ys-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* motion: things rise or pop in when their slide becomes the current one */
+.ys-rise, .ys-pop { opacity: 0; }
+.ys-slide.on .ys-rise { animation: ys-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: var(--d, 0s); }
+.ys-slide.on .ys-pop { animation: ys-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; animation-delay: var(--d, 0s); }
+@keyframes ys-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes ys-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+.ys-still .ys-rise, .ys-still .ys-pop { opacity: 1; animation: none !important; }
+.ys-still .ys-slide { transition: none; }
+@media (prefers-reduced-motion: reduce) { .ys-slide { transition: none; } .ys-rise, .ys-pop { opacity: 1; animation: none !important; } }
+
+/* text */
+.ys-eyebrow { font-size: 12px; letter-spacing: 0.24em; color: var(--ys-muted); text-transform: uppercase; }
+.ys-huge { font-size: clamp(64px, 22vw, 84px); font-weight: 700; line-height: 1; letter-spacing: 0.02em; }
+.ys-big { font-size: clamp(44px, 14vw, 60px); font-weight: 700; line-height: 1.02; font-variant-numeric: tabular-nums; }
+.ys-big.small { font-size: clamp(30px, 10vw, 40px); }
+.ys-slash { color: var(--ys-dim); font-size: 0.55em; }
+.ys-mid { font-size: 34px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ys-mid small { font-size: 0.45em; font-weight: 400; color: var(--ys-muted); letter-spacing: 0.06em; }
+.ys-sub { font-size: 14px; line-height: 1.5; color: var(--ys-muted); }
+.ys-sub b { color: #fff; }
+.ys-hint { margin-top: 18px; font-size: 12px; letter-spacing: 0.2em; color: var(--ys-dim); }
+.ys-cap { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--ys-muted); }
+.ys-cap b { color: var(--yir-sh); letter-spacing: 0.06em; }
+
+/* parts */
+.ys-dots { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+.ys-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.1); }
+.ys-dots i.on { background: var(--ys-acc); box-shadow: 0 0 6px var(--ys-acc); }
+.ys-ring { align-self: center; }
+.ys-split { display: flex; height: 12px; border-radius: 2px; overflow: hidden; background: rgba(255,255,255,0.1); }
+.ys-split i { display: block; height: 100%; }
+.ys-row2 { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.ys-cols { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; height: 190px; align-items: end; }
+.ys-cols div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 4px; }
+.ys-cols b { display: block; width: 100%; border-radius: 2px 2px 0 0; }
+.ys-cols span { font-size: 10px; color: var(--ys-dim); }
+.ys-cols em { font-style: normal; font-size: 10px; color: var(--ys-muted); min-height: 12px; }
+.ys-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ys-btns { display: flex; gap: 8px; margin-top: 8px; }
+.ys-btns button { padding: 9px 12px; background: rgba(4,6,13,0.6); border: 1px solid var(--ys-line); cursor: pointer; letter-spacing: 0.08em; font-size: 12px; color: var(--ys-muted); }
+.ys-btns button:hover { border-color: var(--ys-acc); color: var(--ys-acc); }
+
+/* cards */
+.ys-cards2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ys-cards1 { display: flex; flex-direction: column; gap: 10px; }
+.ys-card { background: rgba(27,35,64,0.8); border: 1px solid var(--ys-line); padding: 12px 13px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.ys-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 14px; }
+.ys-k { font-size: 10px; letter-spacing: 0.14em; color: var(--ys-dim); text-transform: uppercase; }
+.ys-r { font-size: 17px; font-weight: 700; white-space: nowrap; }
+.ys-r.big { font-size: 22px; }
+.ys-card.hero .ys-r { font-size: 24px; }
+.ys-m { font-size: 12px; color: var(--ys-muted); font-variant-numeric: tabular-nums; }
+.ys-m b { color: #fff; }
+.ys-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ys-v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ys-t { height: 6px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; margin-top: 3px; }
+.ys-t i { display: block; height: 100%; }
+.ys-fl { display: inline-flex; align-items: center; gap: 3px; color: var(--ys-dim); font-size: 11px; }
+.ys-flag { width: 20px; height: 13px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255,255,255,0.18); object-fit: cover; display: inline-block; }
+.ys-fcard { flex-direction: row; align-items: center; gap: 9px; padding: 9px 10px; }
+.ys-fcard .ys-flag { width: 30px; height: 20px; flex: 0 0 auto; }
+.ys-n { flex: 1; min-width: 0; font-size: 11px; line-height: 1.15; overflow-wrap: break-word; }
+.ys-fcard { gap: 7px; padding: 9px 8px; }
+.ys-fcard .ys-flag { width: 24px; height: 16px; }
+.ys-c { font-size: 16px; font-weight: 700; color: var(--ys-acc); font-variant-numeric: tabular-nums; }
+.ys-grid8 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ys-cell { background: rgba(27,35,64,0.78); border: 1px solid var(--ys-line); padding: 11px; display: flex; flex-direction: column; gap: 3px; }
+.ys-cell .ys-v { font-size: clamp(18px, 5.6vw, 23px); }
+.ys-cell .ys-k { font-size: 10px; }
+
+/* the Earth and Moon scenes sit in the column at its width */
+.ys-col .yir-scene { border: 1px solid var(--ys-line); }
+@media (max-width: 380px) { .ys-r { font-size: 15px; } .ys-card.hero .ys-r { font-size: 21px; } }

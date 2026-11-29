@@ -371,7 +371,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    v: "v4.6", date: "November 2026", current: true,
+    v: "v4.6", date: "November 2026",
     title: "Logbook calendar & map views",
     notes: [
       "NEW: Logbook CALENDAR view (LIST | CALENDAR toggle): each day is a 24 h UTC timeline with colour-coded sector chips, route lines and total hours; tap a chip to jump to the sector. Week can start Monday or Sunday.",
@@ -384,6 +384,15 @@ export const CHANGELOG = [
       "IMP: The migration screen shows a three-step progress bar tied to the real load steps.",
       "IMP: App Update section has a version row with an action button, a status line and the auto-update toggle; restoring a backup now asks first.",
       "IMP: OxygenOS-style motion and depth: sliding main-tab highlight, spring dialogs, elastic sync chips, frosted sticky header, rolling totals.",
+    ],
+  },
+  {
+    v: "v4.7", date: "November 2026", current: true,
+    title: "Year in Review story",
+    notes: [
+      "NEW: Year in Review story: a full-screen, swipeable story of your year with animated numbers, the Earth and Moon flights, records, most flown sectors, aircraft, countries and flags. Swipe up or left for the next slide, down or right to go back; it moves on by itself until you take control.",
+      "NEW: A real space photo from ESA, ESO and NASA behind every slide, alive with twinkling stars, drifting gas and shooting stars. A new set is dealt each time you open it, with the credits shown on screen.",
+      "IMP: Airports and countries now leave out your home base and home country, and count landings per country, each with its flag.",
     ],
   },
 ]
