@@ -6,7 +6,7 @@ import { FLIGHT_MS } from "./moonFlight.js";
 import { makerOf } from "./aircraftMakers.js";
 import { isoOfAirport } from "./icaoCountries.js";
 import Flag from "./Flag.jsx";
-import { EarthOrbit, MoonFlight } from "./YearInReview.jsx";
+import { EarthOrbit, MoonFlight } from "./yearScenes.jsx";
 
 // The slides of the Year in Review story. Each is shown once a slide becomes the current one: it counts up, draws in, and then
 // calls onDone so the story can start its timer. With `still` (animations off) it shows the finished picture at once.

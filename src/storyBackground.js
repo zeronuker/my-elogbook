@@ -20,14 +20,17 @@ vec3 look(sampler2D t,float ta,vec3 pan,vec2 w,vec2 drift,float T){
   vec2 s=base/pan.z;
   vec2 tc=(vUv-.5+w*.022+drift*.5+uOff)*s+.5+pan.xy*(1.-s)*.5*.8;
   vec3 c=texture2D(t,tc).rgb;
-  float d=.012*min(s.x,s.y);
-  vec3 b=(texture2D(t,tc+vec2(d,d)).rgb+texture2D(t,tc+vec2(-d,d)).rgb+texture2D(t,tc+vec2(d,-d)).rgb+texture2D(t,tc+vec2(-d,-d)).rgb)*.25;
-  float lc=dot(c,vec3(.3,.59,.11)), lb=dot(b,vec3(.3,.59,.11));
-  float star=smoothstep(.03,.22,lc-lb);                       /* the sharp bright points are stars */
+  float d=.02*min(s.x,s.y), e=d*.7071;
+  vec3 r1=texture2D(t,tc+vec2(d,0.)).rgb, r2=texture2D(t,tc+vec2(-d,0.)).rgb, r3=texture2D(t,tc+vec2(0.,d)).rgb, r4=texture2D(t,tc+vec2(0.,-d)).rgb;
+  vec3 r5=texture2D(t,tc+vec2(e,e)).rgb, r6=texture2D(t,tc+vec2(-e,e)).rgb, r7=texture2D(t,tc+vec2(e,-e)).rgb, r8=texture2D(t,tc+vec2(-e,-e)).rgb;
+  vec3 b=(r1+r2+r3+r4+r5+r6+r7+r8)*.125;
+  vec3 k=vec3(.3,.59,.11);
+  float lc=dot(c,k), nb=max(max(max(dot(r1,k),dot(r2,k)),max(dot(r3,k),dot(r4,k))),max(max(dot(r5,k),dot(r6,k)),max(dot(r7,k),dot(r8,k))));
+  float star=smoothstep(.05,.2,lc-nb);                         /* a star is brighter than everything around it; the edges of clouds are not */
   float ph=n(tc*160.);                                         /* smooth, so no blocks: each star gets its own rhythm */
   float tw=.5+.5*sin(T*(1.4+1.6*ph)+ph*25.);
   c*=1.+star*(tw-.5)*.9;
-  c+=(c-b)*.18;                                                /* a touch of sharpening */
+  c+=(c-b)*.08;                                                /* a touch of sharpening */
   c+=b*.32*(.6+.4*sin(T*.5+fbm(vUv*2.)*6.));                   /* soft glow that breathes */
   return c;
 }
