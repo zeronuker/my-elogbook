@@ -18,7 +18,9 @@ function Entry({ data, year, settings }) {
   if (!st.sectors) return null;
   return (
     <>
-      <button className="yir-play" type="button" onClick={() => setPlaying(true)}>▶ PLAY YOUR {year} STORY</button>
+      <button className="yir-play" type="button" aria-label={`Play your ${year} story`} title={`Play your ${year} story`} onClick={() => setPlaying(true)}>
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor" /></svg>
+      </button>
       <Suspense fallback={null}>{playing && <YearStory st={st} year={year} settings={settings} onClose={() => setPlaying(false)} />}</Suspense>
     </>
   );
@@ -29,7 +31,7 @@ class Boundary extends Component {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   componentDidCatch(err) { console.error("Year in Review failed:", err); }
-  render() { return this.state.failed ? <div className="yir-fail">Year in Review could not be shown.</div> : this.props.children; }
+  render() { return this.state.failed ? null : this.props.children; }
 }
 
 export default function YearInReview(props) {

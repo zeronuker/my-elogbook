@@ -181,10 +181,12 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
       <div className={hasChanged.current ? subAnim.className : ""} style={subAnim.style}>
       {subTab === "annual" && (
       <div style={{ marginBottom: 24 }}>
-        <div style={{ marginBottom: 16 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 16 }}>
           <div style={{ fontSize: 13, color: "#4fc3f7", letterSpacing: "0.15em" }}>
             {selectedYear} ANNUAL OVERVIEW — ALL MONTHS
           </div>
+          {/* The Year in Review story shows once the year is over: from 1 Jan at 00:00 on this device. */}
+          {selectedYear < new Date().getFullYear() && <YearInReview data={data} year={selectedYear} settings={settings} />}
         </div>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 800 }}>
@@ -266,8 +268,6 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
         <div style={{ fontSize: 12, color: "#3a5a7a", marginTop: 10 }}>
           Click any month row to jump to its logbook page.
         </div>
-        {/* Year in Review shows once the year is over: from 1 Jan at 00:00 on this device. */}
-        {selectedYear < new Date().getFullYear() && <YearInReview data={data} year={selectedYear} settings={settings} />}
       </div>
 
       )}
