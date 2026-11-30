@@ -35,9 +35,8 @@
 .ys-glow { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 55% at 50% 0%, color-mix(in srgb, var(--tint) 30%, transparent), transparent 70%), radial-gradient(120% 40% at 50% 110%, color-mix(in srgb, var(--tint) 20%, transparent), transparent 70%); }
 .ys-col { position: relative; z-index: 1; width: min(100%, 480px); padding: calc(76px + var(--ys-top)) 24px calc(92px + var(--ys-bot)); display: flex; flex-direction: column; justify-content: center; gap: 14px; }
 .ys-col > * { min-width: 0; }
-/* keeps the text readable over bright parts of a photo: a soft dark band fades in behind the text, and the text has a shadow */
+/* keeps the text readable over bright parts of a photo */
 .ys-col { text-shadow: 0 1px 3px #000, 0 0 10px rgba(0,0,0,0.85); }
-.ys-col::before { content: ""; position: absolute; left: -12%; right: -12%; top: 12%; bottom: 14%; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 62% 52% at 50% 50%, rgba(3,5,12,0.82), rgba(3,5,12,0.6) 55%, transparent 100%); }
 .ys-card, .ys-cell, .ys-btns button { text-shadow: none; }
 .ys-credit { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); bottom: calc(8px + var(--ys-bot)); width: min(100% - 28px, 480px); text-align: center; font-size: calc(9px * var(--ys-fs)); line-height: 1.25; color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; }
 .ys-toast { position: absolute; z-index: 6; left: 50%; top: calc(58px + var(--ys-top)); transform: translate(-50%, -8px); font-size: calc(11px * var(--ys-fs)); letter-spacing: 0.1em; padding: 7px 12px; background: var(--ys-acc); color: #04120f; opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none; white-space: nowrap; }
