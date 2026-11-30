@@ -193,7 +193,7 @@ export default function LogbookTab({
   }, [colScale, revealedAutoCols, monthKey]);
 
   return (
-    <div style={{ overflowX: "auto" }}>
+    <div className="elb-tablewrap" style={{ overflowX: "auto" }}>
 
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, tableLayout: "auto" }}>
         {(() => {

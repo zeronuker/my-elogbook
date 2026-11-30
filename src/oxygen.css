@@ -11,37 +11,39 @@
   --oxy-hi:  inset 0 1px 0 rgba(255, 255, 255, .08);
   --oxy-sh1: 0 1px 2px rgba(0, 0, 0, .25), 0 6px 18px rgba(0, 0, 0, .22);
   --oxy-sh2: 0 2px 4px rgba(0, 0, 0, .25), 0 16px 40px rgba(0, 0, 0, .38);
+  /* Big surfaces (tables, calendar, map): a black shadow on a near-black page needs more weight plus a faint light edge to read as raised */
+  --oxy-elev: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px rgba(255, 255, 255, .03), 0 2px 4px rgba(0, 0, 0, .32), 0 8px 22px rgba(0, 0, 0, .4);
 }
 :root[data-theme="light"] {
+  --oxy-elev: inset 0 1px 0 rgba(255, 255, 255, .8), 0 1px 4px rgba(20, 30, 60, .09), 0 8px 22px rgba(20, 30, 60, .13);
   --oxy-hi:  inset 0 1px 0 rgba(255, 255, 255, .7);
   --oxy-sh1: 0 1px 2px rgba(20, 30, 60, .08), 0 6px 18px rgba(20, 30, 60, .10);
   --oxy-sh2: 0 2px 4px rgba(20, 30, 60, .10), 0 16px 40px rgba(20, 30, 60, .18);
 }
 
-/* ── Buttons: lift on hover, spring back on release, press squish ── */
-.elb-pageheader button,
-.elb-viewtoggle button,
-.mv-seg button,
-.elb-maintab,
-.elb-subtab,
+/* ── Buttons, everywhere: lift on hover, spring back on release, press squish.
+   Uses the individual translate/scale properties so inline `transform`s keep working.
+   Main tabs never move (their highlight glides, see .elb-tabind) and the Year story has its own look. ── */
+button:not(.elb-maintab, .elb-cal-btn, .ys button, .mv-sel li button),
 .cbsel-btn {
-  transition: transform .4s var(--oxy-spring), box-shadow .3s var(--oxy-ease),
-              background-color .25s var(--oxy-ease), border-color .25s var(--oxy-ease), color .25s var(--oxy-ease) !important;
+  transition: translate calc(var(--elb-dur, 260ms) * 1.5) var(--oxy-spring), scale calc(var(--elb-dur, 260ms) * 1.5) var(--oxy-spring),
+              box-shadow calc(var(--elb-dur, 260ms) * 1.15) var(--oxy-ease),
+              background-color calc(var(--elb-dur, 260ms) * .95) var(--oxy-ease), border-color calc(var(--elb-dur, 260ms) * .95) var(--oxy-ease),
+              color calc(var(--elb-dur, 260ms) * .95) var(--oxy-ease), opacity calc(var(--elb-dur, 260ms) * .95) var(--oxy-ease),
+              filter calc(var(--elb-dur, 260ms) * .95) var(--oxy-ease) !important;
+}
+.elb-maintab {
+  transition: background-color calc(var(--elb-dur, 260ms) * .95) var(--oxy-ease), border-color calc(var(--elb-dur, 260ms) * .95) var(--oxy-ease),
+              color calc(var(--elb-dur, 260ms) * .95) var(--oxy-ease) !important;
 }
 /* Lift only where a pointer can hover, so a tap on iPad/phone doesn't leave a button stuck raised */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .elb-pageheader button:hover:not(:disabled),
-  .elb-viewtoggle button:hover,
-  .mv-seg button:hover,
-  .elb-subtab:hover,
-  .cbsel-btn:hover { transform: translateY(-1px); box-shadow: var(--oxy-hi), var(--oxy-sh1); }
+  button:not(.elb-maintab, .elb-cal-btn, .ys button, .mv-sel li button):hover:not(:disabled),
+  .cbsel-btn:hover { translate: 0 -1px; box-shadow: var(--oxy-hi), var(--oxy-sh1); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .elb-pageheader button:active:not(:disabled),
-  .elb-viewtoggle button:active,
-  .mv-seg button:active,
-  .elb-subtab:active,
-  .cbsel-btn:active { transform: scale(.96); transition-duration: .1s !important; box-shadow: none; }
+  button:not(.elb-maintab, .elb-cal-btn, .ys button, .mv-sel li button):active:not(:disabled),
+  .cbsel-btn:active { translate: 0 0; scale: .95; transition-duration: calc(var(--elb-dur, 260ms) * .4) !important; box-shadow: none; }
 }
 
 /* ── LIST/CALENDAR/MAP and MONTH/YEAR buttons: a soft ripple spreads from the tap point (see ripple.js) ── */
@@ -53,6 +55,48 @@
   animation: oxy-ripple calc(var(--elb-dur, 260ms) * 3.5) var(--oxy-ease) forwards;
 }
 @media (prefers-reduced-motion: reduce) { .elb-ripple { display: none; } }
+
+/* ── Cards (Compliance + Flight Summary): resting depth, soft accent glow on hover (no lift: they are not buttons),
+   springing in one after another when the tab opens ── */
+@keyframes oxy-card-in { from { opacity: 0; scale: .96; translate: 0 14px; } }
+.elb-card {
+  border-radius: 8px !important;   /* beats the inline radius */
+  box-shadow: var(--oxy-elev);
+  transition: box-shadow calc(var(--elb-dur, 260ms) * 1.35) var(--oxy-ease);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .elb-card { animation: oxy-card-in calc(var(--elb-dur, 260ms) * 2.4) var(--oxy-spring) backwards; }
+  .elb-card:nth-child(2) { animation-delay: calc(var(--elb-dur, 260ms) * .3); }
+  .elb-card:nth-child(3) { animation-delay: calc(var(--elb-dur, 260ms) * .6); }
+  .elb-card:nth-child(4) { animation-delay: calc(var(--elb-dur, 260ms) * .9); }
+  .elb-card:nth-child(5) { animation-delay: calc(var(--elb-dur, 260ms) * 1.2); }
+  .elb-card:nth-child(n+6) { animation-delay: calc(var(--elb-dur, 260ms) * 1.5); }
+}
+@media (hover: hover) {
+  .elb-card:hover { box-shadow: var(--oxy-elev), 0 0 26px color-mix(in srgb, var(--cb-accent) 16%, transparent); }
+}
+
+/* ── Table frames: rounded, with depth (logbook + Flight Summary tables) ── */
+.elb-tablewrap, .elb-cal-grid { box-shadow: var(--oxy-elev); }
+.elb-tablewrap { border-radius: 8px; }
+.elb-cal-grid { border-radius: 8px; overflow: hidden; }
+
+/* ── Calendar: a day you can open glows and springs forward on hover; duty bars brighten ── */
+.elb-cal-day { transition: filter calc(var(--elb-dur, 260ms) * 1.15) var(--oxy-ease); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .elb-cal-day-go:hover { position: relative; z-index: 2; filter: brightness(1.14) drop-shadow(0 0 10px color-mix(in srgb, var(--cb-accent) 38%, transparent)); }
+}
+.elb-cal-btn { transition: filter calc(var(--elb-dur, 260ms) * .95) var(--oxy-ease); }
+@media (hover: hover) { .elb-cal-btn:hover { filter: brightness(1.3); } }
+
+/* ── Map: depth on the map box, the timeline bar and the selection panel ── */
+.mv-box, .mv-tl { box-shadow: var(--oxy-elev); }
+.mv-box { border-radius: 8px 8px 0 0; }   /* the timeline bar sits flush underneath and takes the bottom corners */
+.mv-tl { border-radius: 0 0 8px 8px; }
+.mv-sel {
+  box-shadow: var(--oxy-hi), var(--oxy-sh2);
+  backdrop-filter: blur(10px) saturate(150%); -webkit-backdrop-filter: blur(10px) saturate(150%);
+}
 
 /* ── Main tabs: highlight glides to the active tab (see MainTabs.jsx) ── */
 .elb-tabind {
@@ -139,6 +183,16 @@ tbody[data-removing] tr.elb-row-out { animation-duration: calc(var(--elb-dur, 26
 /* ── Sync chips: elastic pop when a save/sync check lands (class set in ELogbookIcons.jsx) ── */
 @keyframes oxy-chip-pop { 0% { transform: scale(.82); } 55% { transform: scale(1.14); } 100% { transform: scale(1); } }
 .elb-chip-pop { animation: oxy-chip-pop calc(var(--elb-dur, 260ms) * 2.5) var(--oxy-spring) !important; text-shadow: 0 0 10px currentColor; }
+@media (prefers-reduced-motion: reduce) { .elb-chip-pop { animation: none !important; } }
+
+/* ── Header status chip (SyncChip): the icon blinks while saving / uploading / checking, spins when the sync icon runs both ── */
+@keyframes oxy-sc-pulse { 50% { opacity: .35; } }
+@keyframes oxy-sc-spin  { to { transform: rotate(360deg); } }
+/* Loop lengths follow Settings → Animation: the speed scales them and "off" (--elb-dur 0) stops them */
+@media (prefers-reduced-motion: no-preference) {
+  .elb-sc-pulse { animation: oxy-sc-pulse calc(var(--elb-dur, 260ms) * 4.2) ease-in-out infinite; }
+  .elb-sc-spin svg { animation: oxy-sc-spin calc(var(--elb-dur, 260ms) * 3.85) linear infinite; }
+}
 
 /* ── Totals: brief glow when a total changes (see RollingTime.jsx) ── */
 @keyframes oxy-roll { 0% { text-shadow: 0 0 14px currentColor; transform: scale(1.12); } 100% { text-shadow: none; transform: none; } }

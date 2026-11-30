@@ -6,16 +6,13 @@ import {
   getAllSectors, rollingMins, rolling12MonthFlightMins, ftlCls,
 } from "./logbookCalculations";
 import { FTL_COLOR, FTL_BG, FTL_BORDER } from "./logbookConstants";
+import { FlightDutyIcon, RecencyIcon } from "./SubTabIcons";
 
 const SUB_ORDER = ["flight", "recency"];
 
-const SubTabIcon = ({ children }) => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
-);
-
 const SUB_TABS = [
-  { id: "flight",  label: "FLIGHT & DUTY", icon: <SubTabIcon><path d="M3 3v18h18"/><path d="M7 16v2M11 12v6M15 9v9M19 5v13"/><path d="M5 7h16" strokeDasharray="2 3"/></SubTabIcon> },
-  { id: "recency", label: "RECENCY",       icon: <SubTabIcon><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></SubTabIcon> },
+  { id: "flight",  label: "FLIGHT & DUTY", icon: <FlightDutyIcon /> },
+  { id: "recency", label: "RECENCY",       icon: <RecencyIcon /> },
 ];
 
 export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
@@ -198,7 +195,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
       : `🚨 ${toHHMM(-remaining)} OVER LIMIT`;
 
     return (
-      <div key={l.key} style={{
+      <div key={l.key} className="elb-card" style={{
         background: "var(--elb-bg2, #0d1520)",
         border: `1px solid var(--elb-border2, #0f1e2d)`,
         borderLeft: `3px solid ${c}`,
@@ -385,7 +382,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
             ];
 
             return (
-              <div key={type} style={{
+              <div key={type} className="elb-card" style={{
                 background: "var(--elb-bg2, #0d1520)", border: "1px solid var(--cb-line, rgba(255,255,255,0.07))",
                 borderLeft: `3px solid ${borderCol}`, borderRadius: 4, padding: 16,
               }}>
@@ -462,7 +459,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
 
       {/* ── LVO / AUTOLAND CURRENCY — reference only, tied to PPC/LVO checks (CAGM 6008(III) para 4.6) ── */}
       <SectionHeader icon="🎯" title="LVO / AUTOLAND CURRENCY — CAGM 6008(III)" popupId="rec-autoland" />
-      <div style={{
+      <div className="elb-card" style={{
         background: "var(--elb-bg2, #0d1520)", border: "1px solid var(--cb-line, rgba(255,255,255,0.07))",
         borderLeft: "3px solid #a855f7", borderRadius: 4, padding: 16,
       }}>

@@ -119,12 +119,13 @@ export default function CalendarView({ data, settings, selectedMonth, selectedYe
     }
     return duty;
   };
-  const tip = x => `${routeOf(x.row)}${x.timed ? ` · ${x.row.std}–${x.row.sta} UTC` : ""}${x.total ? ` · ${x.total}` : ""}${x.over ? " · arrives next day" : ""} — open in list`;
+  const tip = x => `${routeOf(x.row)}${x.timed ? ` · ${x.row.std}–${x.row.sta} UTC` : ""}${x.total ? ` · ${x.total}` : ""}${x.over ? " · arrives next day" : ""} — open in Sectors`;
 
   const bar = (b, i) => {
     const c = b.x.color;
     return (
       <button
+        className="elb-cal-btn"
         key={`${b.x.month}-${b.x.row.id}-${i}`}
         onClick={b.flatL ? e => { e.stopPropagation(); open(b.x); } : undefined}   // the landing half of yesterday's sector opens that sector; every other click opens the day
         title={tip(b.x)}
@@ -142,6 +143,7 @@ export default function CalendarView({ data, settings, selectedMonth, selectedYe
 
   const line = (l, i) => (
     <button
+      className="elb-cal-btn"
       key={`${l.ghost ? "g" : "s"}-${l.x.month}-${l.x.row.id}-${i}`}
       onClick={l.ghost ? e => { e.stopPropagation(); open(l.x); } : undefined}
       title={tip(l.x)}
@@ -167,6 +169,7 @@ export default function CalendarView({ data, settings, selectedMonth, selectedYe
     cells.push(
       <div
         key={day}
+        className={starts ? "elb-cal-day elb-cal-day-go" : "elb-cal-day"}
         onClick={starts ? () => onSelectDay(dutyOf(day).map(x => x.row), selectedMonth, selectedYear) : undefined}
         style={{
           minHeight: narrow ? 44 : 110, padding: narrow ? 4 : "2px 0 5px", boxSizing: "border-box",
@@ -208,7 +211,7 @@ export default function CalendarView({ data, settings, selectedMonth, selectedYe
 
   return (
     <div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 1, background: GRID_LINE, border: `1px solid ${GRID_LINE}` }}>
+      <div className="elb-cal-grid" style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 1, background: GRID_LINE, border: `1px solid ${GRID_LINE}` }}>
         {weekdays.map(d => (
           <div key={d} style={{ padding: "6px 0", textAlign: "center", fontSize: 10, fontWeight: 700, letterSpacing: "0.12em", color: "var(--elb-txt-muted, #3a6a8a)", background: "var(--elb-bg2, #090d14)" }}>{d}</div>
         ))}
@@ -217,7 +220,7 @@ export default function CalendarView({ data, settings, selectedMonth, selectedYe
 
       {undated > 0 && (
         <div style={{ marginTop: 10, fontSize: 11, color: "#eab308" }}>
-          {undated} sector{undated > 1 ? "s" : ""} without a valid date not shown — add the date in the list view.
+          {undated} sector{undated > 1 ? "s" : ""} without a valid date not shown — add the date in Sectors.
         </div>
       )}
     </div>

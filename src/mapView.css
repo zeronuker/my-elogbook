@@ -3,12 +3,8 @@
 .mv button { font-family: inherit; }
 
 /* ── toolbar above the map ── */
-.mv-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 8px; }
-.mv-seg { display: flex; gap: 4px; }
-.mv-seg button { transition: color 0.15s, background-color 0.15s, border-color 0.15s; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; padding: 5px 12px; cursor: pointer; border-radius: 3px;
-  color: var(--elb-txt-muted, #7c87a3); background: transparent; border: 1px solid var(--elb-border2, #1a3050); }
-.mv-seg button[aria-pressed="true"] { color: var(--mv-acc); background: color-mix(in srgb, var(--mv-acc) 12%, transparent); border-color: color-mix(in srgb, var(--mv-acc) 45%, transparent); }
-.mv-meta { font-size: 11px; color: var(--elb-txt-muted, #7c87a3); letter-spacing: 0.04em; }
+/* margin-top pulls the switch up under the sub-tab strip, whose 20px bottom margin is shared by every tab (leaves 8px) */
+.mv-bar { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 14px; margin: -12px 0 8px; }
 
 /* ── map ── */
 .mv-box { position: relative; height: clamp(380px, 64vh, 640px); border: 1px solid var(--elb-border, rgba(255,255,255,0.12)); overflow: hidden; }

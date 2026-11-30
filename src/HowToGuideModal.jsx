@@ -550,9 +550,11 @@ function DayNightSplitMockup() {
 
 function SyncStatusMockup() {
   const states = [
-    { label: "✓ SYNCED",      color: "#22c55e", desc: "Data saved to cloud" },
-    { label: "↻ SYNCING…",    color: "#f5c542", desc: "Upload in progress" },
-    { label: "✗ SYNC FAILED", color: "#ef4444", desc: "Check your connection" },
+    { label: "✓ SAVED",       color: "#22c55e", desc: "Saved to this device" },
+    { label: "● PENDING",     color: "#f5c542", desc: "Saved here, not uploaded yet" },
+    { label: "SYNCING",       color: "#7c87a3", desc: "Upload in progress" },
+    { label: "✓ UPDATED",     color: "#22c55e", desc: "Cloud and Duty Log both done" },
+    { label: "✗ FAILED",      color: "#ef4444", desc: "Tap to retry" },
     { label: "✈ OFFLINE",     color: "#f5c542", desc: "No network — local only" },
   ];
   return (
@@ -833,12 +835,12 @@ const SECTIONS = [
         <h4>Main tabs</h4>
         <ul>
           <li><strong>📋 Logbook</strong> — your month-by-month flight records. This is where you enter and edit individual sectors.</li>
-          <li><strong>📊 Flight Summary</strong> — two views: Annual Overview (hours by month for the selected year) and Grand Total (hours by aircraft type for any period). Once a year is over, a <strong>▶ Play your story</strong> button appears under the Annual Overview table (from 1 January for the year before). It plays your year as a full-screen story over real space photos: your sectors, hours, distance flown (compared with laps round the Earth and a trip to the Moon and back, each with a short animation), records, most flown sectors, aircraft, and the airports and countries you flew to away from home. Swipe up or left for the next slide and down or right to go back; it moves on by itself until you take control with a swipe or tap.</li>
+          <li><strong>📊 Flight Summary</strong> — two views: Annual Overview (hours by month for the selected year) and Grand Total (hours by aircraft type for any period). Once a year is over, the Annual Overview heading turns into a <strong>▶ Play your story</strong> button, with CLICK TO PLAY under it (from 1 January for the year before). It plays your year as a full-screen story over real space photos: your sectors, hours, distance flown (compared with laps round the Earth and a trip to the Moon and back, each with a short animation), records, most flown sectors, aircraft, and the airports and countries you flew to away from home. Swipe up or left for the next slide and down or right to go back; it moves on by itself until you take control with a swipe or tap.</li>
           <li><strong>⏱ Compliance</strong> — real-time regulatory monitoring. Flight time limits, duty hour limits, and takeoff/landing recency per aircraft type.</li>
         </ul>
         <h4>Toolbar</h4>
         <ul>
-          <li><strong>↻ Sync</strong> — upload your data to the cloud. The icon and status chip update to show sync state.</li>
+          <li><strong>↻ Sync</strong> — upload your data to the cloud, and refresh your linked Duty Log at the same time. The status chip shows the result.</li>
           <li><strong>🔍 Search</strong> — find any logged flight by airport, markings, captain, crew, or remarks (see Section 4).</li>
           <li><strong>⬡ Export / Import</strong> — export your logbook to Excel or PDF, or import from a previous Excel export.</li>
           <li><strong>🧭 Route Map</strong> — plot your logged sectors on a world map (see Section 4).</li>
@@ -850,7 +852,7 @@ const SECTIONS = [
           <li>The month and year dropdowns (top right of the page header) control which month is shown in the Logbook tab</li>
           <li>The current month is selected by default on each login</li>
         </ul>
-        <Tip>The save status chip below the toolbar shows when data was last saved to your device. Sync is separate — it pushes saved data to the cloud.</Tip>
+        <Tip>The status chip below the toolbar shows what is happening: SAVING then SAVED on your device when you edit, and PENDING (amber dot) until your edits reach the cloud. Tap it for the details, or tap a red FAILED to retry. Sync is separate — it pushes saved data to the cloud.</Tip>
       </div>
     ),
   },
@@ -884,13 +886,13 @@ const SECTIONS = [
       <div className="htg-content">
         <p>The Logbook tab shows all flight sectors for the selected month. Each row is one sector. Tap any cell to start editing.</p>
         <LogbookTableMockup />
-        <h4>List, Calendar and Map views</h4>
+        <h4>Sectors, Calendar and Map views</h4>
         <ul>
-          <li>Use the <strong>LIST | CALENDAR | MAP</strong> switch above the table. The list is where you enter and edit sectors.</li>
+          <li>Use the <strong>SECTORS | CALENDAR | MAP</strong> switch above the table. Sectors is where you enter and edit your flights.</li>
           <li>The calendar is view only: each day shows its sectors as colour-coded chips on a 24 h UTC timeline, with the route listed below. A sector that lands the next day runs across both days.</li>
           <li>The total hours at the top right of a day are for the sectors that land that day.</li>
-          <li>Tap a chip or route to jump to that sector in the list. The week can start on Monday or Sunday in Settings → Logbook.</li>
-          <li>The map shows where you flew in the selected <strong>MONTH</strong> or <strong>YEAR</strong>. Press play to fly the sectors one at a time in the order you logged them, or drag the timeline to step through them. Tap the speed button to change the pace, and the crosshair to make the camera follow the aircraft (the style is in Settings → Logbook). Tap an airport or route to list its flights, then tap one to open it in the list.</li>
+          <li>Tap a chip or route to jump to that sector in Sectors. The week can start on Monday or Sunday in Settings → Logbook.</li>
+          <li>The map shows where you flew in the selected <strong>MONTH</strong> or <strong>YEAR</strong>. Press play to fly the sectors one at a time in the order you logged them, or drag the timeline to step through them. Tap the speed button to change the pace, and the crosshair to make the camera follow the aircraft (the style is in Settings → Logbook). Tap an airport or route to list its flights, then tap one to open it in Sectors.</li>
         </ul>
         <h4>Adding a flight</h4>
         <ul>
@@ -979,9 +981,9 @@ const SECTIONS = [
         <p>Your flights are saved to your device immediately as you type. Use the Sync button to back up to the cloud and keep multiple devices in sync.</p>
         <h4>To sync</h4>
         <ul>
-          <li>Sync runs automatically once when you sign in or reload the app</li>
-          <li>After that it's manual — tap the <strong>↻ Sync</strong> icon in the toolbar whenever you want to push new entries to the cloud</li>
-          <li>The icon and status chip update to show the result</li>
+          <li>When you sign in or reload, the app checks the cloud for newer data from another device. It never uploads by itself</li>
+          <li>Uploading is manual — tap the <strong>↻ Sync</strong> icon in the toolbar whenever you want to push new entries to the cloud. The chip shows PENDING until you do, even after a reload</li>
+          <li>The chip shows SYNCING, then UPDATED when both the upload and the Duty Log check worked. If one failed it shows FAILED with a green icon for what worked and a red one for what did not</li>
         </ul>
         <SyncStatusMockup />
         <h4>Using on multiple devices</h4>

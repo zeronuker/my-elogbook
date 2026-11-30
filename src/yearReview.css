@@ -1,5 +1,9 @@
-/* The Year in Review play button, on the Annual Overview heading line of a finished year (it opens the full-screen story, see yearStory.css).
+/* The Annual Overview heading of a finished year doubles as the Year in Review play button: the heading is the button
+   and a tiny "click to play" hint sits under it (it opens the full-screen story, see yearStory.css).
    Surfaces and text come from the app theme variables. */
-.yir-play { all: unset; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 40px; height: 36px; cursor: pointer; color: var(--elb-acc, #3FE0C5); background: color-mix(in srgb, var(--elb-acc, #3FE0C5) 10%, transparent); border: 1px solid var(--elb-acc, #3FE0C5); }
-.yir-play:hover { background: color-mix(in srgb, var(--elb-acc, #3FE0C5) 20%, transparent); }
+.yir-title { font-size: 13px; color: #4fc3f7; letter-spacing: 0.15em; text-align: center; }
+.yir-play { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 2px 22px; line-height: 1.15; cursor: pointer; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--elb-acc, #3FE0C5) 55%, transparent); background: color-mix(in srgb, var(--elb-acc, #3FE0C5) 10%, transparent); }
+.yir-play:hover { background: color-mix(in srgb, var(--elb-acc, #3FE0C5) 20%, transparent); border-color: var(--elb-acc, #3FE0C5); }
 .yir-play:focus-visible { outline: 2px solid var(--elb-acc, #3FE0C5); outline-offset: 2px; }
+@media (max-width: 520px) { .yir-title { font-size: 11px; letter-spacing: 0.1em; } .yir-play { padding-inline: 12px; } }
+.yir-hint { display: flex; align-items: center; gap: 5px; font-size: 9px; letter-spacing: 0.14em; color: var(--elb-acc, #3FE0C5); opacity: 0.8; }

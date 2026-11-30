@@ -23,7 +23,7 @@ import {
   DUTY_LOG_SYNC_URL, DUTY_LOG_CODE_RE, timeCols,
   FTL_POPUPS, ANIM_SPEED_MS,
 } from "./logbookConstants";
-import { ToolbarSyncChip, TabLogbookIcon, TabSummaryIcon, TabLimitsIcon } from "./ELogbookIcons";
+import { SyncChip, TabLogbookIcon, TabSummaryIcon, TabLimitsIcon } from "./ELogbookIcons";
 import { makeThemeCss } from "./theme";
 import { useTransitionAnim } from "./useTransitionAnim";
 import { useExitAnim } from "./useExitAnim";
@@ -41,6 +41,7 @@ import FlightSummaryTab from "./FlightSummaryTab";
 import LogbookTab from "./LogbookTab";
 import MainTabs from "./MainTabs";
 import CalendarView from "./CalendarView";
+import { SectorsIcon, CalendarIcon, MapIcon } from "./SubTabIcons";
 import MapView from "./MapView";
 import Select from "./Select";
 import LimitsRecencyTab from "./LimitsRecencyTab";
@@ -68,6 +69,8 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   const [lastSaveTime, setLastSaveTime] = useState(""); // Format: "DD MMM YYYY · HH:MM"
   const [refreshStatus] = useState("idle");
   const [syncStatus, setSyncStatus] = useState("idle"); // idle | syncing | synced | error
+  const [unsynced, setUnsynced] = useState(false); // saved on this device but not yet uploaded to the cloud (kept across reloads) — the chip's PENDING
+  const [syncBoth, setSyncBoth] = useState(false); // the sync icon was tapped: cloud upload and Duty Log check run together
   const [lastSyncTime, setLastSyncTime] = useState("");
   const [syncConflict, setSyncConflict] = useState(null); // { cloudData } when conflict detected
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -247,6 +250,34 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   const lsSaveKey        = (uid) => `elb_last_local_save_${uid}`;
   const lsSyncDisplayKey = (uid) => `elb_last_sync_display_${uid}`;
   const lsDutyLogCheckKey = (uid) => `elb_last_dutylog_check_${uid}`;
+  const lsUnsyncedKey    = (uid) => `elb_unsynced_${uid}`;
+  // The chip's PENDING: edits saved on this device that the cloud has not seen yet. `baselineRef` is the logbook as it stood
+  // when it last agreed with the cloud. Loading and pulling re-save the data in a few steps without the user editing anything,
+  // so saves inside the short `quietUntilRef` window after them only update the baseline and stay silent.
+  const baselineRef = useRef(null);
+  const quietUntilRef = useRef(0);
+  const goQuiet = () => { quietUntilRef.current = Date.now() + 2000; };
+  const setUnsyncedFlag = (v) => {
+    setUnsynced(v);
+    try { if (user?.uid) { if (v) localStorage.setItem(lsUnsyncedKey(user.uid), "1"); else localStorage.removeItem(lsUnsyncedKey(user.uid)); } } catch { /* storage unavailable — PENDING just is not remembered */ }
+  };
+  // Regenerate IDs sequentially for each month to prevent duplicates
+  const cleanLogbook = (d) => {
+    const out = {};
+    Object.keys(d).forEach(monthKey => {
+      const rows = d[monthKey];
+      if (!Array.isArray(rows)) return;
+      out[monthKey] = rows.map((row, idx) => ({ ...row, id: idx + 1 }));
+    });
+    return out;
+  };
+  // Called wherever the cloud and this device now agree. `pushed`: we just uploaded what is on screen; otherwise we pulled,
+  // and the saves that follow re-write the pulled data (quiet window) and set the new baseline.
+  const markSynced = (pushed) => {
+    localDirtyRef.current = false;
+    if (pushed) baselineRef.current = JSON.stringify(cleanLogbook(dataRef.current)); else goQuiet();
+    setUnsyncedFlag(false);
+  };
   const lsDutyLogDataKey  = (uid) => `elb_last_dutylog_data_${uid}`;
 
   // ── Background cloud check ──
@@ -285,7 +316,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
       localStorage.setItem(lsSaveKey(uid), now.toISOString());
       localStorage.setItem(lsSyncDisplayKey(uid), displayStr);
       setLastSyncTime(displayStr);
-      localDirtyRef.current = false;
+      markSynced(false);
       setSyncStatus("synced");
       setTimeout(() => setSyncStatus("idle"), 3000);
     } catch (err) {
@@ -311,12 +342,17 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         try { parsedSettings = localSettings ? JSON.parse(localSettings) : null; }
         catch { /* damaged settings — the profile/cloud load fills them in */ }
         applyDocData({ logbookData: parsed, settings: parsedSettings });
+        goQuiet();
         dataLoadedRef.current = true;
         setDataLoaded(true);
 
         // Restore last sync display timestamp so toolbar shows it even offline
         const storedSyncDisplay = localStorage.getItem(lsSyncDisplayKey(uid));
         if (storedSyncDisplay) setLastSyncTime(storedSyncDisplay);
+
+        // Restore whether edits were still waiting to upload when the app was last closed (the chip's PENDING).
+        // Only the chip reads this: the conflict check above still starts from "no local edits", as before.
+        setUnsynced(localStorage.getItem(lsUnsyncedKey(uid)) === "1");
 
         // Restore last Duty Log check timestamp so its toolbar chip isn't blank on load
         const storedDutyLogCheck = localStorage.getItem(lsDutyLogCheckKey(uid));
@@ -339,6 +375,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
       const ref  = doc(db, "users", uid, "logbook", "data");
       const snap = await getDoc(ref);
       setMigStep(1);
+      goQuiet();
       dataLoadedRef.current = true;
       setDataLoaded(true);
       if (snap.exists()) {
@@ -365,7 +402,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         localStorage.setItem(lsSaveKey(uid), syncIso);
         localStorage.setItem(lsSyncDisplayKey(uid), displayStr);
         setLastSyncTime(displayStr);
-        localDirtyRef.current = false;
+        markSynced(false);
         setMigStep(3);
         await new Promise(r => setTimeout(r, 600)); // let "all set" show before the overlay leaves
       }
@@ -548,8 +585,8 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   // ── Duty Log link — reusable fetch, called on mount/code-change, refocus, and reconnect ──
   const fetchDutyLog = () => {
     const code = settingsRef.current.dutyLogSyncCode;
-    if (!code || !DUTY_LOG_CODE_RE.test(code)) return; // idle/invalid reset is handled by the effect below
-    if (dutyLogFetchingRef.current) return; // refocus/reconnect firing close together — avoid duplicate requests
+    if (!code || !DUTY_LOG_CODE_RE.test(code)) return false; // idle/invalid reset is handled by the effect below
+    if (dutyLogFetchingRef.current) return false; // refocus/reconnect firing close together — avoid duplicate requests
     dutyLogFetchingRef.current = true;
     setDutyLogStatus({ state: "loading" });
     fetch(`${DUTY_LOG_SYNC_URL}?code=${encodeURIComponent(code)}`)
@@ -588,6 +625,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         }
       })
       .finally(() => { dutyLogFetchingRef.current = false; });
+    return true; // a check really started
   };
 
   useEffect(() => {
@@ -608,6 +646,11 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     fetchDutyLog();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataLoaded, settings.dutyLogSyncCode]);
+
+  // The combined "sync icon" job is over once the upload and the check have both finished and their result windows have closed.
+  useEffect(() => {
+    if (syncBoth && syncStatus === "idle" && dutyLogStatus.state !== "loading" && !dutyLogFlash) setSyncBoth(false);
+  }, [syncBoth, syncStatus, dutyLogStatus.state, dutyLogFlash]);
 
   // Finds the Duty Log sector matching a logbook row, by date + departure/arrival.
   // row.date is a bare day-of-month string in this component; combine with the
@@ -679,7 +722,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   const syncData = async () => {
     if (!user || syncStatus === "syncing" || !isOnline) return;
     setSyncStatus("syncing");
-    if (settings.dutyLogSyncCode) fetchDutyLog(); // piggyback Duty Log refresh on manual sync taps
+    if (settings.dutyLogSyncCode && fetchDutyLog()) setSyncBoth(true); // piggyback Duty Log refresh on manual sync taps; the chip shows both as one job
     try {
       const ref = doc(db, "users", user.uid, "logbook", "data");
       const timeoutPromise = new Promise((_, reject) =>
@@ -719,7 +762,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
             localStorage.setItem(lsSaveKey(user.uid), now.toISOString());
             localStorage.setItem(lsSyncDisplayKey(user.uid), displayStr);
             setLastSyncTime(displayStr);
-            localDirtyRef.current = false;
+            markSynced(false);
             setSyncStatus("synced");
             setTimeout(() => setSyncStatus("idle"), 3000);
             return;
@@ -749,7 +792,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
       localStorage.setItem(lsSaveKey(user.uid), now.toISOString());
       localStorage.setItem(lsSyncDisplayKey(user.uid), displayStr);
       setLastSyncTime(displayStr);
-      localDirtyRef.current = false;
+      markSynced(true);
       setSyncStatus("synced");
       setTimeout(() => setSyncStatus("idle"), 3000);
     } catch (e) {
@@ -787,7 +830,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
       localStorage.setItem(lsSaveKey(user.uid), now.toISOString());
       localStorage.setItem(lsSyncDisplayKey(user.uid), displayStr);
       setLastSyncTime(displayStr);
-      localDirtyRef.current = false;
+      markSynced(true);
       setSyncStatus("synced");
       setTimeout(() => setSyncStatus("idle"), 3000);
     } catch (e) {
@@ -811,7 +854,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     localStorage.setItem(lsSaveKey(user.uid), now.toISOString());
     localStorage.setItem(lsSyncDisplayKey(user.uid), displayStr);
     setLastSyncTime(displayStr);
-    localDirtyRef.current = false;
+    markSynced(false);
     setSyncConflict(null);
     setSyncStatus("synced");
     setTimeout(() => setSyncStatus("idle"), 3000);
@@ -838,39 +881,45 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     // Never save before loadData has completed — prevents overwriting real data with initialData() empty rows
     if (!dataLoadedRef.current) return false;
 
+    // Saves just after the app loads or pulls from the cloud only write back what was just read: nothing was edited,
+    // so the chip stays quiet and the edits-waiting state is left alone.
+    const quiet = Date.now() < quietUntilRef.current;
+
     // ── Visual: show SAVING... immediately, transition to SAVED after 1s of no edits ──
     // The actual localStorage write is instant — this is purely for user feedback.
-    setSaveStatus("saving");
-    clearTimeout(saveChipDebounceRef.current);
-    clearTimeout(saveChipFadeRef.current);
-    clearTimeout(saveChipIdleRef.current);
-    saveChipDebounceRef.current = setTimeout(() => {
-      setSaveStatus("saved");
-      saveChipFadeRef.current = setTimeout(() => {
-        setSaveStatus("fading");
-        saveChipIdleRef.current = setTimeout(() => setSaveStatus("idle"), 500);
-      }, 2000);
-    }, 1000);
+    if (!quiet) {
+      setSaveStatus("saving");
+      clearTimeout(saveChipDebounceRef.current);
+      clearTimeout(saveChipFadeRef.current);
+      clearTimeout(saveChipIdleRef.current);
+      saveChipDebounceRef.current = setTimeout(() => {
+        setSaveStatus("saved");
+        saveChipFadeRef.current = setTimeout(() => {
+          setSaveStatus("fading");
+          saveChipIdleRef.current = setTimeout(() => setSaveStatus("idle"), 500);
+        }, 2000);
+      }, 1000);
+    }
 
     try {
-      // Regenerate IDs sequentially for each month to prevent duplicates
-      const cleanData = {};
-      const dataToSave = dataOverride || dataRef.current;
-      Object.keys(dataToSave).forEach(monthKey => {
-        const rows = dataToSave[monthKey];
-        if (!Array.isArray(rows)) return;
-        cleanData[monthKey] = rows.map((row, idx) => ({ ...row, id: idx + 1 }));
-      });
+      const json = JSON.stringify(cleanLogbook(dataOverride || dataRef.current));
 
       // Write to localStorage — instant, no network required
       // NOTE: lsSaveKey is intentionally NOT updated here — it tracks cloud sync time only,
       // not local save time. Updating it here would fool the conflict detection into thinking
       // local data is newer than Firestore, suppressing the cloud-newer banner.
-      localStorage.setItem(lsKey(user.uid), JSON.stringify(cleanData));
+      localStorage.setItem(lsKey(user.uid), json);
       localStorage.setItem(lsSettingsKey(user.uid), JSON.stringify(settingsRef.current));
 
       // Mark local as dirty — used by conflict detection to distinguish Scenario 1 vs 2
       localDirtyRef.current = true;
+
+      if (quiet) {
+        // Edits that were still waiting when the app was last closed stay pending until a sync (the baseline is then unknown).
+        baselineRef.current = localStorage.getItem(lsUnsyncedKey(user.uid)) === "1" ? "pending" : json;
+        return true;
+      }
+      setUnsyncedFlag(json !== baselineRef.current);
 
       const now = new Date();
       const dateStr = now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
@@ -1141,101 +1190,55 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   const settingsButtonTitle = update.needRefresh ? "Settings · update available" : "Settings";
 
 
-  // ── Toolbar sync chips — Cloud + Duty Log, computed fresh each render ──
-  const cloudChipState = syncStatus === "syncing" ? "busy" : syncStatus === "error" ? "bad" : "ok";
-  // syncStatus sits at "synced"/"error" only for the transient window checkCloudSync/syncData
-  // hold it there before reverting to "idle" — reuse that window as the flash trigger directly.
-  const cloudChipFlash = syncStatus === "synced" || syncStatus === "error";
-  const cloudChipCompact = cloudChipState === "busy" ? "…" : timeOnly(lastSyncTime);
-  const cloudChipFull = cloudChipState === "bad"
-    ? `Sync failed${lastSyncTime ? ` — last OK ${lastSyncTime}` : ""}`
-    : lastSyncTime ? `Cloud sync — ${lastSyncTime}` : "Not synced yet";
-
-  const dutyLogChipState = dutyLogStatus.state === "loading" ? "busy"
-    : ["invalid", "not-found", "error"].includes(dutyLogStatus.state) ? "bad"
-    : "ok";
-  const dutyLogChipCompact = dutyLogChipState === "busy" ? "…" : timeOnly(lastDutyLogCheckTime);
-  const dutyLogReasonText = {
-    invalid: "Invalid code",
-    "not-found": "No backup found",
-    error: "Couldn't reach server",
-  }[dutyLogStatus.state];
-  const dutyLogChipFull = dutyLogChipState === "bad"
-    ? `Duty Log — ${dutyLogReasonText}${lastDutyLogCheckTime ? ` · last OK ${lastDutyLogCheckTime}` : ""}`
-    : lastDutyLogCheckTime
-      ? `Duty Log — ${lastDutyLogCheckTime}${dutyLogStatus.count != null ? ` · ${dutyLogStatus.count} log${dutyLogStatus.count === 1 ? "" : "s"} found` : ""}`
-      : "Checking…";
-
-  const saveChipState = saveStatus === "saving" ? "busy" : saveStatus === "error" ? "bad" : "ok";
-  const saveChipFlash = saveStatus === "saved";
-  const saveChipCompact = saveChipState === "busy" ? "…" : timeOnly(lastSaveTime);
-  const saveChipFull = saveChipState === "bad"
-    ? "Save failed — click to retry"
-    : lastSaveTime ? `Saved to local storage — ${lastSaveTime}` : "Not saved yet";
-
-  // Wave — purely visual: while any visible chip is busy, every healthy visible chip blinks;
-  // once all are done, every healthy chip flashes ✓. A chip whose own operation failed keeps
-  // its real red state/✗. Real sync/save/Duty Log states above are never modified.
-  const waveChips = [
-    [saveChipState, saveChipFlash],
-    ...(isOnline ? [[cloudChipState, cloudChipFlash]] : []),
-    ...(isOnline && settings.dutyLogSyncCode ? [[dutyLogChipState, dutyLogFlash]] : []),
+  // ── Header sync chip — ONE chip, driven only by what is really happening (see SyncChip in ELogbookIcons.jsx) ──
+  // Each job is idle | busy | ok (the short window the app holds a result) | bad.
+  const dutyOn = isOnline && !!settings.dutyLogSyncCode;
+  const dutyBadStates = ["invalid", "not-found", "error"];
+  const saveSt = saveStatus === "saving" ? "busy" : saveStatus === "error" ? "bad" : saveStatus === "saved" ? "ok" : "idle";
+  const cloudSt = syncStatus === "syncing" ? "busy" : syncStatus === "error" ? "bad" : syncStatus === "synced" ? "ok" : "idle";
+  const dutySt = !dutyOn ? "idle"
+    : dutyLogStatus.state === "loading" ? "busy"
+    : dutyBadStates.includes(dutyLogStatus.state) ? "bad"
+    : dutyLogFlash ? "ok" : "idle";
+  // The top-bar sync icon runs the cloud upload and the Duty Log check together: while they do, show one combined job.
+  const bothActive = syncBoth && (cloudSt !== "idle" || dutySt === "busy" || dutyLogFlash);
+  const chipJobs = [];
+  if (saveSt !== "idle") chipJobs.push({ k: "save", st: saveSt });
+  if (bothActive) {
+    const sts = [cloudSt, dutySt];
+    chipJobs.push({ k: "both", st: sts.includes("busy") ? "busy" : sts.includes("bad") ? "bad" : "ok", parts: [["cloud", cloudSt === "bad"], ["duty", dutySt === "bad"]] });
+  } else {
+    if (cloudSt !== "idle") chipJobs.push({ k: "cloud", st: cloudSt });
+    if (dutySt !== "idle") chipJobs.push({ k: "duty", st: dutySt });
+  }
+  // Work in progress or just finished wins over a failure that is still standing (a bad Duty Log code stays red until fixed).
+  const chipRank = { busy: 0, ok: 1, bad: 2 };
+  const chipJob = chipJobs.sort((a, b) => chipRank[a.st] - chipRank[b.st])[0] || null;
+  const retryChipJob = (j) => { if (j.k === "duty") fetchDutyLog(); else if (j.k === "save") saveData(data); else syncData(); };
+  const GREY = "#7c87a3";
+  const chipLines = [
+    { name: "DEVICE", color: saveSt === "bad" ? "#ef4444" : saveSt === "busy" ? "#f5c542" : "#22c55e",
+      text: saveSt === "bad" ? "Could not save" : saveSt === "busy" ? "Saving…" : lastSaveTime ? `Saved ${lastSaveTime}` : "Saved on this device" },
+    { name: "CLOUD",
+      ...(syncStatus === "error" ? { color: "#ef4444", text: "Last sync failed · tap to retry" }
+        : syncStatus === "syncing" ? { color: "#f5c542", text: "Syncing…" }
+        : unsynced ? { color: "#f5c542", text: isOnline ? "Changes waiting to upload" : "Offline · changes waiting" }
+        : !isOnline ? { color: GREY, text: "Offline" }
+        : lastSyncTime ? { color: "#22c55e", text: `Synced ${lastSyncTime}` }
+        : { color: GREY, text: "Not synced yet" }) },
+    ...(settings.dutyLogSyncCode ? [{ name: "DUTY LOG",
+      ...(!isOnline ? { color: GREY, text: "Offline" }
+        : dutyLogStatus.state === "invalid" ? { color: "#ef4444", text: "Invalid code" }
+        : dutyLogStatus.state === "not-found" ? { color: "#ef4444", text: "No backup found" }
+        : dutyLogStatus.state === "error" ? { color: "#ef4444", text: "Couldn't reach server" }
+        : dutyLogStatus.state === "loading" ? { color: "#fb923c", text: "Checking…" }
+        : dutyLogStatus.state === "connected" ? { color: "#22c55e", text: `Linked${dutyLogStatus.count != null ? ` · ${dutyLogStatus.count} log${dutyLogStatus.count === 1 ? "" : "s"}` : ""}${lastDutyLogCheckTime ? ` · ${lastDutyLogCheckTime}` : ""}` }
+        : { color: GREY, text: "Not checked yet" }) }] : []),
   ];
-  const waveBusy = waveChips.some(([s]) => s === "busy");
-  const waveFlash = !waveBusy && waveChips.some(([, f]) => f);
-  const waveState = (s) => (s === "ok" && waveBusy ? "busy" : s);
-  const waveFlashFor = (s, f) => (s === "ok" ? waveFlash : f);
 
-  // Sync status chips — shared between the phone-only chip row and the
-  // desktop/tablet period row (where they sit right-aligned next to the
-  // month/year picker) so there's one source of truth for both.
+  // Shared between the phone-only chip row and the desktop/tablet period row, so there's one source of truth for both.
   const syncChipsGroup = (
-    <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-      <ToolbarSyncChip
-        index={0}
-        state={waveState(saveChipState)}
-        flash={waveFlashFor(saveChipState, saveChipFlash)}
-        identityColor="#22c55e"
-        compact={saveChipCompact}
-        full={saveChipFull}
-        onActivate={() => { if (saveChipState === "bad") saveData(data); }}
-        icon={
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>
-          </svg>
-        }
-      />
-      {isOnline && (
-        <ToolbarSyncChip
-          index={1}
-          state={waveState(cloudChipState)}
-          flash={waveFlashFor(cloudChipState, cloudChipFlash)}
-          identityColor="#3FE0C5"
-          compact={cloudChipCompact}
-          full={cloudChipFull}
-          icon={
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>
-            </svg>
-          }
-        />
-      )}
-      {isOnline && settings.dutyLogSyncCode && (
-        <ToolbarSyncChip
-          index={2}
-          state={waveState(dutyLogChipState)}
-          flash={waveFlashFor(dutyLogChipState, dutyLogFlash)}
-          identityColor="#fb923c"
-          compact={dutyLogChipCompact}
-          full={dutyLogChipFull}
-          icon={
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/>
-            </svg>
-          }
-        />
-      )}
-    </div>
+    <SyncChip job={chipJob} rest={{ pending: unsynced, time: timeOnly(lastSyncTime) }} lines={chipLines} onRetry={retryChipJob} />
   );
 
   // Month/year selects — shared between the desktop period row and the phone
@@ -1474,7 +1477,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
           .elb-pageheader-period { display: none; }
           .elb-merged-phone { display: flex; }
           .elb-chiprow-phone { display: flex; }
-          /* While the ✓ wave plays the chips get wider; don't let that widen the right column,
+          /* The chip's words change width (PENDING, SYNCING + …); don't let that widen the right column,
              or the header row wraps and the toolbar drops below the title (561–640px) */
           .elb-chiprow-flash { contain: inline-size; }
           .elb-merged-phone button, .elb-iconrow-desktop button { padding: 4px 5px !important; }
@@ -1603,7 +1606,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
             {iconButtonsRow}
           </div>
           {/* PHONE-ONLY: sync chips stack under the icons (desktop/tablet render them inside the period row below) */}
-          <div className={`elb-chiprow-phone${waveFlash ? " elb-chiprow-flash" : ""}`} style={{ justifyContent: "flex-end", alignItems: "center" }}>
+          <div className="elb-chiprow-phone elb-chiprow-flash" style={{ justifyContent: "flex-end", alignItems: "center" }}>
             {syncChipsGroup}
           </div>
           <div className="elb-chiprow-phone" style={{ justifyContent: "flex-end", alignItems: "center" }}>
@@ -1670,28 +1673,27 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
 
         {/* ── LOGBOOK TAB ── */}
         {activeTab === "logbook" && (
-          <div className="elb-viewtoggle" style={{ display: "flex", gap: 4, marginBottom: 12 }}>
-            {[{ id: "list", label: "LIST" }, { id: "calendar", label: "CALENDAR" }, { id: "map", label: "MAP" }].map(v => {
-              const on = logbookView === v.id;
-              return (
-                <button
-                  key={v.id}
-                  onClick={() => changeLogbookView(v.id)}
-                  aria-pressed={on}
-                  style={{
-                    fontFamily: "inherit", fontSize: 11, fontWeight: 700, letterSpacing: "0.12em",
-                    padding: "5px 12px", cursor: "pointer", borderRadius: 3,
-                    color: on ? "#3FE0C5" : "var(--elb-txt-muted, #3a6a8a)",
-                    background: on ? "rgba(63,224,197,0.10)" : "transparent",
-                    border: `1px solid ${on ? "rgba(63,224,197,0.45)" : "var(--elb-border2, #1a3050)"}`,
-                    transition: "color 0.15s, background-color 0.15s, border-color 0.15s",
-                  }}
-                >{v.label}</button>
-              );
-            })}
+          <div className="elb-subtabs elb-viewtoggle" role="tablist" aria-label="Logbook views">
+            {[
+              { id: "list", label: "SECTORS", icon: <SectorsIcon /> },
+              { id: "calendar", label: "CALENDAR", icon: <CalendarIcon /> },
+              { id: "map", label: "MAP", icon: <MapIcon /> },
+            ].map(v => (
+              <button
+                key={v.id}
+                type="button"
+                role="tab"
+                className="elb-subtab"
+                aria-selected={logbookView === v.id}
+                onClick={() => changeLogbookView(v.id)}
+              >
+                {v.icon}
+                <span>{v.label}</span>
+              </button>
+            ))}
           </div>
         )}
-        {/* Keyed by the view, so switching LIST / CALENDAR fades the new one in. */}
+        {/* Keyed by the view, so switching SECTORS / CALENDAR fades the new one in. */}
         {activeTab === "logbook" && <div key={logbookView} className="elb-fade">
         {logbookView === "calendar" && (
           <CalendarView

@@ -4,22 +4,26 @@ import { calcFlightTimes, parseHHMM } from "./logbookCalculations";
 import { getCoords } from "./airportCoords";
 import { computeYearStats } from "./yearStats.js";
 
-// Year in Review: a button under the Annual Overview table of a finished year that opens the full-screen story.
+// Year in Review: the Annual Overview heading of a finished year, styled as a button that opens the full-screen story.
 // The story (with its photos and flags) loads only when someone presses play, so it adds nothing to the app's start-up.
 const YearStory = lazy(() => import("./YearStory.jsx"));
 
-function Entry({ data, year, settings }) {
+function Entry({ data, year, settings, children }) {
   const [playing, setPlaying] = useState(false);
   const st = useMemo(() => computeYearStats(data, year, (row, m) => {
     const ft = calcFlightTimes(row, settings.dayNightMethod, year, m);
     const mins = keys => keys.reduce((t, k) => t + parseHHMM(ft[k] || ""), 0);
     return { day: mins(["dayP1", "dayP1US", "dayP2"]), night: mins(["nightP1", "nightP1US", "nightP2"]) };
   }, getCoords, settings.homeBase), [data, year, settings.dayNightMethod, settings.homeBase]);
-  if (!st.sectors) return null;
+  if (!st.sectors) return <div className="yir-title">{children}</div>;
   return (
     <>
-      <button className="yir-play" type="button" aria-label={`Play your ${year} story`} title={`Play your ${year} story`} onClick={() => setPlaying(true)}>
-        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor" /></svg>
+      <button className="yir-play" type="button" aria-label={`Play your ${year} story`} onClick={() => setPlaying(true)}>
+        <span className="yir-title">{children}</span>
+        <span className="yir-hint">
+          <svg viewBox="0 0 24 24" width="8" height="8" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor" /></svg>
+          CLICK TO PLAY
+        </span>
       </button>
       <Suspense fallback={null}>{playing && <YearStory st={st} year={year} settings={settings} onClose={() => setPlaying(false)} />}</Suspense>
     </>

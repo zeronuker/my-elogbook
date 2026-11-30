@@ -531,17 +531,15 @@ export default function MapView({ data, year, monthIdx, theme, followStyle = "cr
   const changeScope = s => { setScope(s); store.set("elb_map_scope", s); };
   const avail = playing ? sectorMs({ sectors, speed }) : Infinity;
   const period_ = scope === "year" ? String(year) : `${MONTHS[monthIdx]} ${year}`;
-  const meta = `${period_} · ${sectors.length} sector${sectors.length === 1 ? "" : "s"} · ${scene.airports.size} airport${scene.airports.size === 1 ? "" : "s"}${skipped ? ` · ${skipped} not shown (airport not in the list)` : ""}`;
 
   return (
     <div className="mv" style={{ "--mv-acc": acc }}>
       <div className="mv-bar">
-        <div className="mv-seg" role="group" aria-label="Map period">
+        <div className="elb-subtabs elb-subtabs-sm mv-seg" role="tablist" aria-label="Map period">
           {["month", "year"].map(s => (
-            <button key={s} aria-pressed={scope === s} onClick={() => changeScope(s)}>{s.toUpperCase()}</button>
+            <button key={s} type="button" role="tab" className="elb-subtab" aria-selected={scope === s} onClick={() => changeScope(s)}>{s.toUpperCase()}</button>
           ))}
         </div>
-        <span className="mv-meta">{meta}</span>
       </div>
       <div className="mv-box" style={{ background: colors.ocean }}>
         <div ref={mapEl} className="mv-map" />
@@ -558,7 +556,7 @@ export default function MapView({ data, year, monthIdx, theme, followStyle = "cr
             <header>
               <div>
                 <b>{sp.selected.t === "a" ? sp.selected.k : sp.selected.k.replace("-", " - ")}</b>
-                <small>{sp.flights.length} {sp.selected.t === "a" ? "movement" : "flight"}{sp.flights.length === 1 ? "" : "s"} · tap one to open it in the list</small>
+                <small>{sp.flights.length} {sp.selected.t === "a" ? "movement" : "flight"}{sp.flights.length === 1 ? "" : "s"} · tap one to open it in Sectors</small>
               </div>
               <button onClick={() => setSelected(null)} aria-label="Close">{"×"}</button>
             </header>
@@ -576,8 +574,7 @@ export default function MapView({ data, year, monthIdx, theme, followStyle = "cr
         )}
       </div>
       <MapTimeline
-        sectors={sectors} cut={cut} playing={playing} speed={speed} follow={follow} scope={scope} avail={avail}
-        onPlay={() => (R.current.pl ? stopPlay(R.current) : startPlay(R.current))}
+        sectors={sectors} cut={cut} playing={playing} speed={speed} follow={follow} scope={scope} avail={avail}        onPlay={() => (R.current.pl ? stopPlay(R.current) : startPlay(R.current))}
         onSpeed={() => { const n = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; setSpeed(n); store.set("elb_map_speed", String(n)); }}
         onFollow={() => { const on = !follow; setFollow(on); R.current.idleUntil = 0; request(R.current); }}
         onScrub={n => { const E = R.current; stopPlay(E); clearFlyers(E); setCut(E, n); }}

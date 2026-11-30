@@ -1,52 +1,101 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useExitAnim } from "./useExitAnim";
 
-// Toolbar sync-status chip — tap/click morphs between compact (time only) and
-// full (date + time, or failure reason) in place. No dropdown/popover/toast —
-// hover tooltips don't work on iPad, so tap is the only reveal mechanism.
-// `flash`: briefly render bold + bright (✓/✗) right after a check completes,
-// then settle back to the quiet compact/expanded style — mirrors the old
-// "✓ SYNCED" / "✗ SYNC FAILED" flash feedback for both Cloud and Duty Log.
-// `identityColor`: while expanded (tapped open), the ICON alone recolors to
-// this — lets Cloud vs. Duty Log be told apart at a glance once tapped. Text
-// color is unaffected, still driven by state/flash as normal.
-// `index`: chip position (0 = Save, 1 = Cloud, 2 = Duty Log). The chips take turns
-// instead of pulsing in lockstep — the busy blink starts 0.43s (a third of its cycle)
-// behind the previous chip, and the ✓/✗ flash lands 250ms after the previous chip's.
-// Cosmetic only; sync state and timing upstream are untouched.
-export function ToolbarSyncChip({ icon, compact, full, state, flash, identityColor, onActivate, index = 0 }) {
-  const [expanded, setExpanded] = useState(false);
-  const [flashReady, setFlashReady] = useState(false);
-  const [shown, setShown] = useState(false); // fades the chip in when it mounts (e.g. coming back online)
-  useEffect(() => { setShown(true); }, []);
-  const showFlash = flash && flashReady; // `flash &&` so the chip drops back in the same render the parent's flash ends
+// Header status chip — ONE chip for everything the app does with your data. It only animates what is really
+// happening: saving to the device, uploading to the cloud, checking the Duty Log, or the sync icon doing the last
+// two together. Resting, it shows the last cloud sync time, or an amber dot + PENDING while saved edits have not
+// reached the cloud. Tap it for the three real status lines (DEVICE / CLOUD / DUTY LOG); tap a red one to retry.
+//
+// `job`: null, or { k: "save" | "cloud" | "duty" | "both", st: "busy" | "ok" | "bad", parts? }.
+//   For k "both" in the "bad" state, `parts` is [[ "cloud", failed? ], [ "duty", failed? ]] so the icon that
+//   worked shows green on the left and the one that failed shows red next to the ✗.
+// `rest`: { pending, time } for when there is no job.  `lines`: [{ name, color, text }] for the tap card.
+const Svg = ({ children }) => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+);
+const ICON = {
+  save: <Svg><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></Svg>,
+  cloud: <Svg><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></Svg>,
+  duty: <Svg><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></Svg>,
+  sync: <Svg><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></Svg>,
+};
+const WORDS = {
+  save:  { busy: "SAVING",   ok: "SAVED",   bad: "FAILED" },
+  cloud: { busy: "SYNCING",  ok: "SYNCED",  bad: "FAILED" },
+  duty:  { busy: "CHECKING", ok: "LINKED",  bad: "FAILED" },
+  both:  { busy: "WORKING",  ok: "UPDATED", bad: "FAILED" },
+};
+const RED = "#ef4444", GREEN = "#22c55e", AMBER = "#f5c542", ORANGE = "#fb923c";
+
+function iconsOf(job) {
+  if (job.k !== "both") return ICON[job.k];
+  if (job.st === "busy") return ICON.sync;
+  if (job.st === "bad") {
+    return [...job.parts].sort((a, b) => a[1] - b[1]).map(([k, failed]) => (
+      <span key={k} style={{ display: "inline-flex", color: failed ? RED : GREEN }}>{ICON[k]}</span>
+    ));
+  }
+  return <>{ICON.cloud}{ICON.duty}</>;
+}
+
+export function SyncChip({ job, rest, lines, onRetry }) {
+  const [open, setOpen] = useState(false);
+  const [side, setSide] = useState("right"); // which edge of the chip the tap card lines up with: the card must stay on screen
+  const wrapRef = useRef(null);
+  const card = useExitAnim(open); // keeps the card mounted while it fades out
+
   useEffect(() => {
-    if (!flash) { setFlashReady(false); return; }
-    const t = setTimeout(() => setFlashReady(true), index * 250);
-    return () => clearTimeout(t);
-  }, [flash, index]);
-  const quietColor = state === "bad" ? "#ef4444" : state === "busy" ? "#7c87a3" : "#3a6a8a";
-  const flashColor = state === "bad" ? "#ef4444" : "#22c55e";
+    if (!open) return;
+    const away = e => { if (!wrapRef.current?.contains(e.target)) setOpen(false); };
+    const esc = e => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+
+  const bad = job?.st === "bad";
+  const color = !job ? "#3a6a8a" : bad ? RED : job.st === "ok" ? GREEN : job.k === "duty" ? ORANGE : "#7c87a3";
+  const mark = job?.st === "ok" ? "✓ " : bad ? "✗ " : "";
+  const cls = !job ? "" : job.st === "ok" ? "elb-chip-pop" : job.st === "busy" ? (job.k === "both" ? "elb-sc-spin" : "elb-sc-pulse") : "";
+  const label = job ? `${mark}${WORDS[job.k][job.st]}` : rest.pending ? "PENDING" : rest.time;
+
   return (
-    <button
-      className={showFlash ? "elb-chip-pop" : undefined}
-      onClick={() => { onActivate?.(); setExpanded(e => !e); }}
-      style={{
-        display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap",
-        background: "none", border: "none", padding: "4px 2px", fontFamily: "inherit", cursor: "pointer",
-        transition: "color 0.2s ease, font-size 0.2s ease, opacity var(--elb-dur, 200ms) ease",
-        opacity: shown ? 1 : 0,
-        color: showFlash ? flashColor : quietColor,
-        fontWeight: showFlash ? 700 : 400,
-        fontStyle: showFlash || state === "bad" ? "normal" : "italic",
-        letterSpacing: showFlash ? "0.1em" : "0.06em",
-        fontSize: showFlash ? 11 : 10,
-        animation: state === "busy" ? `blink 1.3s ease-in-out ${index * -0.43}s infinite` : "none",
-      }}
-    >
-      <span style={{ display: "flex", color: expanded ? identityColor : "inherit" }}>{icon}</span>
-      {showFlash && (state === "bad" ? "✗ " : "✓ ")}
-      {expanded ? full : compact}
-    </button>
+    <span ref={wrapRef} style={{ position: "relative", display: "inline-flex" }}>
+      <button
+        className={cls || undefined}
+        aria-expanded={open}
+        aria-label={`Sync status: ${label}`}
+        onClick={() => {
+          setSide(wrapRef.current.getBoundingClientRect().right - 270 < 8 ? "left" : "right"); // phones: the chip sits at the left edge
+          if (bad) { onRetry?.(job); setOpen(true); } else setOpen(o => !o);
+        }}
+        style={{
+          display: "flex", alignItems: "center", gap: 5, whiteSpace: "nowrap", minHeight: 24, // same height in every state, so the header never shifts
+          background: "none", border: "none", padding: "4px 2px", fontFamily: "inherit", cursor: "pointer",
+          fontSize: 11, letterSpacing: "0.08em", fontWeight: job && job.st !== "busy" ? 700 : 400,
+          color, transition: "color var(--elb-dur, 200ms) ease",
+        }}
+      >
+        <span style={{ display: "inline-flex", gap: 3 }}>{job ? iconsOf(job) : ICON.cloud}</span>
+        {!job && rest.pending && <i aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: AMBER, boxShadow: `0 0 6px ${AMBER}` }} />}
+        {label}
+      </button>
+      {card.mounted && (
+        <div className={card.closing ? "elb-fade elb-closing" : "elb-fade"} role="status" style={{
+          position: "absolute", [side]: 0, top: "calc(100% + 6px)", zIndex: 40, minWidth: 250, display: "flex", flexDirection: "column", gap: 8,
+          background: "var(--elb-bg2, #0d1520)", border: "1px solid var(--elb-border, #1e3a5f)", borderRadius: 10, padding: "10px 12px",
+          boxShadow: "var(--oxy-sh2)", fontSize: 11, letterSpacing: "0.04em", color: "var(--elb-txt, #9bbcd4)", whiteSpace: "nowrap",
+        }}>
+          {lines.map(l => (
+            <div key={l.name} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ minWidth: 66, color: "var(--elb-txt-muted, #4a6a8a)", letterSpacing: "0.1em" }}>{l.name}</span>
+              <i aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", flex: "none", background: l.color }} />
+              {l.text}
+            </div>
+          ))}
+        </div>
+      )}
+    </span>
   );
 }
 

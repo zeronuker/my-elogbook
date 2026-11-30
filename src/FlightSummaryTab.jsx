@@ -4,13 +4,10 @@ import { thStyle, thSubStyle, tdStyle } from "./logbookConstants";
 import { useTransitionAnim } from "./useTransitionAnim";
 import DatePicker from "./DatePicker";
 import YearInReview from "./YearInReview";
+import { AnnualIcon, GrandTotalIcon } from "./SubTabIcons";
 
 // Transition order: Annual Overview years in sequence, then Grand Total.
 const SUB_ORDER = [...YEARS.map(y => `annual-${y}`), "grand"];
-
-const SubTabIcon = ({ children }) => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
-);
 
 export default function FlightSummaryTab({ data, settings, selectedMonth, selectedYear, setSelectedMonth, setSelectedYear, setActiveTab, subTab, setSubTab }) {
   const [periodPreset, setPeriodPreset] = useState("asof"); // "12m" | "month" | "asof" | "custom"
@@ -156,8 +153,8 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
   [data, selectedYear, settings.dayNightMethod]);
 
   const SUB_TABS = [
-    { id: "annual", label: "ANNUAL OVERVIEW", icon: <SubTabIcon><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></SubTabIcon> },
-    { id: "grand",  label: "GRAND TOTAL",     icon: <SubTabIcon><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/></SubTabIcon> },
+    { id: "annual", label: "ANNUAL OVERVIEW", icon: <AnnualIcon /> },
+    { id: "grand",  label: "GRAND TOTAL",     icon: <GrandTotalIcon /> },
   ];
 
   return (
@@ -181,14 +178,13 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
       <div className={hasChanged.current ? subAnim.className : ""} style={subAnim.style}>
       {subTab === "annual" && (
       <div style={{ marginBottom: 24 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 16 }}>
-          <div style={{ fontSize: 13, color: "#4fc3f7", letterSpacing: "0.15em" }}>
-            {selectedYear} ANNUAL OVERVIEW — ALL MONTHS
-          </div>
-          {/* The Year in Review story shows once the year is over: from 1 Jan at 00:00 on this device. */}
-          {selectedYear < new Date().getFullYear() && <YearInReview data={data} year={selectedYear} settings={settings} />}
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
+          {/* The Year in Review story shows once the year is over: from 1 Jan at 00:00 on this device. The heading becomes its play button. */}
+          {selectedYear < new Date().getFullYear()
+            ? <YearInReview data={data} year={selectedYear} settings={settings}>{selectedYear} ANNUAL OVERVIEW — ALL MONTHS</YearInReview>
+            : <div className="yir-title">{selectedYear} ANNUAL OVERVIEW — ALL MONTHS</div>}
         </div>
-        <div style={{ overflowX: "auto" }}>
+        <div className="elb-tablewrap" style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 800 }}>
             <thead>
               <tr style={{ background: "var(--elb-bg2, #0b1320)" }}>
@@ -370,7 +366,7 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
             No logbook entries{periodIncludeCF ? " or carry-forward hours" : ""} found in this period.
           </div>
         ) : (
-          <div style={{ overflowX: "auto" }}>
+          <div className="elb-tablewrap" style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 620 }}>
               <thead>
                 <tr style={{ background: "var(--elb-thead, #0b1320)" }}>
