@@ -336,14 +336,14 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
           onClick={() => { setConfirmDelete(true); setDeleteError(null); setNeedsPassword(false); setNeedsGoogleReauth(false); setPassword(''); }}
         >
           <span className="sm-delete-trigger-label">Delete account &amp; all data</span>
-          <span className="sm-delete-trigger-hint">Permanently removes your account and all logbook data. This cannot be undone.</span>
+          <span className="sm-delete-trigger-hint">Deletes your account and all your logbook data for good. You can't undo this.</span>
         </button>
       ) : needsPassword ? (
         /* ── Password re-auth prompt (email/password users) ── */
         <div key="pw" className="sm-delete-confirm elb-anim-rise">
           <div className="sm-delete-warn">⚠ Confirm your identity</div>
           <div className="sm-delete-body">
-            Enter your password to permanently delete your account and all logbook data.
+            Enter your password to delete your account and all your logbook data for good.
           </div>
           <input
             type="password"
@@ -376,8 +376,8 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
                 } catch (err) {
                   setDeleteLoading(false);
                   setDeleteError(err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential'
-                    ? 'Incorrect password. Please try again.'
-                    : err.message || 'Deletion failed. Please try again.');
+                    ? 'That password is wrong. Try again.'
+                    : err.message || "We couldn't delete your account. Try again.");
                 }
               }}
             >
@@ -390,7 +390,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
         <div key="google" className="sm-delete-confirm elb-anim-rise">
           <div className="sm-delete-warn">⚠ Confirm your identity</div>
           <div className="sm-delete-body">
-            For your security, confirm with Google to permanently delete your account and all logbook data.
+            Confirm with Google to delete your account and all your logbook data for good.
             {deleteLoading && <span style={{ display: 'block', marginTop: 8, color: '#f5c542' }}>Deleting…</span>}
           </div>
           <div style={{ marginTop: 12, display: 'flex', justifyContent: 'center' }}>
@@ -405,7 +405,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
                   // On success the app unmounts this modal as auth state goes null.
                 } catch (err) {
                   setDeleteLoading(false);
-                  setDeleteError(err.message || 'Re-authentication failed. Please try again.');
+                  setDeleteError(err.message || "We couldn't confirm it's you. Try again.");
                 }
               }}
               onFallback={async () => {
@@ -434,10 +434,10 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
         <div key="confirm" className="sm-delete-confirm elb-anim-rise">
           <div className="sm-delete-warn">⚠ This cannot be undone</div>
           <div className="sm-delete-body">
-            All logbook data, carry-forward hours, and your eLOGBOOK account will be permanently deleted.
+            This deletes your logbook data, carry-forward hours and eLOGBOOK account for good.
             {isGoogle
-              ? ' You may be asked to confirm with Google before deletion proceeds.'
-              : ' You will be asked to enter your password to confirm.'}
+              ? ' You may need to confirm with Google first.'
+              : " You'll need to enter your password to confirm."}
           </div>
           <div className="sm-delete-actions">
             <button type="button" className="cb-btn-ghost" disabled={deleteLoading}
@@ -602,7 +602,7 @@ function LogbookTab({ d, upd, dutyLogStatus }) {
   const dlStatusText = {
     loading:   { text: "Checking…", color: "var(--elb-txt-muted, #7c87a3)" },
     connected: { text: `✓ Connected — ${dlStatus.count ?? 0} log${dlStatus.count === 1 ? "" : "s"} found`, color: "#3FE0C5" },
-    invalid:   { text: "Invalid code — check it matches the format from Duty Log", color: "#ef4444" },
+    invalid:   { text: "That code isn't valid. Check it's in the format Duty Log gives you.", color: "#ef4444" },
     "not-found": { text: "No backup found for this code", color: "#ef4444" },
     error:     { text: "Couldn't reach Duty Log — check your connection", color: "#ef4444" },
   }[dlStatus.state];

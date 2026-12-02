@@ -96,7 +96,7 @@ function SignUpMockup() {
       <MockField label="PASSWORD" value="••••••••••" />
       <MockField label="CONFIRM PASSWORD" value="••••••••••" />
       <div style={{ marginTop: 14 }}><MockBtn label="SIGN UP" primary /></div>
-      <div style={{ fontSize: 10, color: DIM, letterSpacing: "0.06em", marginTop: 8, fontFamily: F }}>A verification email will be sent to your inbox.</div>
+      <div style={{ fontSize: 10, color: DIM, letterSpacing: "0.06em", marginTop: 8, fontFamily: F }}>We'll send a verification email to your inbox.</div>
     </div>
   );
 }
@@ -735,7 +735,7 @@ function DangerZoneMockup() {
       </div>
       <div style={{ padding: "16px 20px" }}>
         <div style={{ fontSize: 11, color: MUT, fontFamily: F, lineHeight: 1.7, marginBottom: 14 }}>
-          Permanently delete your account and all associated data. This action cannot be undone.
+          Delete your account and all its data for good. You can't undo this.
         </div>
         <div style={{ padding: "9px 0", border: "1px solid rgba(220,50,50,0.4)", borderRadius: 4, textAlign: "center", fontSize: 11, color: "#dc3232", fontFamily: F, fontWeight: 700, letterSpacing: "0.1em", background: "rgba(220,50,50,0.06)" }}>
           DELETE ACCOUNT
@@ -752,7 +752,7 @@ const SECTIONS = [
     id: 1, icon: "🚀", title: "Getting Started",
     Content: () => (
       <div className="htg-content">
-        <p>ClaudeBorne eLogBook requires an account to keep your logbook securely backed up to the cloud. You can sign up with your email or use Google for a faster setup.</p>
+        <p>ClaudeBorne eLogBook needs an account so your logbook is backed up to the cloud. Sign up with your email, or use Google to get going faster.</p>
         <LandingMockup />
         <h4>Creating an account</h4>
         <ul>
@@ -765,12 +765,12 @@ const SECTIONS = [
         <h4>Signing in with Google</h4>
         <ul>
           <li>Tap <strong>Continue with Google</strong></li>
-          <li>Select your Google account — no email verification required</li>
+          <li>Pick your Google account. You don't need to verify your email.</li>
         </ul>
         <h4>First-time setup</h4>
         <ul>
           <li>After signing in, open <strong>Settings → Profile</strong> and fill in your name, licence number, licence type, and airline</li>
-          <li>This information appears in your exported logbook and in the app header</li>
+          <li>Your exported logbook and the app header show these details</li>
         </ul>
         <PilotProfileMockup />
       </div>
@@ -780,7 +780,7 @@ const SECTIONS = [
     id: 2, icon: "📱", title: "Installing the App",
     Content: () => (
       <div className="htg-content">
-        <p>ClaudeBorne eLogBook is a Progressive Web App. Install it directly from the browser — no App Store required. Once installed it works fully offline.</p>
+        <p>ClaudeBorne eLogBook is a Progressive Web App, so you can install it straight from your browser without an app store. Once installed, it works offline.</p>
         <h4>On iPhone / iPad</h4>
         <ul>
           <li>Open <strong>claudeborne.my</strong> in <strong>Safari</strong></li>
@@ -797,7 +797,7 @@ const SECTIONS = [
           <li>Tap <strong>Install</strong></li>
         </ul>
         <AndroidInstallMockup />
-        <Note>Always use Safari on iPhone and Chrome on Android for the best installation experience.</Note>
+        <Note>Install with Safari on iPhone and Chrome on Android for the best results.</Note>
         <HomeScreenMockup />
       </div>
     ),
@@ -806,7 +806,7 @@ const SECTIONS = [
     id: 3, icon: "🗺️", title: "App Overview",
     Content: () => (
       <div className="htg-content">
-        <p>The app has three main tabs and a toolbar. Here is a quick tour of the layout before diving into each feature.</p>
+        <p>The app has three main tabs and a toolbar. This section is a short tour of the layout.</p>
         <AppOverviewMockup />
         <h4>Main tabs</h4>
         <ul>
@@ -866,7 +866,7 @@ const SECTIONS = [
         <ul>
           <li>Navigate to the correct month using the period selector (top right)</li>
           <li>Tap an empty row and fill in the columns from left to right</li>
-          <li>Day/night split and TOTAL calculate automatically once STD, STA, DEP, and ARR are filled</li>
+          <li>The day/night split and TOTAL fill in on their own once STD, STA, DEP and ARR are set</li>
           <li>To add more rows, tap <strong>✚ ADD SECTOR</strong> at the bottom of the table</li>
         </ul>
         <h4>Column guide</h4>
@@ -889,7 +889,7 @@ const SECTIONS = [
           <li>Use <strong>✕</strong> on any row to delete it</li>
         </ul>
         <h4>Holder Operating Capacity (H.O.C)</h4>
-        <p>Your role determines which column receives the flight hours. The badge colour changes with the selection.</p>
+        <p>Your role decides which column the flight hours go into. The badge colour changes with the selection.</p>
         <HOCMockup />
         <Tip>You can hide columns you don't use via Settings → Appearance. Hidden columns leave a narrow stub in the header — click the stub to restore them.</Tip>
       </div>
@@ -904,7 +904,7 @@ const SECTIONS = [
         <h4>Adding remarks</h4>
         <ul>
           <li>Tap the row number in the <strong>#</strong> column for the sector you want to annotate</li>
-          <li>Type your notes in the text area — no length limit</li>
+          <li>Type your notes. There's no length limit</li>
           <li>Tick <strong>AUTOLAND</strong> if an autoland was performed on this sector</li>
           <li>Tap <strong>SAVE REMARKS</strong> to confirm, or <strong>CANCEL</strong> to discard changes</li>
           <li>To delete remarks, open the panel, clear the text, untick AUTOLAND if set, then save</li>
@@ -925,11 +925,11 @@ const SECTIONS = [
     id: 7, icon: "🌙", title: "Day / Night Calculation",
     Content: () => (
       <div className="htg-content">
-        <p>The app automatically splits your block time into day and night portions based on your STD, STA, and airport codes. No manual calculation needed.</p>
+        <p>The app splits your block time into day and night from your STD, STA and airport codes, so you don't have to work it out.</p>
         <h4>Two methods are available</h4>
         <ul>
           <li><strong>Fixed bands</strong> — Night is defined as 11:30–23:30 UTC. Simple and consistent, unaffected by location or season.</li>
-          <li><strong>Dynamic</strong> — The most accurate option. Night is counted whenever the sun is below civil twilight (−6°), tracked minute by minute along the great-circle route between your DEP and ARR airports. Correctly handles sectors that cross multiple time zones — for example, an eastbound sector landing into sunrise logs only the night portion as night.</li>
+          <li><strong>Dynamic</strong> — The most accurate option. Night is counted whenever the sun is below civil twilight (−6°), tracked minute by minute along the great-circle route between your DEP and ARR airports. It handles sectors that cross time zones: an eastbound sector landing into sunrise logs only the part before sunrise as night.</li>
         </ul>
         <h4>How to change the method</h4>
         <ul>
@@ -937,7 +937,7 @@ const SECTIONS = [
           <li>Under <strong>Day/Night Calculation</strong>, select your preferred method</li>
         </ul>
         <DayNightSettingMockup />
-        <Note>Dynamic requires valid ICAO codes for both departure and arrival airports. If either airport is not in the database, that sector falls back to Fixed bands automatically.</Note>
+        <Note>Dynamic needs valid ICAO codes for both airports. If only the arrival is missing, day and night are worked out from the departure airport. If the departure is missing, that sector uses Fixed bands.</Note>
         <DayNightSplitMockup />
       </div>
     ),
@@ -946,7 +946,7 @@ const SECTIONS = [
     id: 8, icon: "☁️", title: "Cloud Sync",
     Content: () => (
       <div className="htg-content">
-        <p>Your flights are saved to your device immediately as you type. Use the Sync button to back up to the cloud and keep multiple devices in sync.</p>
+        <p>Your flights save to your device as you type. Use the Sync button to back up to the cloud and keep your devices matching.</p>
         <h4>To sync</h4>
         <ul>
           <li>When you sign in or reload, the app checks the cloud for newer data from another device. It never uploads by itself</li>
@@ -958,16 +958,16 @@ const SECTIONS = [
         <ul>
           <li>Sign in with the same account on each device</li>
           <li>Tap Sync on the second device to pull the latest cloud data down</li>
-          <li>Always sync before switching devices to avoid conflicts</li>
+          <li>Sync before you switch devices so you don't get conflicts</li>
         </ul>
         <h4>If a sync conflict is detected</h4>
         <ul>
           <li>A prompt appears asking you to choose between <strong>Keep Local</strong> and <strong>Keep Cloud</strong></li>
           <li>Both options show entry counts and timestamps to help you decide</li>
-          <li>The version you keep overwrites the other — this cannot be undone</li>
+          <li>The version you keep overwrites the other, and you can't undo that</li>
         </ul>
         <SyncConflictMockup />
-        <Tip>Separately, the app checks for new app-version updates roughly every 30 minutes. If one's ready, a banner appears prompting you to refresh — that's about the app itself, not your flight data.</Tip>
+        <Tip>The app also checks for a new version about every 30 minutes. When one is ready, a banner asks you to refresh. That's about the app itself, not your flight data.</Tip>
       </div>
     ),
   },
@@ -1017,7 +1017,7 @@ const SECTIONS = [
           <li>Review the import preview (valid rows, duplicates, errors)</li>
           <li>Tap <strong>Import</strong> to confirm — duplicate entries are skipped automatically</li>
         </ul>
-        <Note>Only Excel files exported from ClaudeBorne eLogBook can be imported. PDF exports are for printing and filing and cannot be imported, and third-party logbook files are not supported.</Note>
+        <Note>You can only import Excel files exported from ClaudeBorne eLogBook. PDF exports are for printing and filing, and files from other logbook apps aren't supported.</Note>
       </div>
     ),
   },
@@ -1025,7 +1025,7 @@ const SECTIONS = [
     id: 10, icon: "📊", title: "Carry Forward Hours",
     Content: () => (
       <div className="htg-content">
-        <p>Carry forward hours are your total flight hours accumulated before you started using ClaudeBorne eLogBook. Adding them ensures your grand totals and lifetime hours are correct.</p>
+        <p>Carry forward hours are the flight hours you logged before you started using ClaudeBorne eLogBook. Add them so your grand totals and lifetime hours are right.</p>
         <h4>Setting up carry forward hours</h4>
         <ul>
           <li>Go to <strong>Settings → Logbook</strong></li>
@@ -1035,7 +1035,7 @@ const SECTIONS = [
           <li>Add a separate entry for each aircraft type you have prior hours on</li>
         </ul>
         <CarryForwardMockup />
-        <Tip>Carry forward hours are added to your logged hours in the Flight Summary tab and the grand total. They do not appear as individual rows in the Logbook.</Tip>
+        <Tip>Carry forward hours are added to your logged hours in the Flight Summary tab and the grand total. They don't appear as rows in the Logbook.</Tip>
       </div>
     ),
   },
@@ -1043,7 +1043,7 @@ const SECTIONS = [
     id: 11, icon: "⚙️", title: "Settings",
     Content: () => (
       <div className="htg-content">
-        <p>The Settings window gives you control over your pilot profile, display, and app behaviour. Open it via the <strong>⚙ Settings</strong> icon in the toolbar. The tabs are down the left (a column of icons on a phone); the chosen tab's settings show on the right. Changes save as you go, and <strong>Restore defaults</strong> at the bottom of Appearance and Logbook puts that tab back as it came (it asks first).</p>
+        <p>Settings is where you manage your pilot profile, display and app behaviour. Open it via the <strong>⚙ Settings</strong> icon in the toolbar. The tabs are down the left (a column of icons on a phone); the chosen tab's settings show on the right. Changes save as you go, and <strong>Restore defaults</strong> at the bottom of Appearance and Logbook puts that tab back as it came (it asks first).</p>
         <SettingsMockup />
         <h4>Profile</h4>
         <ul>

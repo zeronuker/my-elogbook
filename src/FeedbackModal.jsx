@@ -245,7 +245,7 @@ export default function FeedbackModal({ open, onClose, type: initialType = "bug"
     if (!description.trim()) return;
     const cooldownRemaining = RATE_LIMIT_MS - (Date.now() - getLastFeedbackAt());
     if (cooldownRemaining > 0) {
-      setError(`Please wait ${Math.ceil(cooldownRemaining / 1000)}s before submitting again.`);
+      setError(`Wait ${Math.ceil(cooldownRemaining / 1000)}s before sending another.`);
       return;
     }
     setSubmitting(true);
@@ -280,7 +280,7 @@ export default function FeedbackModal({ open, onClose, type: initialType = "bug"
       setSubmitted(true);
     } catch (err) {
       console.error("Feedback submit error:", err);
-      setError("Submission failed. Please try again.");
+      setError("That didn't send. Try again.");
     } finally {
       setSubmitting(false);
     }
@@ -310,7 +310,7 @@ export default function FeedbackModal({ open, onClose, type: initialType = "bug"
               <div className="fb-success-title">Thank you!</div>
               <div className="fb-success-sub">
                 Your {type === "bug" ? "bug report" : type === "feature" ? "feature request" : "message"} has been received.<br />
-                We review all submissions and will follow up if needed.
+                We read every submission and will get back to you if we need more.
               </div>
               <button className="fb-btn fb-btn-submit" style={{ marginTop: 8 }} onClick={handleClose}>
                 Close
@@ -361,10 +361,10 @@ export default function FeedbackModal({ open, onClose, type: initialType = "bug"
                     rows={4}
                     placeholder={
                       type === "bug"
-                        ? "Describe the issue clearly..."
+                        ? "What happened, and what did you expect..."
                         : type === "feature"
-                        ? "Describe the feature you'd like to see..."
-                        : "Write your message here..."
+                        ? "What would you like the app to do..."
+                        : "Type your message..."
                     }
                     value={description}
                     onChange={e => setDesc(e.target.value)}

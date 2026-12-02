@@ -93,7 +93,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
     setRestoreFileName(f.name);
     try {
       const backup = JSON.parse(await f.text());
-      if (!backup.data) throw new Error("File missing logbook data");
+      if (!backup.data) throw new Error("This file has no logbook data.");
       localStorage.setItem(`elb_data_${user.uid}`, JSON.stringify(backup.data));
       if (backup.settings) localStorage.setItem(`elb_settings_${user.uid}`, JSON.stringify(backup.settings));
       setBackupStatus({ success: true });
@@ -528,7 +528,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
     }
 
     if (selectedFile.size > 10 * 1024 * 1024) {
-      setImportStatus({ error: "File too large (max 10 MB). Please select a valid .xlsx export." });
+      setImportStatus({ error: "That file is too large (10 MB max). Choose an .xlsx export from this app." });
       return;
     }
 
@@ -830,7 +830,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
       // Data is loaded in the app (setData ran) but Firestore save failed.
       // Keep modal open so user sees the error and can retry manually.
       setImportStatus({
-        error: e?.message || "Cloud save failed — data is loaded in app. Use SAVE NOW to retry.",
+        error: e?.message || "Saving to the cloud failed. Your data is still open in the app.",
       });
     }
   };
@@ -908,7 +908,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
                     <div className="eim-field-meta"><span className="eim-field-label">Orientation</span></div>
                     <div className="eim-field-control"><Seg value={orient} options={[["landscape", "Landscape"], ["portrait", "Portrait"]]} onChange={setOrient} /></div>
                   </div>
-                  <p className="eim-help">Creates a printable copy of your logged flights, laid out as a paper logbook with a cover, profile and monthly pages.</p>
+                  <p className="eim-help">Makes a printable copy of your flights, laid out like a paper logbook with a cover, a profile page and one page per month.</p>
                 </div>
               )}
 
@@ -935,7 +935,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
               <div className="eim-field">
                 <div className="eim-field-meta">
                   <span className="eim-field-label">Flights export</span>
-                  <div className="eim-field-hint">Only Excel files previously exported from this app can be imported.</div>
+                  <div className="eim-field-hint">You can only import Excel files exported from this app.</div>
                 </div>
                 <div className="eim-field-control">
                   <input type="file" id="eim-import-file" accept=".xlsx" className="eim-fileinput" onChange={handleFileSelect} />

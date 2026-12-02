@@ -161,7 +161,7 @@ const ScreenSignUp1 = memo(({ formData, updateFormData, passwordValidation, onSi
             <label>FULL NAME (OPTIONAL)</label>
             <input type="text" autoComplete="off" placeholder="e.g. AMIR RASHID" value={formData.fullName} onChange={(e) => updateFormData('fullName', e.target.value)} disabled={isLoading} />
           </div>
-          <div className="onb-hint">💡 Leave blank if you prefer anonymity</div>
+          <div className="onb-hint">💡 Leave blank if you'd rather not share your name.</div>
           <button
             className="onb-btn onb-btn-p"
             onClick={handleSignupClick}
@@ -195,7 +195,7 @@ const ScreenSignUp2 = memo(({ formData, updateFormData, isLoading, goTo }) => {
         <div className="onb-cbody">
           <div className="onb-slbl">NEW PILOT · STEP 3 OF 3</div>
           <div className="onb-stitle">PILOT CREDENTIALS</div>
-          <div className="onb-ssub">Quick setup. Update anytime in Settings.</div>
+          <div className="onb-ssub">Takes a minute. You can change all of this later in Settings.</div>
           <div className="onb-field">
             <label>LICENCE TYPE (DEFAULT: ATPL(A))</label>
             <Select
@@ -217,7 +217,7 @@ const ScreenSignUp2 = memo(({ formData, updateFormData, isLoading, goTo }) => {
             <label>HOME BASE (OPTIONAL)</label>
             <input type="text" autoComplete="off" placeholder="e.g. WMKK · Kuala Lumpur" value={formData.homeBase} onChange={(e) => updateFormData('homeBase', e.target.value)} disabled={isLoading} />
           </div>
-          <div className="onb-hint">💡 All fields optional. You can update anytime in Settings.</div>
+          <div className="onb-hint">💡 All fields are optional.</div>
           <button className="onb-btn onb-btn-p" onClick={() => goTo('done')} disabled={isLoading}>
             CONTINUE →
           </button>
@@ -235,7 +235,7 @@ const ScreenLanding = memo(({ goTo }) => (
       <BrandBanner subtitle="PILOT eLOGBOOK" />
     </div>
     <div className="onb-land-ver">eLOGBOOK {APP_VERSION.toUpperCase()} · CAAM / MCAR 2016</div>
-    <div className="onb-land-tag">Your personal electronic logbook.<br/>Accessible anywhere. Works offline. Sync on demand.</div>
+    <div className="onb-land-tag">Your pilot logbook, on any device.<br/>It works offline and syncs when you tell it to.</div>
     <div className="onb-badges">
       <span className="onb-badge onb-badge-blue">✓ CAD 1901</span>
       <span className="onb-badge onb-badge-blue">✓ MCAR 2016 Regulations 69 & 74</span>
@@ -246,12 +246,12 @@ const ScreenLanding = memo(({ goTo }) => (
       <ChamferFrame className="onb-lbtn" onClick={() => goTo('login')}>
         <div className="onb-lbtn-icon"><LoginIcon size={36} /></div>
         <div className="onb-lbtn-title">LOG IN</div>
-        <div className="onb-lbtn-sub">Access your existing logbook</div>
+        <div className="onb-lbtn-sub">Open your logbook</div>
       </ChamferFrame>
       <ChamferFrame className="onb-lbtn signup" onClick={() => goTo('signup1')}>
         <div className="onb-lbtn-icon"><SignupIcon size={36} /></div>
         <div className="onb-lbtn-title">SIGN UP FREE</div>
-        <div className="onb-lbtn-sub">Create your pilot logbook today</div>
+        <div className="onb-lbtn-sub">Start a new logbook</div>
       </ChamferFrame>
     </div>
     <div className="onb-land-legal">By continuing you agree to our Terms of Service.<br/>Your data is stored securely and privately.</div>
@@ -275,7 +275,7 @@ const ScreenLogin = memo(({ onLogin, signupError, isLoading, onClearError, goTo,
         <div className="onb-cbody">
           <div className="onb-slbl">RETURNING PILOT</div>
           <div className="onb-stitle">WELCOME BACK</div>
-          <div className="onb-ssub">Sign in to access your logbook from any device.</div>
+          <div className="onb-ssub">Sign in to open your logbook on any device.</div>
           {signupError && (
             <div className="elb-fade" style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid #ef4444', color: '#ef4444', padding: '10px 12px', borderRadius: '3px', fontSize: '11px', marginBottom: '14px' }}>
               {signupError}
@@ -332,7 +332,7 @@ const ScreenEmailVerification = memo(({ email, onResendVerification }) => {
       setResendState('sent')
       setCooldown(30) // throttle repeat sends
     } else {
-      setResendError(res.error || 'Could not resend. Try again.')
+      setResendError(res.error || "We couldn't resend the email. Try again.")
       setResendState('error')
     }
   }
@@ -343,11 +343,10 @@ const ScreenEmailVerification = memo(({ email, onResendVerification }) => {
         <div className="onb-cbody">
           <div className="onb-slbl">NEW PILOT · STEP 2 OF 3</div>
           <div className="onb-stitle">VERIFY YOUR EMAIL</div>
-          <div className="onb-ssub">We sent a verification link to your email. Click it to continue.</div>
+          <div className="onb-ssub">We sent a verification link to your email. Click it to continue. It expires in 24 hours.</div>
           <div className="onb-email-box">
             <div className="onb-email-icon"><EnvelopeIcon size={40} /></div>
             <div className="onb-email-addr">{email || 'check-your-email@example.com'}</div>
-            <div className="onb-email-desc">Click the verification link in your email to proceed. The link expires in 24 hours.</div>
           </div>
           <div className="onb-email-help">
             💡 Didn't receive the email? Check your spam folder or{' '}
@@ -398,17 +397,17 @@ const ScreenForgotPassword = memo(({ onForgotPassword, goTo }) => {
           <div className="onb-stitle">RESET PASSWORD</div>
           {fpState === 'sent' ? (
             <>
-              <div className="onb-ssub elb-fade">Reset link sent. Check your inbox (and spam folder).</div>
+              <div className="onb-ssub elb-fade">Reset link sent. Check your inbox, and your spam folder too.</div>
               <div className="onb-email-box elb-fade" style={{ marginTop: 16 }}>
                 <div className="onb-email-icon"><EnvelopeIcon size={40} /></div>
                 <div className="onb-email-addr">{fpEmail}</div>
-                <div className="onb-email-desc">Click the link in the email to set a new password. The link expires in 1 hour.</div>
+                <div className="onb-email-desc">Open the link in the email to set a new password. It expires in 1 hour.</div>
               </div>
               <button className="onb-btn onb-btn-p elb-fade" style={{ marginTop: 20 }} onClick={() => goTo('login')}>BACK TO LOGIN →</button>
             </>
           ) : (
             <>
-              <div className="onb-ssub">Enter your account email and we'll send a reset link.</div>
+              <div className="onb-ssub">Enter your email and we'll send you a reset link.</div>
               {fpState === 'error' && (
                 <div className="elb-fade" style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid #ef4444', color: '#ef4444', padding: '10px 12px', borderRadius: '3px', fontSize: '11px', marginBottom: '14px' }}>
                   {fpError}
@@ -431,7 +430,7 @@ const ScreenForgotPassword = memo(({ onForgotPassword, goTo }) => {
 
 // Screen: Email verification link result (custom action handler)
 const VERIFY_ERROR_MESSAGES = {
-  'auth/invalid-action-code': 'This link is invalid or has already been used.',
+  'auth/invalid-action-code': 'This link is invalid or was already used.',
   'auth/expired-action-code': 'This link has expired.',
   'auth/user-disabled': 'This account has been disabled.',
   'auth/user-not-found': 'No account matches this link.',
@@ -467,7 +466,7 @@ const ScreenVerifyResult = memo(({ verifyAction, email, onResendVerification, go
         <div className="onb-cbody">
           <div className="onb-stitle">VERIFICATION FAILED</div>
           <div className="onb-ssub" style={{ color: '#ef4444' }}>
-            {VERIFY_ERROR_MESSAGES[verifyAction.code] || 'Something went wrong verifying your email.'}
+            {VERIFY_ERROR_MESSAGES[verifyAction.code] || "We couldn't verify your email."}
           </div>
         </div>
       </ChamferFrame>
@@ -520,7 +519,7 @@ const ScreenDone = memo(({ onOnboardingComplete, formData, isLoading }) => {
     <div className="onb-done">
       <div className="onb-done-icon">✅</div>
       <div className="onb-done-ttl">YOU'RE READY TO FLY</div>
-      <div className="onb-done-sub">Your logbook is set up and ready.<br/>Start logging your first flight now.</div>
+      <div className="onb-done-sub">Your logbook is ready.<br/>Log your first flight.</div>
       <div className="onb-done-pills">
         <span className="onb-badge onb-badge-green">✓ ACCOUNT CREATED</span>
         <span className="onb-badge onb-badge-blue">✓ OFFLINE-READY</span>

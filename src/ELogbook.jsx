@@ -177,7 +177,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     dataLoadedRef.current = true; // import replaces data — treat as loaded
     setData(importedData);
     const ok = saveData(importedData);
-    if (!ok) throw new Error("Local save failed — data is loaded in app. Use SAVE NOW to retry.");
+    if (!ok) throw new Error("Saving to this device failed. Your data is still open in the app.");
   };
 
   // ── Per-year logbook storage ──────────────────────────────────────────────
@@ -1218,7 +1218,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     { name: "DEVICE", color: saveSt === "bad" ? "#ef4444" : saveSt === "busy" ? "#f5c542" : "#22c55e",
       text: saveSt === "bad" ? "Could not save" : saveSt === "busy" ? "Saving…" : lastSaveTime ? `Saved ${lastSaveTime}` : "Saved on this device" },
     { name: "CLOUD",
-      ...(syncStatus === "error" ? { color: "#ef4444", text: "Last sync failed · tap to retry" }
+      ...(syncStatus === "error" ? { color: "#ef4444", text: "Last sync failed. Tap to retry." }
         : syncStatus === "syncing" ? { color: "#f5c542", text: "Syncing…" }
         : unsynced ? { color: "#f5c542", text: isOnline ? "Changes waiting to upload" : "Offline · changes waiting" }
         : !isOnline ? { color: GREY, text: "Offline" }
@@ -1856,7 +1856,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
             <div style={{ height: 1, background: "rgba(239,68,68,0.2)", marginBottom: 14 }} />
             {/* Message */}
             <div style={{ fontSize: 13, color: "var(--cb-ink-2, #b8c0d4)", lineHeight: 1.7, marginBottom: 14 }}>
-              Could not save to the cloud. Your local changes are preserved — use Retry to try again.
+              We couldn't save to the cloud. Your changes are safe on this device. Use Retry to try again.
               {saveErrorExit.payload && (
                 <div style={{ marginTop: 8, fontSize: 11, color: "var(--cb-ink-dim, #7c87a3)", fontFamily: "var(--elb-font, 'Courier New', monospace)", letterSpacing: "0.05em" }}>
                   {saveErrorExit.payload}
@@ -2021,7 +2021,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
               Cloud has newer data
             </div>
             <div style={{ fontSize: 12.5, color: "var(--cb-ink-2, #b8c0d4)", lineHeight: 1.6, marginBottom: 16 }}>
-              Another device synced after your last sync here. Pick which version to keep — the other will be overwritten.
+              Another device synced after your last sync here. Choose which version to keep. The other one will be overwritten.
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <button

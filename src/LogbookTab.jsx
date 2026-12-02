@@ -481,7 +481,7 @@ export default function LogbookTab({
                             className="cbchk"
                             checked={isPF}
                             onChange={e => updateCell(rowIdx, "pilotFlying", e.target.checked ? "YES" : "")}
-                            title="Pilot Flying (marks T/O & LDG for recency)"
+                            title="Pilot Flying (counts the takeoff and landing toward recency)"
                             style={{
                               "--cbchk": "#4fc3f7",
                               width: 15, height: 15,
@@ -605,9 +605,9 @@ export default function LogbookTab({
                           />
                         ) : (
                           ((col.key === "departure" && isDepUnknown) || (col.key === "arrival" && isArrUnknown))
-                            ? <span title="Airport not in coordinates database — Route (sun) day/night falls back for this sector" style={{ color: "rgba(155,188,212,0.6)", background: "rgba(155,188,212,0.1)", border: "1px solid rgba(155,188,212,0.35)", borderRadius: 3, padding: "2px 6px" }}>{displayVal}</span>
+                            ? <span title="This airport isn't in the coordinates database, so this sector doesn't get the full Dynamic day/night calculation." style={{ color: "rgba(155,188,212,0.6)", background: "rgba(155,188,212,0.1)", border: "1px solid rgba(155,188,212,0.35)", borderRadius: 3, padding: "2px 6px" }}>{displayVal}</span>
                             : ((col.key === "std" || col.key === "sta") && hasOverlap)
-                            ? <span title="Overlaps another flight logged on this date — check for a duty conflict" style={{ color: "#eab308", background: "rgba(234,179,8,0.1)", border: "1px solid rgba(234,179,8,0.35)", borderRadius: 3, padding: "2px 6px" }}>{displayVal}</span>
+                            ? <span title="This overlaps another flight on the same date. Check for a duty conflict." style={{ color: "#eab308", background: "rgba(234,179,8,0.1)", border: "1px solid rgba(234,179,8,0.35)", borderRadius: 3, padding: "2px 6px" }}>{displayVal}</span>
                             : <span style={{ opacity: displayVal ? 1 : 0.2 }}>{displayVal || "—"}</span>
                         )}
                       </td>
@@ -739,7 +739,7 @@ export default function LogbookTab({
                                   </>
                                 ) : (
                                   <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: "rgba(124,135,163,0.05)", border: "1px dashed var(--elb-bdr, #1e3a5f)", borderRadius: 4, fontSize: 11, color: "#7c87a3" }}>
-                                    No duty log entry found for this date/route. Check it was logged the same way in Duty Log.
+                                    No Duty Log entry matches this date and route. Check it was logged the same way there.
                                   </div>
                                 )}
                               </div>
@@ -753,7 +753,7 @@ export default function LogbookTab({
                                     background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.4)",
                                     borderRadius: 4, padding: "8px 11px", fontSize: 11, color: "#c8d6e5",
                                   }}>
-                                    <span>Delete this row? Can't be undone.</span>
+                                    <span>Delete this row? This can't be undone.</span>
                                     <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
                                       <button
                                         onClick={() => setConfirmDeleteRowIdx(null)}

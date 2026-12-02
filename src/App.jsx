@@ -411,14 +411,14 @@ function App() {
       setIsSigningUp(false)
       return { success: true }
     } catch (error) {
-      let errorMsg = 'Signup failed. Please try again.'
+      let errorMsg = "We couldn't create your account. Try again."
 
       if (error.code === 'auth/email-already-in-use') {
-        errorMsg = 'Email already in use. Try logging in instead.'
+        errorMsg = 'That email already has an account. Try logging in.'
       } else if (error.code === 'auth/weak-password') {
-        errorMsg = 'Password is too weak.'
+        errorMsg = 'Choose a stronger password.'
       } else if (error.code === 'auth/invalid-email') {
-        errorMsg = 'Invalid email address.'
+        errorMsg = "That email address doesn't look right."
       }
 
       setSignupError(errorMsg)
@@ -449,12 +449,12 @@ function App() {
       }, 5000)
       return { success: true }
     } catch (error) {
-      let errorMsg = 'Login failed. Check your email and password.'
+      let errorMsg = "We couldn't log you in. Check your email and password."
 
       if (error.code === 'auth/user-not-found') {
-        errorMsg = 'No account found with this email.'
+        errorMsg = 'No account uses that email.'
       } else if (error.code === 'auth/wrong-password') {
-        errorMsg = 'Incorrect password.'
+        errorMsg = 'That password is wrong.'
       }
 
       setSignupError(errorMsg)
@@ -469,8 +469,8 @@ function App() {
       return { success: true }
     } catch (error) {
       let errorMsg = 'Failed to send reset email. Try again.'
-      if (error.code === 'auth/user-not-found') errorMsg = 'No account found with this email.'
-      if (error.code === 'auth/invalid-email') errorMsg = 'Invalid email address.'
+      if (error.code === 'auth/user-not-found') errorMsg = 'No account uses that email.'
+      if (error.code === 'auth/invalid-email') errorMsg = "That email address doesn't look right."
       return { success: false, error: errorMsg }
     }
   }
@@ -484,8 +484,8 @@ function App() {
       return { success: true }
     } catch (error) {
       const errorMsg = error.code === 'auth/too-many-requests'
-        ? 'Too many requests. Wait a moment and try again.'
-        : 'Could not resend. Try again.'
+        ? 'Too many attempts. Wait a moment, then try again.'
+        : "We couldn't resend the email. Try again."
       return { success: false, error: errorMsg }
     }
   }
@@ -547,16 +547,16 @@ function App() {
       }
 
       // Provide actionable messages for common failure modes (ad blockers, popup blockers, etc.)
-      let errorMsg = 'Google sign-in failed. Please try again.'
+      let errorMsg = "Google sign-in didn't work. Try again."
       if (error.code === 'auth/popup-blocked') {
-        errorMsg = 'Popup was blocked. Please allow popups for this site, or sign in with email/password instead.'
+        errorMsg = 'Your browser blocked the Google sign-in popup. Allow popups for this site, or sign in with email and password.'
       } else if (
         error.code === 'auth/network-request-failed' ||
         (typeof error.message === 'string' && error.message.toLowerCase().includes('network'))
       ) {
-        errorMsg = 'Sign-in blocked by network. This is often caused by ad blockers — try disabling them on this site, or use email/password sign-in instead.'
+        errorMsg = 'The network blocked Google sign-in, often because of an ad blocker. Turn it off for this site, or sign in with email and password.'
       } else if (error.code === 'auth/internal-error') {
-        errorMsg = 'Sign-in failed. If you use ad blockers or popup blockers, try disabling them on this site, or sign in with email/password.'
+        errorMsg = 'Sign-in failed. An ad blocker or popup blocker may be the cause. Turn it off for this site, or sign in with email and password.'
       }
 
       console.error('Google auth error:', error)
@@ -620,9 +620,9 @@ function App() {
       await reauthenticateWithCredential(user, credential)
     } catch (err) {
       if (err.code === 'auth/user-mismatch') {
-        throw new Error('That Google account does not match your logbook account. Please choose the account you signed in with.')
+        throw new Error("That Google account doesn't match your logbook account. Choose the one you signed in with.")
       }
-      throw new Error(err.message || 'Re-authentication failed. Please try again.')
+      throw new Error(err.message || "We couldn't confirm it's you. Try again.")
     }
     // Identity confirmed — now safe to erase. Mark a deletion in progress so an
     // interrupted run (crash / tab close mid-sequence) finishes on next load.
@@ -722,7 +722,7 @@ function App() {
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           borderBottom: '1px solid #991b1b',
         }}>
-          <span>⚠ LOCAL STORAGE UNAVAILABLE — Private/incognito mode detected. Switch to a normal browser tab to ensure your data is saved to device.</span>
+          <span>⚠ Can't save on this device. You're in a private or incognito window. Switch to a normal tab so your data is saved.</span>
           <button onClick={() => setStorageAvailable(true)} style={{ background: 'none', border: 'none', color: '#fef2f2', cursor: 'pointer', fontSize: 18, padding: '0 0 0 16px', lineHeight: 1 }}>✕</button>
         </div>
       )}
