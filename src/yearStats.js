@@ -113,5 +113,5 @@ export function moonLines(km) {
   const P = km / ROUND_KM;
   if (P < 0.5) return [[null, `You covered ${nf(km)} km this year, about ${Math.round(P / 0.5 * 100)}% of the way to the Moon.`], [null, `A full round trip would be ${nf(ROUND_KM)} km.`]];
   if (P < 1) return [[null, `You made it to the Moon, and you're ${Math.round((P - 0.5) / 0.5 * 100)}% of the way back home.`], [null, `That's ${Math.round(P * 100)}% of the full ${nf(ROUND_KM)} km round trip.`]];
-  return [[null, `That's ${P.toFixed(1)} trips to the Moon and back. Not a bad year's work.`], [null, `One round trip is ${nf(ROUND_KM)} km.`]];
+  return [[null, `That's ${P.toFixed(1)} round trips to the Moon.`], [null, `One round trip is ${nf(ROUND_KM)} km.`]];
 }

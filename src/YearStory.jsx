@@ -46,6 +46,8 @@ export default function YearStory({ st, year, settings, onClose }) {
   const [visits, setVisits] = useState(() => slides.map((_, i) => (i === 0 ? 1 : 0)));
   const [credit, setCredit] = useState(0);
   const [toast, setToast] = useState(false);
+  const [leaving, setLeaving] = useState(-1);   // the slide that just left stays fully drawn while it slides away
+  const leaveT = useRef(0);
 
   const outer = useRef(null), root = useRef(null), photoCv = useRef(null), starCv = useRef(null), els = useRef([]), bg = useRef(null);
   const curRef = useRef(0), axis = useRef("x"), drag = useRef({ x: 0, y: 0 }), where = useRef({ x: 0, y: 0 }), down = useRef(null), toastT = useRef(0);
@@ -75,6 +77,7 @@ export default function YearStory({ st, year, settings, onClose }) {
     place();
     if (next !== prev || force) {
       setCur(next); setSettled(false);
+      setLeaving(prev); clearTimeout(leaveT.current); leaveT.current = setTimeout(() => setLeaving(-1), 500);
       setVisits(v => v.map((n, k) => (k === next ? n + 1 : n)));
     }
     bg.current?.invalidate();
@@ -110,7 +113,7 @@ export default function YearStory({ st, year, settings, onClose }) {
     outer.current.focus();
     const was = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = was; clearTimeout(toastT.current); };
+    return () => { document.body.style.overflow = was; clearTimeout(toastT.current); clearTimeout(leaveT.current); };
   }, []);
 
   // gestures: the first 10 px decide the axis. Up or left is forward, down or right is back.
@@ -156,7 +159,7 @@ export default function YearStory({ st, year, settings, onClose }) {
   return createPortal(
     <div ref={outer} className={`ys${still ? " ys-still" : ""}`} role="dialog" aria-modal="true" aria-label={`${year} Year in Review`} tabIndex={-1}
       onKeyDown={onKeyDown} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <button className="ys-arrow" type="button" aria-label="Previous slide" style={{ visibility: cur > 0 ? "visible" : "hidden" }} onClick={() => { takeControl(); go(curRef.current - 1); }}>‹</button>
+      <button className="ys-arrow" type="button" aria-label="Previous slide" style={{ opacity: cur > 0 ? 1 : 0, pointerEvents: cur > 0 ? "auto" : "none" }} onClick={() => { takeControl(); go(curRef.current - 1); }}>‹</button>
       <div ref={root} className="ys-frame" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}>
       <canvas ref={photoCv} className="ys-photo" aria-hidden="true" />
       <canvas ref={starCv} aria-hidden="true" />
@@ -171,7 +174,7 @@ export default function YearStory({ st, year, settings, onClose }) {
       </div>
       <div className="ys-head2"><span>{year} YEAR IN REVIEW</span><button className="ys-x" type="button" aria-label="Close" onClick={onClose}>✕</button></div>
       {slides.map(({ Comp, tint }, i) => (
-        <section key={i} ref={el => { els.current[i] = el; }} className={`ys-slide${i === cur ? " on" : ""}`} aria-hidden={i !== cur} style={{ "--tint": tint }}>
+        <section key={i} ref={el => { els.current[i] = el; }} className={`ys-slide${i === cur ? " on" : ""}${i === leaving ? " leaving" : ""}`} aria-hidden={i !== cur} style={{ "--tint": tint }}>
           <div className="ys-glow" />
           <div className="ys-col">
             <Comp key={visits[i]} st={st} active={i === cur} still={still} onDone={() => { if (curRef.current === i) setSettled(true); }}
@@ -179,10 +182,10 @@ export default function YearStory({ st, year, settings, onClose }) {
           </div>
         </section>
       ))}
-      <div className="ys-credit">Photo: {photos[credit]?.credit}</div>
+      <div className="ys-credit">Photo: <span key={credit} className="ys-cfade">{photos[credit]?.credit}</span></div>
       <div className={`ys-toast${toast ? " show" : ""}`}>YOU'RE IN CONTROL · AUTO OFF</div>
       </div>
-      <button className="ys-arrow" type="button" aria-label="Next slide" style={{ visibility: cur < N - 1 ? "visible" : "hidden" }} onClick={() => { takeControl(); go(curRef.current + 1); }}>›</button>
+      <button className="ys-arrow" type="button" aria-label="Next slide" style={{ opacity: cur < N - 1 ? 1 : 0, pointerEvents: cur < N - 1 ? "auto" : "none" }} onClick={() => { takeControl(); go(curRef.current + 1); }}>›</button>
     </div>,
     document.body,
   );

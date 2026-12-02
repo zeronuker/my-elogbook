@@ -13,7 +13,7 @@
 }
 .ys-frame > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* back and next arrows, for a mouse */
-.ys-arrow { display: none; flex: none; width: 44px; height: 44px; place-items: center; border-radius: 50%; border: 1px solid var(--ys-line); background: rgba(255,255,255,0.08); font-size: calc(24px * var(--ys-fs)); line-height: 1; cursor: pointer; color: #fff; }
+.ys-arrow { display: none; flex: none; width: 44px; height: 44px; place-items: center; border-radius: 50%; border: 1px solid var(--ys-line); background: rgba(255,255,255,0.08); font-size: calc(24px * var(--ys-fs)); line-height: 1; cursor: pointer; color: #fff; transition: opacity 0.25s, background-color 0.15s; }
 .ys-arrow:hover { background: rgba(255,255,255,0.18); }
 @media (min-width: 600px) and (hover: hover) and (pointer: fine) { .ys-arrow { display: grid; } }
 .ys button { font-family: inherit; color: inherit; }
@@ -22,6 +22,7 @@
 .ys-prog { position: absolute; z-index: 5; top: calc(12px + var(--ys-top)); left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 3px; max-width: 480px; margin: 0 auto; }
 .ys-prog span { flex: 1; height: 3px; background: rgba(255,255,255,0.2); border-radius: 2px; overflow: hidden; }
 .ys-prog i { display: block; height: 100%; width: 0; background: #fff; }
+.ys-prog i:not(.fill) { transition: width 0.3s ease; }
 .ys-prog i.fill { animation: ys-fill linear forwards; }
 @keyframes ys-fill { from { width: 0; } to { width: 100%; } }
 .ys-head2 { position: absolute; z-index: 5; top: calc(24px + var(--ys-top)); left: 50%; transform: translateX(-50%); width: min(100% - 24px, 480px); display: flex; justify-content: space-between; align-items: center; font-size: calc(11px * var(--ys-fs)); letter-spacing: 0.2em; color: var(--ys-muted); }
@@ -48,6 +49,10 @@
 .ys-slide.on .ys-pop { animation: ys-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; animation-delay: var(--d, 0s); }
 @keyframes ys-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 @keyframes ys-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+/* the slide that just left keeps everything it drew while it slides away, instead of vanishing the moment it stops being current */
+.ys-slide.leaving .ys-rise, .ys-slide.leaving .ys-pop { opacity: 1; animation: none; }
+.ys-cfade { animation: ys-cfade 0.6s ease both; }
+@keyframes ys-cfade { from { opacity: 0; } to { opacity: 1; } }
 .ys-still .ys-rise, .ys-still .ys-pop { opacity: 1; animation: none !important; }
 .ys-still .ys-slide { transition: none; }
 @media (prefers-reduced-motion: reduce) { .ys-slide { transition: none; } .ys-rise, .ys-pop { opacity: 1; animation: none !important; } }
@@ -68,7 +73,7 @@
 
 /* parts */
 .ys-dots { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
-.ys-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.1); }
+.ys-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.1); transition: background-color 0.25s, box-shadow 0.25s; }
 .ys-dots i.on { background: var(--ys-acc); box-shadow: 0 0 6px var(--ys-acc); }
 .ys-ring { align-self: center; }
 .ys-split { display: flex; height: 12px; border-radius: 2px; overflow: hidden; background: rgba(255,255,255,0.1); }
