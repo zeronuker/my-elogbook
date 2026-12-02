@@ -77,7 +77,6 @@ export const DEFAULT_SETTINGS = {
   dateFormat: "D",
   rowsPerPage: 15,
   weekStart: "monday",
-  mapFollow: "cruise",
   dayNightMethod: "fixed",
   useStandardFormula: true,
   preFlightBuffer: 75,
@@ -136,7 +135,6 @@ const TAB_DEFAULTS = {
     dateFormat: "D",
     rowsPerPage: 15,
     weekStart: "monday",
-    mapFollow: "cruise",
     dayNightMethod: "fixed",
     useStandardFormula: true,
     preFlightBuffer: 75,
@@ -621,13 +619,9 @@ function LogbookTab({ d, upd, dutyLogStatus }) {
             labels={["10 rows", "15 rows (default)", "20 rows", "30 rows", "50 rows"]}
             onChange={(v) => upd({ rowsPerPage: Number(v) })} />
         </SettingsRow>
-        <SettingsRow label="Calendar week starts on">
+        <SettingsRow label="Week starts on">
           <Seg label="Week starts on" value={d.weekStart || "monday"} onChange={(v) => upd({ weekStart: v })}
             options={[{ value: "monday", label: "Monday" }, { value: "sunday", label: "Sunday" }]} />
-        </SettingsRow>
-        <SettingsRow label="Map: follow the aircraft" wide>
-          <Picker value={d.mapFollow || "cruise"} options={["cruise", "frame", "zoom", "pan"]}
-            labels={["Cruise (default)", "Frame", "Close", "Pan"]} onChange={(v) => upd({ mapFollow: v })} />
         </SettingsRow>
       </SettingsSection>
 

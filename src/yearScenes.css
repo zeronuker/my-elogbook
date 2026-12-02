@@ -1,6 +1,6 @@
 /* The Earth and Moon scenes in the Year in Review story (always a dark sky, in both themes). Colours and fonts come from
    the story (yearStory.css) and the app theme variables. */
-.yir-scene { position: relative; width: 100%; overflow: hidden; border-radius: 6px; background: #04060d; }
+.yir-scene { position: relative; width: 100%; overflow: hidden; }   /* no box and no border: the sky fades into the story photo */
 .yir-space, .yir-sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .yir-odo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
 .yir-chip { font-size: calc(12px * var(--ys-fs, 1)); padding: 3px 9px; border: 1px solid var(--yir-hi); border-radius: 3px; color: var(--yir-hi); letter-spacing: 0.1em; }

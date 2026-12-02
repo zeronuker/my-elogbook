@@ -330,9 +330,9 @@ check("wording: thousands separators, plurals and the Moon captions", () => {
   assert.equal(nf(1234567.4), "1,234,567");
   assert.equal(plural(1, "sector"), "1 sector");
   assert.equal(plural(2, "sector"), "2 sectors");
-  assert.equal(moonLines(MOON_KM / 2)[0][0], "OUT →");
-  assert.equal(moonLines(MOON_KM * 1.5).at(-1)[1], "75% of the full 768,800 km round trip");
-  assert.equal(moonLines(ROUND_KM * 2).at(-1)[1], "2.0 × the full 768,800 km round trip");
+  assert.equal(moonLines(MOON_KM / 2)[0][1], "You covered 192,200 km this year, about 50% of the way to the Moon.");
+  assert.equal(moonLines(MOON_KM * 1.5).at(-1)[1], "That's 75% of the full 768,800 km round trip.");
+  assert.equal(moonLines(ROUND_KM * 2)[0][1], "That's 2.0 trips to the Moon and back. Not a bad year's work.");
 });
 
 console.log(`\n${passed} checks passed`);

@@ -7,7 +7,7 @@ const mer = lat => Math.log(Math.tan(Math.PI / 4 + rad(Math.max(-85, Math.min(85
 const unmer = y => (2 * Math.atan(Math.exp(y)) - Math.PI / 2) * 180 / Math.PI;
 const nf = n => Math.round(n).toLocaleString("en-GB");
 
-// Colours from RouteMapModal: the ocean/land pair, and routes that run magenta (departure) to yellow or amber (arrival).
+// Colours of the exported map: the ocean/land pair, and routes that run magenta (departure) to yellow or amber (arrival).
 export const PAL = {
   dark: { ocean: "#060a10", land: "#16263b", border: "#2a4a6a", grid: "#0f1b2b", gridTxt: "#4a6a8a", ink: "#e8ecf5", ink2: "#b8c0d4", dim: "#7c87a3",
           plate: "#0a1020", plateLine: "#3FE0C5", dot: "#3FE0C5", ring: "#060a10", dep: [236, 72, 153], arr: [250, 204, 21] },

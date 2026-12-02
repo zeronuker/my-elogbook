@@ -107,10 +107,11 @@ export function computeYearStats(data, year, getMinutes, getCoords, homeBase = "
 export const nf = n => Math.round(n).toLocaleString("en-US");
 export const plural = (n, word) => `${nf(n)} ${word}${n === 1 ? "" : "s"}`;
 
-// The lines under the Moon flight, for a year that stops short of the Moon, on the way home, or beyond a full round trip.
+// The sentences under the Moon flight, for a year that stops short of the Moon, on the way home, or beyond a full round trip.
+// Each line is [null, text]; the story draws it as a plain sentence.
 export function moonLines(km) {
   const P = km / ROUND_KM;
-  if (P < 0.5) return [["OUT →", `${nf(km)} of ${nf(MOON_KM)} km · ${Math.round(P / 0.5 * 100)}% of the way to the Moon`], [null, `${Math.round(P * 100)}% of the full ${nf(ROUND_KM)} km round trip`]];
-  if (P < 1) return [["OUT →", `${nf(MOON_KM)} km · reached the Moon`], ["← BACK", `${nf(km - MOON_KM)} of ${nf(MOON_KM)} km · ${Math.round((P - 0.5) / 0.5 * 100)}% of the way home`], [null, `${Math.round(P * 100)}% of the full ${nf(ROUND_KM)} km round trip`]];
-  return [["OUT →", `${nf(MOON_KM)} km · reached the Moon`], ["← BACK", `${nf(MOON_KM)} km · home again`], [null, `${P.toFixed(1)} × the full ${nf(ROUND_KM)} km round trip`]];
+  if (P < 0.5) return [[null, `You covered ${nf(km)} km this year, about ${Math.round(P / 0.5 * 100)}% of the way to the Moon.`], [null, `A full round trip would be ${nf(ROUND_KM)} km.`]];
+  if (P < 1) return [[null, `You made it to the Moon, and you're ${Math.round((P - 0.5) / 0.5 * 100)}% of the way back home.`], [null, `That's ${Math.round(P * 100)}% of the full ${nf(ROUND_KM)} km round trip.`]];
+  return [[null, `That's ${P.toFixed(1)} trips to the Moon and back. Not a bad year's work.`], [null, `One round trip is ${nf(ROUND_KM)} km.`]];
 }

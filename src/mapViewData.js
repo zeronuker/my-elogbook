@@ -13,27 +13,45 @@ export function fromUnit(u, v) {
 }
 
 // ── Sectors in logged order ──
-// One entry per logged sector in the period (a month, or a whole year when monthIdx is null). Sectors on one day keep
-// their STD order; none overlap in time, so the timeline plays them one at a time. `skipped` counts sectors that could
-// not be drawn because an airport code isn't in the coordinates list (getCoords is passed in so this file stays free of the big JSON).
-export function collectSectors(data, year, monthIdx, getCoords) {
-  const months = monthIdx == null ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : [monthIdx];
+const pad2 = n => String(n).padStart(2, "0");
+
+// The date of a logged row as YYYY-MM-DD, or null when it can't be read. A row stores either a day number
+// (the month and year come from the key it is filed under) or a full dd/mm/yyyy.
+export function rowDate(row, month, year) {
+  const d = String(row.date ?? "");
+  const p = d.split("/");
+  if (p.length === 3) return `${p[2]}-${p[1].padStart(2, "0")}-${p[0].padStart(2, "0")}`;
+  const day = p.length > 3 ? 0 : parseInt(d, 10);
+  return day ? `${year}-${pad2(month + 1)}-${pad2(day)}` : null;
+}
+
+// The first and last day (YYYY-MM-DD) of a month, or of the whole year when monthIdx is null.
+export const periodRange = (year, monthIdx) => monthIdx == null
+  ? [`${year}-01-01`, `${year}-12-31`]
+  : [`${year}-${pad2(monthIdx + 1)}-01`, `${year}-${pad2(monthIdx + 1)}-${pad2(new Date(year, monthIdx + 1, 0).getDate())}`];
+
+// One entry per logged sector between two dates (YYYY-MM-DD, both days included), in date then STD order; none overlap
+// in time, so the timeline plays them one at a time. `skipped` counts sectors that could not be drawn because an
+// airport code isn't in the coordinates list (getCoords is passed in so this file stays free of the big JSON).
+export function collectSectors(data, from, to, getCoords) {
   const sectors = [];
   let skipped = 0;
-  months.forEach(month => {
-    const rows = [];
-    (data[`${month}-${year}`] || []).forEach(row => {
-      if (!row.departure || !row.arrival) return;
-      const from = getCoords(row.departure), to = getCoords(row.arrival);
-      if (!from || !to) { skipped++; return; }
-      rows.push({
-        row, month, year, day: parseInt(row.date, 10) || 0, from, to,
+  Object.entries(data || {}).forEach(([key, rows]) => {
+    if (!Array.isArray(rows)) return;
+    const [m, y] = key.split("-").map(Number);
+    rows.forEach(row => {
+      if (!row || !row.departure || !row.arrival) return;
+      const date = rowDate(row, m, y);
+      if (!date || date < from || date > to) return;
+      const fromC = getCoords(row.departure), toC = getCoords(row.arrival);
+      if (!fromC || !toC) { skipped++; return; }
+      sectors.push({
+        row, month: m, year: y, date, day: parseInt(date.slice(8), 10), from: fromC, to: toC,
         dep: row.departure.toUpperCase().trim(), arr: row.arrival.toUpperCase().trim(),
       });
     });
-    rows.sort((a, b) => a.day - b.day || (a.row.std || "").localeCompare(b.row.std || ""));
-    sectors.push(...rows);
   });
+  sectors.sort((a, b) => a.date.localeCompare(b.date) || (a.row.std || "").localeCompare(b.row.std || ""));
   sectors.forEach((s, i) => { s.si = i + 1; });
   // A return leg is the reverse of the sector before it. The leg after a return is outbound again, so legs alternate.
   sectors.forEach((s, i) => {
@@ -97,6 +115,12 @@ export function posOn(route, rev, s) {
   while (i < cum.length - 1 && cum[i] < d) i++;
   const t = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
   return [u[i - 1] + (u[i] - u[i - 1]) * t, v[i - 1] + (v[i] - v[i - 1]) * t];
+}
+
+// The direction the aircraft points (radians on screen) at fraction t along a route. The map is Mercator, so unit space has the same angles as the screen.
+export function heading(route, rev, t) {
+  const a = posOn(route, rev, Math.max(0, t - 0.01)), b = posOn(route, rev, Math.min(1, t + 0.01));
+  return Math.atan2(b[1] - a[1], b[0] - a[0]);
 }
 
 // How many of a route's (or airport's) flights are shown with `cut` sectors played.

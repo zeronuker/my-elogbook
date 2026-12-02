@@ -39,6 +39,10 @@ function usePlayOnView(animate, build) {
   return { root, still, replay: () => setRun(r => r + 1) };
 }
 
+// The stars and the Milky Way are drawn faint (STAR_ALPHA) and dissolve toward the edges: solid out to FADE_SOLID of the way to the
+// edge of the picture, then gone. The Earth, the Moon and the flights are not part of that, so they stay at full strength.
+const STAR_ALPHA = 0.45, FADE_SOLID = 0.65;
+
 // ── the space behind both scenes: twinkling stars, a faint Milky Way, and the Earth and Moon turning on their axes ──
 // A canvas sits under the drawn flight. It only runs while it is on screen, at up to 30 frames a second. When animations are
 // off, or the device asks for reduced motion, it shows one still picture instead.
@@ -56,8 +60,10 @@ function SpaceCanvas({ h, bodies, still }) {
       const mw = makeMilkyWay(170, Math.round(170 * h / 340)), milky = document.createElement("canvas");
       milky.width = mw.width; milky.height = mw.height;
       milky.getContext("2d").putImageData(new ImageData(mw.data, mw.width, mw.height), 0, 0);
+      const sky = document.createElement("canvas");
+      sky.width = W; sky.height = cv.height;
       built = {
-        W, H: cv.height, k, milky,
+        W, H: cv.height, k, milky, sky, sc: sky.getContext("2d"),
         globes: bodies.map(b => {
           const g = makeGlobe(b.r * k, { ...BODY[b.kind], tex: (textures || FLAT_TEXTURES)[b.kind] }), c = document.createElement("canvas");
           c.width = c.height = g.S;
@@ -68,19 +74,31 @@ function SpaceCanvas({ h, bodies, still }) {
     };
     const draw = () => {
       if (!built) return;
-      const { W, H, k } = built, t = still ? 1.3 : clock;
-      ctx.fillStyle = "#04060d"; ctx.fillRect(0, 0, W, H);
-      ctx.drawImage(built.milky, 0, 0, W, H);
+      const { W, H, k, sc } = built, t = still ? 1.3 : clock;
+      // the sky (Milky Way and stars) is drawn on its own layer, so the edge fade can leave the planets alone
+      sc.clearRect(0, 0, W, H);
+      sc.globalAlpha = STAR_ALPHA;
+      sc.drawImage(built.milky, 0, 0, W, H);
       for (const s of stars) {
         const { a, tw } = starLook(s, t), [r, g, b] = s.c, x = s.x * k, y = s.y * k;
-        ctx.fillStyle = `rgba(${r},${g},${b},${a.toFixed(3)})`;
-        ctx.beginPath(); ctx.arc(x, y, s.r * k * (0.85 + 0.25 * tw), 0, TAU); ctx.fill();
+        sc.fillStyle = `rgba(${r},${g},${b},${a.toFixed(3)})`;
+        sc.beginPath(); sc.arc(x, y, s.r * k * (0.85 + 0.25 * tw), 0, TAU); sc.fill();
         if (s.r > 1 && tw > 0.7) {   // the brightest stars glint
           const L = s.r * 3.2 * k * tw;
-          ctx.strokeStyle = `rgba(${r},${g},${b},${(a * 0.45).toFixed(3)})`; ctx.lineWidth = 0.6 * k;
-          ctx.beginPath(); ctx.moveTo(x - L, y); ctx.lineTo(x + L, y); ctx.moveTo(x, y - L); ctx.lineTo(x, y + L); ctx.stroke();
+          sc.strokeStyle = `rgba(${r},${g},${b},${(a * 0.45).toFixed(3)})`; sc.lineWidth = 0.6 * k;
+          sc.beginPath(); sc.moveTo(x - L, y); sc.lineTo(x + L, y); sc.moveTo(x, y - L); sc.lineTo(x, y + L); sc.stroke();
         }
       }
+      sc.globalAlpha = 1;
+      sc.save();   // an oval fade: opaque in the middle, gone at the edges
+      sc.globalCompositeOperation = "destination-in";
+      sc.translate(W / 2, H / 2); sc.scale(1, H / W);
+      const fade = sc.createRadialGradient(0, 0, 0, 0, 0, W / 2);
+      fade.addColorStop(FADE_SOLID, "#000"); fade.addColorStop(1, "rgba(0,0,0,0)");
+      sc.fillStyle = fade; sc.fillRect(-W / 2, -W / 2, W, W);
+      sc.restore();
+      ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(built.sky, 0, 0);
       for (const o of built.globes) {
         const x = o.b.x * k, y = o.b.y * k, R = o.b.r * k, rot = bodyRotation(o.b.kind, still ? 0 : clock);
         if (o.b.kind === "earth") {   // a blue glow round the air
@@ -145,7 +163,11 @@ export function EarthOrbit({ laps, animate }) {
     const front = q("front"), back = q("back"), stat = q("stat"), km = q("km"), trails = rings.map((_, i) => q(`lap${i}`));
     const draw = t => {
       const { angle, lap, done } = orbitState(t, laps);
-      rings.forEach((r, i) => trails[i].setAttribute("stroke-dasharray", `${Math.max(0, Math.min(1, (angle - r.a0) / (r.a1 - r.a0))) * 100} 100`));
+      rings.forEach((r, i) => {
+        const done = Math.max(0, Math.min(1, (angle - r.a0) / (r.a1 - r.a0)));
+        trails[i].setAttribute("stroke-dasharray", `${done * 100} 100`);
+        trails[i].setAttribute("visibility", done > 0 ? "visible" : "hidden");   // a zero-length dash still draws a dot with round ends
+      });
       const [x, y, depth] = orbitPoint(angle, laps), [x1, y1] = orbitPoint(angle + 0.02, laps), [x0, y0] = orbitPoint(angle - 0.02, laps);
       const at = s => `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI).toFixed(1)}) scale(${s})`;
       front.setAttribute("transform", at(1.15)); front.setAttribute("visibility", depth > 0 ? "visible" : "hidden");

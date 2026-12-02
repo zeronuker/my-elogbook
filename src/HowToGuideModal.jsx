@@ -245,7 +245,7 @@ function AppOverviewMockup() {
   );
 }
 
-// ── Search & Route Map mockups ──────────────────────────────────────────────
+// ── Search mockups ──────────────────────────────────────────────
 
 function SearchMockup() {
   const results = [
@@ -271,30 +271,6 @@ function SearchMockup() {
             <span style={{ fontSize: 8, letterSpacing: "0.1em", fontWeight: 700, padding: "3px 7px", borderRadius: 3, background: "rgba(79,195,247,0.12)", color: "#4fc3f7", border: "1px solid rgba(79,195,247,0.3)" }}>{r.tag}</span>
           </div>
         ))}
-      </div>
-    </div>
-  );
-}
-
-function RouteMapMockup() {
-  return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 6, overflow: "hidden", margin: "14px 0 20px" }}>
-      <div style={{ background: BG2, borderBottom: `1px solid ${BDR}`, padding: "10px 16px", display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
-        <MockField label="FROM" value="01/01/2026" />
-        <MockField label="TO" value="22/09/2026" />
-        <div style={{ fontSize: 10, color: TXT, fontFamily: F, border: `1px solid ${BDR}`, borderRadius: 3, padding: "4px 10px" }}>CARTO DARK ▾</div>
-        <div style={{ marginLeft: "auto", fontSize: 10, color: A, fontFamily: F, fontWeight: 700, border: `1px solid ${A}`, borderRadius: 3, padding: "5px 14px", background: "rgba(63,224,197,0.1)" }}>EXPORT</div>
-      </div>
-      <div style={{ background: "#0e1a27", padding: 16, height: 150, position: "relative" }}>
-        <svg viewBox="0 0 300 150" style={{ width: "100%", height: "100%" }}>
-          <circle cx="60" cy="40" r="55" fill="#16263b" opacity="0.6" />
-          <circle cx="220" cy="110" r="70" fill="#16263b" opacity="0.6" />
-          <line x1="70" y1="55" x2="210" y2="95" stroke="#ec4899" strokeWidth="2" />
-          <circle cx="70" cy="55" r="4" fill="#ec4899" />
-          <circle cx="210" cy="95" r="4" fill="#facc15" />
-          <line x1="70" y1="55" x2="140" y2="30" stroke="#f5c542" strokeWidth="2" />
-          <circle cx="140" cy="30" r="4" fill="#facc15" />
-        </svg>
       </div>
     </div>
   );
@@ -843,7 +819,6 @@ const SECTIONS = [
           <li><strong>↻ Sync</strong> — upload your data to the cloud, and refresh your linked Duty Log at the same time. The status chip shows the result.</li>
           <li><strong>🔍 Search</strong> — find any logged flight by airport, markings, captain, crew, or remarks (see Section 4).</li>
           <li><strong>⬡ Export / Import</strong> — export your logbook to Excel or PDF, or import from a previous Excel export.</li>
-          <li><strong>🧭 Route Map</strong> — plot your logged sectors on a world map (see Section 4).</li>
           <li><strong>⚙ Settings</strong> — profile, appearance, logbook options, and app help and updates. A badge appears if you have hidden columns.</li>
           <li><strong>⏻ Sign Out</strong> — sign out of your account.</li>
         </ul>
@@ -857,10 +832,10 @@ const SECTIONS = [
     ),
   },
   {
-    id: 4, icon: "🔎", title: "Search & Route Map",
+    id: 4, icon: "🔎", title: "Search",
     Content: () => (
       <div className="htg-content">
-        <p>Two toolbar tools help you find and visualize what's already in your logbook.</p>
+        <p>The toolbar Search tool helps you find anything already in your logbook.</p>
         <h4>Search</h4>
         <ul>
           <li>Tap <strong>🔍 Search</strong> in the toolbar</li>
@@ -869,14 +844,6 @@ const SECTIONS = [
           <li>Use <strong>↑ / ↓</strong> to move between results (this also moves across pages), <strong>Enter</strong> to jump straight to that flight's month, <strong>Esc</strong> to close (on a phone or iPad, tap a result to jump — the keyboard hides when you scroll the list or change page)</li>
         </ul>
         <SearchMockup />
-        <h4>Route Map</h4>
-        <ul>
-          <li>Tap <strong>🧭 Route Map</strong> in the toolbar</li>
-          <li>Set a <strong>From / To</strong> date range — every sector in range is plotted as a great-circle line from departure to arrival</li>
-          <li>Choose a map style: Carto Dark, Carto Vector, Stadia Dark, Satellite (Esri), or Vector (no watermark)</li>
-          <li>Tap <strong>Export</strong> to download the map as a PNG</li>
-        </ul>
-        <RouteMapMockup />
       </div>
     ),
   },
@@ -892,7 +859,8 @@ const SECTIONS = [
           <li>The calendar is view only: each day shows its sectors as colour-coded chips on a 24 h UTC timeline, with the route listed below. A sector that lands the next day runs across both days.</li>
           <li>The total hours at the top right of a day are for the sectors that land that day.</li>
           <li>Tap a chip or route to jump to that sector in Sectors. The week can start on Monday or Sunday in Settings → Logbook.</li>
-          <li>The map shows where you flew in the selected <strong>MONTH</strong> or <strong>YEAR</strong>. Press play to fly the sectors one at a time in the order you logged them, or drag the timeline to step through them. Tap the speed button to change the pace, and the crosshair to make the camera follow the aircraft (the style is in Settings → Logbook). Tap an airport or route to list its flights, then tap one to open it in Sectors.</li>
+          <li>The map shows where you flew in the selected <strong>MONTH</strong> or <strong>YEAR</strong>, or between any two dates with <strong>RANGE</strong> (set FROM and TO). Press play to fly the sectors one at a time in the order you logged them, or drag the timeline to step through them. Each bar on the timeline is one sector, and a taller bar is a longer flight (hover to see the route and time). Tap the speed button for a slider from 0.25× to 2× (any speed in between works). Tap the crosshair to make the camera follow the aircraft, and the small arrow beside it to choose the camera: Cinematic (close for take-off and landing, wide in between) or Chase (stays close on the aircraft). Tap an airport or route to list its flights, then tap one to open it in Sectors.</li>
+          <li>Tap the <strong>download</strong> button next to the crosshair to export the map. Pick a FROM / TO range (it starts as the period on the map), choose Image, PDF or Interactive, optionally include stats, then tap <strong>Export</strong> to download it.</li>
         </ul>
         <h4>Adding a flight</h4>
         <ul>

@@ -5,11 +5,13 @@ import "./mapView.css";
 import { getCoords } from "./airportCoords";
 import { MONTHS } from "./logbookCalculations";
 import { MAP_COLORS, ROUTE_COLOR_ARR, defaultBasemap, createBasePanes, mountBasemap, lerpColor } from "./mapBase";
-import { collectSectors, buildScene, posOn, countUpTo, ease, routeWidth, fromUnit } from "./mapViewData";
-import MapTimeline from "./MapTimeline";
+import { collectSectors, periodRange, buildScene, posOn, heading, countUpTo, ease, routeWidth, fromUnit } from "./mapViewData";
+import MapTimeline, { SPEED_MIN, SPEED_MAX } from "./MapTimeline";
+import MapExportModal from "./MapExportModal";
+import DatePicker from "./DatePicker";
 import { useExitAnim } from "./useExitAnim";
 
-// Logbook MAP view: where you flew in a month or a year. Leaflet draws the basemap; one canvas on top draws the routes,
+// Logbook MAP view: where you flew in a month, a year or a range of dates. Leaflet draws the basemap; one canvas on top draws the routes,
 // airports, labels and the aircraft. The engine below (plain functions over one mutable object `E`) runs playback, the
 // follow camera and drawing from a single animation frame loop.
 
@@ -17,7 +19,7 @@ const MON3 = MONTHS.map(m => m.slice(0, 3).toUpperCase());
 const pad2 = n => String(n).padStart(2, "0");
 const PLANE = new Path2D("M8 0L-2 -1.6L-3 -6L-5 -6L-4 -1.4L-8 -1.2L-9 -3L-10.5 -3L-9.5 0L-10.5 3L-9 3L-8 1.2L-4 1.4L-5 6L-3 6L-2 1.6Z");
 const MINT = "#3FE0C5";
-const SPEEDS = [0.25, 0.5, 1, 2];
+const SCOPES = ["month", "year", "range"];
 const HOLD_MS = 1000;   // after you stop touching the map, follow takes the camera back
 
 const store = {
@@ -47,11 +49,19 @@ function startPlay(E) {
 }
 
 // A sector starts: the aircraft leaves. A route's first flight keeps the route itself hidden until it lands.
-function fire(E, s, now, dur) {
+// When the next sector leaves from where this one lands, the last quarter of this sector's time is the aircraft turning
+// on the spot from the way it landed to the way it will take off. The flight itself takes the other three quarters.
+function fire(E, s, now, slot) {
   const r = s.route;
   const first = countUpTo(r.flights, s.si - 1) === 0;
   if (first) E.pending.add(r);
-  E.flyers.push({ s, r, rev: s.rev, t0: now, dur, life: dur * 1.35, first, landed: false });
+  const next = E.sectors[s.si];   // si counts from 1, so this is the sector after s
+  const turns = !!next && next.dep === s.arr;
+  const dur = turns ? slot * 0.75 : slot;
+  E.flyers.push({
+    s, r, rev: s.rev, t0: now, dur, life: Math.max(dur * 1.35, slot), first, landed: false,
+    turn: slot - dur, from: turns ? heading(r, s.rev, 1) : 0, to: turns ? heading(next.route, next.rev, 0) : 0,
+  });
 }
 function landed(E, F, now) {
   if (F.landed) return;
@@ -93,9 +103,9 @@ function flyTo(E, to, animate) {
   request(E);
 }
 
-// Follow: every frame the camera eases toward a target. It is the aircraft (PAN, CLOSE), the whole sector (FRAME), or
-// close at both ends and wide in the middle (CRUISE). Anything you do to the map hands control to you; a second after you
-// stop, it eases back.
+// Follow: every frame the camera eases toward a target. "close" (shown as Chase) stays on the aircraft at a close zoom. "cruise" (Cinematic) is close at both
+// ends of the flight and wide in the middle, where the whole route is in view. Anything you do to the map hands control
+// to you; a second after you stop, it eases back.
 function followCam(E, now) {
   const dt = Math.min(64, now - (E.lastCam || now) || 16);
   E.lastCam = now;
@@ -109,21 +119,17 @@ function followCam(E, now) {
   const u = Math.max(0, Math.min(1, (now - F.t0) / F.dur));
   const p = posOn(F.r, F.rev, ease(u)), k = Math.round(cu - p[0]);   // the copy of the world nearest the camera
   const pu = p[0] + k, pv = p[1];
-  const style = E.followStyle;
-  let tu = pu, tv = pv, tz = z;
-  if (style === "frame" || style === "cruise") {
+  let tu = pu, tv = pv, tz = close;
+  if (E.followStyle === "cruise") {
     const b = rangeOf(F.r), pad = w < 640 ? 50 : 90;
     const fz = Math.max(fit0, Math.min(fit0 + Math.log2(12),
       Math.log2(Math.min((w - 2 * pad) / (Math.max(b[1] - b[0], 1e-6) * 256), (h - 2 * pad) / (Math.max(b[3] - b[2], 1e-6) * 256)))));
     const bu = (b[0] + b[1]) / 2 + k, bv = (b[2] + b[3]) / 2;
-    if (style === "frame") { tu = bu; tv = bv; tz = fz; }
-    else {
-      const wide = ease(Math.min(1, Math.min(u, 1 - u) / 0.35));   // 0 at take-off and landing, 1 mid-flight
-      tu = pu + (bu - pu) * wide; tv = pv + (bv - pv) * wide; tz = close + (Math.min(fz, close) - close) * wide;
-    }
-  } else if (style === "zoom") tz = close;
+    const wide = ease(Math.min(1, Math.min(u, 1 - u) / 0.35));   // 0 at take-off and landing, 1 mid-flight
+    tu = pu + (bu - pu) * wide; tv = pv + (bv - pv) * wide; tz = close + (Math.min(fz, close) - close) * wide;
+  }
   // quick for short sectors, slower to start when easing back after you let go
-  const tau = Math.max(60, Math.min(style === "frame" ? 380 : 260, F.dur * 0.14)) + Math.max(0, 400 - (now - E.idleUntil));
+  const tau = Math.max(60, Math.min(260, F.dur * 0.14)) + Math.max(0, 400 - (now - E.idleUntil));
   const al = 1 - Math.exp(-dt / tau);
   camTo(E, cu + (tu - cu) * al, cv + (tv - cv) * al, z + (tz - z) * al);
 }
@@ -296,9 +302,18 @@ function draw(E, now) {
     ctx.beginPath();
     for (let i = 0; i <= 28; i++) { const q = at(s * i / 28); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }
     ctx.stroke();
-    if (moving) {
-      const p = at(s), q = s >= 0.99 ? at(s - 0.01) : at(Math.min(1, s + 0.01));
-      const ang = Math.atan2(s >= 0.99 ? p[1] - q[1] : q[1] - p[1], s >= 0.99 ? p[0] - q[0] : q[0] - p[0]);
+    // the aircraft: in flight, or turning at the destination toward its next take-off
+    const turning = !moving && F.turn > 0 && age < F.dur + F.turn;
+    if (moving || turning) {
+      const p = at(s);
+      let ang;
+      if (moving) {
+        const q = s >= 0.99 ? at(s - 0.01) : at(Math.min(1, s + 0.01));
+        ang = Math.atan2(s >= 0.99 ? p[1] - q[1] : q[1] - p[1], s >= 0.99 ? p[0] - q[0] : q[0] - p[0]);
+      } else {
+        const d = Math.atan2(Math.sin(F.to - F.from), Math.cos(F.to - F.from));   // the short way round
+        ang = F.from + d * ease((age - F.dur) / F.turn);
+      }
       ctx.globalAlpha = 1;
       ctx.save();
       ctx.translate(p[0], p[1]);
@@ -377,22 +392,31 @@ function pick(E, x, y) {
 
 // ── component ───────────────────────────────────────────────────────────────
 
-export default function MapView({ data, year, monthIdx, theme, followStyle = "cruise", animate = true, onOpenSector }) {
+export default function MapView({ data, year, monthIdx, theme, animate = true, onOpenSector, computeFlightTimes, legacyFollow }) {
   const isLight = theme === "light";
   const colors = MAP_COLORS[isLight ? "light" : "dark"];
   const acc = isLight ? "#0b8a78" : MINT;
-  const [scope, setScope] = useState(() => store.get("elb_map_scope", "month") === "year" ? "year" : "month");
-  const [speed, setSpeed] = useState(() => { const s = Number(store.get("elb_map_speed", "0.5")); return SPEEDS.includes(s) ? s : 0.5; });
+  const [scope, setScope] = useState(() => { const s = store.get("elb_map_scope", "month"); return SCOPES.includes(s) ? s : "month"; });
+  const [rangeFrom, setRangeFrom] = useState(""), [rangeTo, setRangeTo] = useState("");   // "" = the default: first flight to today
+  const [exportOpen, setExportOpen] = useState(false);
+  const [speed, setSpeed] = useState(() => { const s = Number(store.get("elb_map_speed", "0.5")); return s >= SPEED_MIN && s <= SPEED_MAX ? s : 0.5; });
+  // "cruise" (Cinematic) or "close" (Chase). Before it lived here it was a Settings choice (legacyFollow): "zoom" was Close, the rest become Cruise.
+  const [followMode, setFollowMode] = useState(() => { const m = store.get("elb_map_follow", ""); return m === "close" || m === "cruise" ? m : legacyFollow === "zoom" ? "close" : "cruise"; });
   const [follow, setFollow] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [selected, setSelected] = useState(null);
   const [online, setOnline] = useState(() => navigator.onLine);
   const mapEl = useRef(null), canvasEl = useRef(null), tipEl = useRef(null);
 
+  const earliest = useMemo(() => collectSectors(data, "0000-01-01", "9999-12-31", getCoords).sectors[0]?.date, [data]);
+  const [from, to] = scope === "range"
+    ? [rangeFrom || earliest || `${year}-01-01`, rangeTo || new Date().toLocaleDateString("en-CA")]
+    : periodRange(year, scope === "year" ? null : monthIdx);
+
   const { sectors, skipped, scene } = useMemo(() => {
-    const { sectors, skipped } = collectSectors(data, year, scope === "year" ? null : monthIdx, getCoords);
+    const { sectors, skipped } = collectSectors(data, from, to, getCoords);
     return { sectors, skipped, scene: buildScene(sectors) };
-  }, [data, year, monthIdx, scope]);
+  }, [data, from, to]);
 
   // A new period starts with everything on the map and nothing selected.
   const [period, setPeriod] = useState(sectors);
@@ -408,11 +432,11 @@ export default function MapView({ data, year, monthIdx, theme, followStyle = "cr
   // What the engine reads: always the latest props and state.
   useLayoutEffect(() => {
     const E = R.current;
-    E.sectors = sectors; E.scene = scene; E.cut = cut; E.speed = speed; E.follow = follow; E.followStyle = followStyle;
+    E.sectors = sectors; E.scene = scene; E.cut = cut; E.speed = speed; E.follow = follow; E.followStyle = followMode;
     E.sel = selected; E.colors = colors; E.isLight = isLight; E.animate = animate;
     E.arrColor = ROUTE_COLOR_ARR[isLight ? "light" : "dark"]; E.flyColor = isLight ? "#f59e0b" : "#ffe27a";
     E.ui = { setCut: setCutState, setPlaying };
-  }, [sectors, scene, cut, speed, follow, followStyle, selected, colors, isLight, animate]);
+  }, [sectors, scene, cut, speed, follow, followMode, selected, colors, isLight, animate]);
 
   // The map, once.
   useEffect(() => {
@@ -516,7 +540,7 @@ export default function MapView({ data, year, monthIdx, theme, followStyle = "cr
     request(E);
   }, [sectors, scene, animate]);
 
-  useEffect(() => { request(R.current); }, [theme, followStyle, selected]);
+  useEffect(() => { request(R.current); }, [theme, followMode, selected]);
 
   // a selected item that is no longer on the map (scrubbed back) clears itself
   const selData = useMemo(() => {
@@ -528,18 +552,26 @@ export default function MapView({ data, year, monthIdx, theme, followStyle = "cr
   const selExit = useExitAnim(!!selData, selData); // keeps the panel (and its last content) mounted while it fades out
   const sp = selExit.payload;
 
+  const rangeBar = useExitAnim(scope === "range");   // keeps the FROM/TO bar on screen while it slides out
   const changeScope = s => { setScope(s); store.set("elb_map_scope", s); };
   const avail = playing ? sectorMs({ sectors, speed }) : Infinity;
-  const period_ = scope === "year" ? String(year) : `${MONTHS[monthIdx]} ${year}`;
+  const dmy = iso => iso.split("-").reverse().join("/");
+  const period_ = scope === "range" ? `${dmy(from)} to ${dmy(to)}` : scope === "year" ? String(year) : `${MONTHS[monthIdx]} ${year}`;
 
   return (
     <div className="mv" style={{ "--mv-acc": acc }}>
       <div className="mv-bar">
         <div className="elb-subtabs elb-subtabs-sm mv-seg" role="tablist" aria-label="Map period">
-          {["month", "year"].map(s => (
+          {SCOPES.map(s => (
             <button key={s} type="button" role="tab" className="elb-subtab" aria-selected={scope === s} onClick={() => changeScope(s)}>{s.toUpperCase()}</button>
           ))}
         </div>
+        {rangeBar.mounted && (
+          <div className={"mv-range-bar" + (rangeBar.closing ? " elb-closing" : "")}>
+            <label>FROM <DatePicker className="mv-in" value={from} max={to} onChange={v => setRangeFrom(v)} /></label>
+            <label>TO <DatePicker className="mv-in" value={to} min={from} onChange={v => setRangeTo(v)} /></label>
+          </div>
+        )}
       </div>
       <div className="mv-box" style={{ background: colors.ocean }}>
         <div ref={mapEl} className="mv-map" />
@@ -574,11 +606,15 @@ export default function MapView({ data, year, monthIdx, theme, followStyle = "cr
         )}
       </div>
       <MapTimeline
-        sectors={sectors} cut={cut} playing={playing} speed={speed} follow={follow} scope={scope} avail={avail}        onPlay={() => (R.current.pl ? stopPlay(R.current) : startPlay(R.current))}
-        onSpeed={() => { const n = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; setSpeed(n); store.set("elb_map_speed", String(n)); }}
+        sectors={sectors} cut={cut} playing={playing} speed={speed} follow={follow} followMode={followMode} scope={scope} avail={avail}
+        onExport={() => setExportOpen(true)}
+        onPlay={() => (R.current.pl ? stopPlay(R.current) : startPlay(R.current))}
+        onSpeed={n => { setSpeed(n); store.set("elb_map_speed", String(n)); }}
+        onFollowMode={m => { setFollowMode(m); store.set("elb_map_follow", m); }}
         onFollow={() => { const on = !follow; setFollow(on); R.current.idleUntil = 0; request(R.current); }}
         onScrub={n => { const E = R.current; stopPlay(E); clearFlyers(E); setCut(E, n); }}
       />
+      <MapExportModal open={exportOpen} onClose={() => setExportOpen(false)} data={data} theme={theme} from={from} to={to} computeFlightTimes={computeFlightTimes} />
     </div>
   );
 }

@@ -129,7 +129,7 @@ export default function DatePicker({ value = "", onChange, min, max, className =
               />
               <Select
                 className="cbdp-sel" aria-label="Year" value={y} onChange={setYear}
-                options={Array.from({ length: yTo - yFrom + 1 }, (_, i) => ({ value: yTo - i, label: String(yTo - i) }))}
+                options={Array.from({ length: yTo - yFrom + 1 }, (_, i) => ({ value: yFrom + i, label: String(yFrom + i) }))}
               />
             </span>
             <button type="button" className="cbdp-nav" aria-label="Next month" disabled={!!max && iso(y, m + 1, 1) > max} onClick={() => step(1)}>&rsaquo;</button>
