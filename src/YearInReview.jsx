@@ -1,5 +1,6 @@
 import { Component, Suspense, lazy, useMemo, useState } from "react";
 import "./yearReview.css";
+import { useExitAnim } from "./useExitAnim";
 import { calcFlightTimes, parseHHMM } from "./logbookCalculations";
 import { getCoords } from "./airportCoords";
 import { computeYearStats } from "./yearStats.js";
@@ -10,6 +11,7 @@ const YearStory = lazy(() => import("./YearStory.jsx"));
 
 function Entry({ data, year, settings, children }) {
   const [playing, setPlaying] = useState(false);
+  const story = useExitAnim(playing); // keeps the story on screen while it fades out
   const st = useMemo(() => computeYearStats(data, year, (row, m) => {
     const ft = calcFlightTimes(row, settings.dayNightMethod, year, m);
     const mins = keys => keys.reduce((t, k) => t + parseHHMM(ft[k] || ""), 0);
@@ -25,7 +27,7 @@ function Entry({ data, year, settings, children }) {
           CLICK TO PLAY
         </span>
       </button>
-      <Suspense fallback={null}>{playing && <YearStory st={st} year={year} settings={settings} onClose={() => setPlaying(false)} />}</Suspense>
+      <Suspense fallback={null}>{story.mounted && <YearStory st={st} year={year} settings={settings} closing={story.closing} onClose={() => setPlaying(false)} />}</Suspense>
     </>
   );
 }

@@ -1,11 +1,12 @@
-import { useState, useEffect, useId, memo } from 'react';
+import { useState, useEffect, useId, useRef, memo } from 'react';
+import { exitMs } from './useExitAnim';
 import { auth } from './firebase';
 import GoogleSignInButton from './GoogleSignInButton';
 import BrandBanner from '@brand/BrandBanner';
 import { CHANGELOG } from './changelog';
 import { currentVersion } from '@brand/Changelog';
 import ChamferFrame from '@brand/ChamferFrame';
-import Select from './Select';
+import Select from '@brand/Select';
 
 const APP_VERSION = currentVersion(CHANGELOG);
 
@@ -100,7 +101,7 @@ const ScreenSignUp1 = memo(({ formData, updateFormData, passwordValidation, onSi
           <div className="onb-stitle">CREATE YOUR ACCOUNT</div>
           <div className="onb-ssub">Free forever. No credit card required.</div>
           {signupError && (
-            <div className="elb-fade" style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid #ef4444', color: '#ef4444', padding: '10px 12px', borderRadius: '3px', fontSize: '11px', marginBottom: '14px' }}>
+            <div className="elb-fade" style={{ background: 'color-mix(in srgb, var(--cb-danger) 10%, transparent)', border: '1px solid var(--cb-danger)', color: 'var(--cb-danger)', padding: '10px 12px', borderRadius: 4, fontSize: '11px', marginBottom: '14px' }}>
               {signupError}
             </div>
           )}
@@ -277,7 +278,7 @@ const ScreenLogin = memo(({ onLogin, signupError, isLoading, onClearError, goTo,
           <div className="onb-stitle">WELCOME BACK</div>
           <div className="onb-ssub">Sign in to open your logbook on any device.</div>
           {signupError && (
-            <div className="elb-fade" style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid #ef4444', color: '#ef4444', padding: '10px 12px', borderRadius: '3px', fontSize: '11px', marginBottom: '14px' }}>
+            <div className="elb-fade" style={{ background: 'color-mix(in srgb, var(--cb-danger) 10%, transparent)', border: '1px solid var(--cb-danger)', color: 'var(--cb-danger)', padding: '10px 12px', borderRadius: 4, fontSize: '11px', marginBottom: '14px' }}>
               {signupError}
             </div>
           )}
@@ -409,7 +410,7 @@ const ScreenForgotPassword = memo(({ onForgotPassword, goTo }) => {
             <>
               <div className="onb-ssub">Enter your email and we'll send you a reset link.</div>
               {fpState === 'error' && (
-                <div className="elb-fade" style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid #ef4444', color: '#ef4444', padding: '10px 12px', borderRadius: '3px', fontSize: '11px', marginBottom: '14px' }}>
+                <div className="elb-fade" style={{ background: 'color-mix(in srgb, var(--cb-danger) 10%, transparent)', border: '1px solid var(--cb-danger)', color: 'var(--cb-danger)', padding: '10px 12px', borderRadius: 4, fontSize: '11px', marginBottom: '14px' }}>
                   {fpError}
                 </div>
               )}
@@ -452,8 +453,8 @@ const ScreenVerifyResult = memo(({ verifyAction, email, onResendVerification, go
   if (verifyAction.status === 'success') {
     return (
       <div className="onb-done">
-        <div className="onb-done-icon" style={{ color: '#3FE0C5' }}>✓</div>
-        <div className="onb-done-ttl" style={{ color: '#3FE0C5' }}>EMAIL VERIFIED</div>
+        <div className="onb-done-icon" style={{ color: 'var(--cb-accent)' }}>✓</div>
+        <div className="onb-done-ttl" style={{ color: 'var(--cb-accent)' }}>EMAIL VERIFIED</div>
         <div className="onb-done-sub">Your email is confirmed. Log in to continue.</div>
         <button className="onb-btn onb-btn-p" style={{ marginTop: 20 }} onClick={() => goTo('login')}>CONTINUE TO LOGIN →</button>
       </div>
@@ -462,10 +463,10 @@ const ScreenVerifyResult = memo(({ verifyAction, email, onResendVerification, go
 
   return (
     <div style={{ maxWidth: '480px', width: '100%' }}>
-      <ChamferFrame className="onb-card" color="#ef4444" style={{ marginBottom: 16 }}>
+      <ChamferFrame className="onb-card" color="var(--cb-danger)" style={{ marginBottom: 16 }}>
         <div className="onb-cbody">
           <div className="onb-stitle">VERIFICATION FAILED</div>
-          <div className="onb-ssub" style={{ color: '#ef4444' }}>
+          <div className="onb-ssub" style={{ color: 'var(--cb-danger)' }}>
             {VERIFY_ERROR_MESSAGES[verifyAction.code] || "We couldn't verify your email."}
           </div>
         </div>
@@ -488,19 +489,19 @@ const ScreenVerifyResult = memo(({ verifyAction, email, onResendVerification, go
 const ScreenLogout = memo(() => (
   <div className="onb-done">
     <div className="onb-done-icon"><LogoutIcon size={64} /></div>
-    <div className="onb-done-ttl" style={{ color: '#b8d6e5' }}>YOU'VE BEEN SIGNED OUT</div>
+    <div className="onb-done-ttl" style={{ color: 'var(--cb-ink)' }}>YOU'VE BEEN SIGNED OUT</div>
     <div className="onb-done-sub">See you next time, Captain.</div>
-    <div style={{ fontSize: 11, color: '#7a9aaa', marginTop: 20, letterSpacing: '0.08em' }}>Returning to login in 3 seconds...</div>
+    <div style={{ fontSize: 11, color: 'var(--cb-ink-dim)', marginTop: 20, letterSpacing: '0.08em' }}>Returning to login in 3 seconds...</div>
   </div>
 ));
 
 // Screen: Account Deleted Confirmation
 const ScreenAccountDeleted = memo(() => (
   <div className="onb-done">
-    <div className="onb-done-icon" style={{ fontSize: 56, color: '#3FE0C5' }}>✓</div>
-    <div className="onb-done-ttl" style={{ color: '#3FE0C5' }}>ACCOUNT DELETED</div>
+    <div className="onb-done-icon" style={{ fontSize: 56, color: 'var(--cb-accent)' }}>✓</div>
+    <div className="onb-done-ttl" style={{ color: 'var(--cb-accent)' }}>ACCOUNT DELETED</div>
     <div className="onb-done-sub">Your account and all logbook data have been permanently removed.</div>
-    <div style={{ fontSize: 11, color: '#7a9aaa', marginTop: 20, letterSpacing: '0.08em' }}>Returning to start in a few seconds...</div>
+    <div style={{ fontSize: 11, color: 'var(--cb-ink-dim)', marginTop: 20, letterSpacing: '0.08em' }}>Returning to start in a few seconds...</div>
   </div>
 ));
 
@@ -642,7 +643,17 @@ function OnboardingFlow({
     }
   };
 
+  // The screen being left stays on top for one exit animation while it fades out
+  const [leavingMode, setLeavingMode] = useState(null);
+  const leaveT = useRef(0);
+  useEffect(() => () => clearTimeout(leaveT.current), []);
+
   const goTo = (mode) => {
+    if (mode !== authMode) {
+      setLeavingMode(authMode);
+      clearTimeout(leaveT.current);
+      leaveT.current = setTimeout(() => setLeavingMode(null), exitMs());
+    }
     setAuthMode(mode);
     // BUG 7 FIX: Clear error messages when navigating between screens
     if (onClearError) onClearError();
@@ -651,16 +662,17 @@ function OnboardingFlow({
   // CSS
   const styles = `
     :root {
-      --bg:#0a1020;--surface:#141a2e;--raised:#1b2340;
-      --border:rgba(255,255,255,0.12);--border2:rgba(255,255,255,0.07);
-      --accent:#3FE0C5;--green:#22c55e;--red:#ef4444;
-      --text:#e8ecf5;--muted:#b8c0d4;--dim:#7c87a3;
-      --mono:'JetBrains Mono',monospace;
-      --grad:linear-gradient(135deg,#3FE0C5 0%,#3B8DFF 55%,#5B6BFF 100%);
+      --bg:var(--cb-surface-0);--surface:var(--cb-surface-1);--raised:var(--cb-surface-2);
+      --border:var(--cb-line-2);--border2:var(--cb-line);
+      --accent:var(--cb-accent);--green:var(--cb-ok);--red:var(--cb-danger);
+      --text:var(--cb-ink);--muted:var(--cb-ink-2);--dim:var(--cb-ink-dim);
+      --mono:var(--cb-font-mono);
+      --grad:var(--cb-grad);
       --cf-line:var(--grad);--cf-face:var(--surface);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    /* Reset only the onboarding's own parts (it used to reach every element on the page) */
+    :where(.onb-container, .onb-prog-bar, .onb-dots), :where(.onb-container, .onb-prog-bar, .onb-dots) * { box-sizing: border-box; margin: 0; padding: 0; }
 
     .onb-container {
       position: fixed; inset: 0;
@@ -679,8 +691,8 @@ function OnboardingFlow({
       content: '';
       position: fixed; inset: 0;
       background-image:
-        linear-gradient(rgba(255,255,255,0.04) 1px,transparent 1px),
-        linear-gradient(90deg,rgba(255,255,255,0.04) 1px,transparent 1px);
+        linear-gradient(color-mix(in srgb, var(--cb-ink) 4%, transparent) 1px,transparent 1px),
+        linear-gradient(90deg,color-mix(in srgb, var(--cb-ink) 4%, transparent) 1px,transparent 1px);
       background-size: 40px 40px;
       pointer-events: none;
       z-index: -1;
@@ -690,7 +702,12 @@ function OnboardingFlow({
     .onb-screen.active { display: flex; flex-direction: column; align-items: center; justify-content: center; }
     /* Replays each time a screen becomes active (display none → flex) */
     @media (prefers-reduced-motion: no-preference) {
-      .onb-screen.active { animation: elb-rise var(--elb-dur, 260ms) cubic-bezier(.4,0,.6,1); }
+      .onb-screen.active { animation: elb-rise var(--elb-dur, 260ms) var(--cb-ease); }
+    }
+    .onb-screen.leaving {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: absolute; inset: 0; padding: inherit; pointer-events: none;
+      animation: cb-fade-out var(--elb-dur, 260ms) var(--cb-ease-in) forwards;
     }
 
     .onb-prog-bar {
@@ -702,7 +719,7 @@ function OnboardingFlow({
     .onb-prog-fill {
       height: 100%;
       background: var(--grad);
-      box-shadow: 0 0 8px rgba(63,224,197,0.5);
+      box-shadow: 0 0 8px color-mix(in srgb, var(--cb-accent) 50%, transparent);
       transition: width 0.5s ease;
     }
 
@@ -724,7 +741,7 @@ function OnboardingFlow({
     .onb-dot.active {
       background: var(--accent);
       width: 18px;
-      border-radius: 3px;
+      border-radius: 4px;
     }
 
     .onb-dot.done { background: var(--green); }
@@ -819,12 +836,12 @@ function OnboardingFlow({
     }
 
     .onb-btn-p {
-      background: rgba(63,224,197,0.1);
+      background: color-mix(in srgb, var(--cb-accent) 10%, transparent);
       border: 1px solid var(--accent);
       color: var(--accent);
     }
 
-    .onb-btn-p:hover { background: rgba(63,224,197,0.2); }
+    .onb-btn-p:hover { background: color-mix(in srgb, var(--cb-accent) 20%, transparent); }
 
     .onb-btn-g {
       background: transparent;
@@ -839,12 +856,12 @@ function OnboardingFlow({
     }
 
     .onb-btn-done {
-      background: rgba(34,197,94,0.12);
+      background: color-mix(in srgb, var(--cb-ok) 12%, transparent);
       border: 1px solid var(--green);
       color: var(--green);
     }
 
-    .onb-btn-done:hover { background: rgba(34,197,94,0.22); }
+    .onb-btn-done:hover { background: color-mix(in srgb, var(--cb-ok) 22%, transparent); }
 
     .onb-btn-google {
       background: var(--raised);
@@ -941,14 +958,14 @@ function OnboardingFlow({
     }
 
     .onb-badge-blue {
-      background: rgba(63,224,197,0.1);
-      border: 1px solid rgba(63,224,197,0.3);
+      background: color-mix(in srgb, var(--cb-accent) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--cb-accent) 30%, transparent);
       color: var(--accent);
     }
 
     .onb-badge-green {
-      background: rgba(34,197,94,0.1);
-      border: 1px solid rgba(34,197,94,0.3);
+      background: color-mix(in srgb, var(--cb-ok) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--cb-ok) 30%, transparent);
       color: var(--green);
     }
 
@@ -967,8 +984,8 @@ function OnboardingFlow({
     }
 
     .onb-lbtn:hover { --cf-face: var(--raised); }
-    .onb-lbtn.signup { --cf-face: #172d3a; }
-    .onb-lbtn.signup:hover { --cf-face: #1d3b4a; }
+    .onb-lbtn.signup { --cf-face: color-mix(in srgb, var(--cb-accent) 10%, var(--cb-surface-1)); }
+    .onb-lbtn.signup:hover { --cf-face: color-mix(in srgb, var(--cb-accent) 16%, var(--cb-surface-1)); }
 
     .onb-lbtn-icon { font-size: 32px; margin-bottom: 12px; }
     .onb-lbtn-title { font-size: 15px; font-weight: 700; letter-spacing: 0.1em; color: var(--text); margin-bottom: 6px; }
@@ -1094,9 +1111,9 @@ function OnboardingFlow({
     .onb-pwd-invalid { color: var(--red); }
 
     .onb-pwd-requirements {
-      background: rgba(63,224,197,0.04);
+      background: color-mix(in srgb, var(--cb-accent) 4%, transparent);
       border: 1px solid var(--border);
-      border-radius: 3px;
+      border-radius: 4px;
       padding: 10px 12px;
       margin-top: 8px;
       font-size: 10px;
@@ -1175,7 +1192,7 @@ function OnboardingFlow({
       )}
       <div className="onb-container">
         {Object.entries(screens).map(([mode, component]) => (
-          <div key={mode} className={`onb-screen ${authMode === mode ? 'active' : ''}`}>
+          <div key={mode} className={`onb-screen ${authMode === mode ? 'active' : leavingMode === mode ? 'leaving' : ''}`}>
             {component}
           </div>
         ))}
@@ -1183,18 +1200,18 @@ function OnboardingFlow({
 
       {/* ── PWA update banner — shown when a new version is available ── */}
       {updateReady && update.needRefresh && (
-        <ChamferFrame face="#0d1a2e" pad="10px 16px" style={{
+        <ChamferFrame face="var(--cb-surface-2)" pad="10px 16px" style={{
           position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', '--cf-c': '10px',
-          fontFamily: "'JetBrains Mono', 'Courier New', monospace", fontSize: 12,
-          color: '#c8d6e5', zIndex: 9999, whiteSpace: 'nowrap',
+          fontFamily: "var(--cb-font-mono)", fontSize: 12,
+          color: 'var(--cb-ink)', zIndex: 9999, whiteSpace: 'nowrap',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ color: '#3FE0C5' }}>↑</span>
+            <span style={{ color: 'var(--cb-accent)' }}>↑</span>
             <span>New version available</span>
             <button
               onClick={() => update.updateServiceWorker?.(true)}
               style={{
-                background: '#3FE0C5', color: '#0a0d12', border: 'none', borderRadius: 4,
+                background: 'var(--cb-pri)', color: 'var(--cb-on-acc)', border: 'none', borderRadius: 4,
                 padding: '4px 12px', fontFamily: 'inherit', fontSize: 11,
                 fontWeight: 700, letterSpacing: '0.08em', cursor: 'pointer',
               }}

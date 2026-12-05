@@ -20,6 +20,13 @@ export default defineConfig({
       '@brand/useUpdate': resolve(__dirname, 'brand-kit/component/useUpdate.js'),
       '@brand/Changelog': resolve(__dirname, 'brand-kit/component/Changelog.jsx'),
       '@brand/SettingsWindow': resolve(__dirname, 'brand-kit/component/SettingsWindow.jsx'),
+      '@brand/Select': resolve(__dirname, 'brand-kit/component/Select.jsx'),
+      '@brand/DatePicker': resolve(__dirname, 'brand-kit/component/DatePicker.jsx'),
+      '@brand/AccentSwatches': resolve(__dirname, 'brand-kit/component/AccentSwatches.jsx'),
+      '@brand/FontPicker': resolve(__dirname, 'brand-kit/component/FontPicker.jsx'),
+      '@brand/SizeSlider': resolve(__dirname, 'brand-kit/component/SizeSlider.jsx'),
+      '@brand/DrawnLoader': resolve(__dirname, 'brand-kit/component/DrawnLoader.jsx'),
+      '@brand/motion': resolve(__dirname, 'brand-kit/component/motion.js'),
     },
   },
   plugins: [
@@ -27,6 +34,7 @@ export default defineConfig({
     viteStaticCopy({
       targets: [
         { src: 'brand-kit/static/css/brand.css',  dest: 'brand' },
+        { src: 'brand-kit/static/css/motion.css', dest: 'brand' },
         { src: 'brand-kit/static/logo/logo-mark.svg',       dest: 'brand' },
         { src: 'brand-kit/static/logo/logo-mark-light.svg', dest: 'brand' },
         // Served as plain static files (not through Vite's module transform)

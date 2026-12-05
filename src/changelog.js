@@ -387,12 +387,27 @@ export const CHANGELOG = [
     ],
   },
   {
-    v: "v4.7", date: "November 2026", current: true,
+    v: "v4.7", date: "November 2026",
     title: "Year in Review story",
     notes: [
       "NEW: Year in Review story: a full-screen, swipeable story of your year with animated numbers, the Earth and Moon flights, records, most flown sectors, aircraft, countries and flags. Swipe up or left for the next slide, down or right to go back; it moves on by itself until you take control.",
       "NEW: A real space photo from ESA, ESO and NASA behind every slide, alive with twinkling stars, drifting gas and shooting stars. A new set is dealt each time you open it, with the credits shown on screen.",
       "IMP: Airports and countries now leave out your home base and home country, and count landings per country, each with its flag.",
+    ],
+  },
+  {
+    v: "v4.8", date: "December 2026", current: true,
+    title: "One ClaudeBorne look with eDoc and the superapp",
+    notes: [
+      "NEW: Auto theme: follows your device, dark or light.",
+      "NEW: Everyone moves once to JetBrains Mono. Pick Courier New, IBM Plex Mono, Roboto Mono or Space Mono again in Settings and it stays.",
+      "IMP: Buttons are raised keys that sink when pressed, the same as in eDoc and the superapp.",
+      "IMP: Loading shows a drawn logbook filling in. The one-time cloud download shows your phone and the cloud swapping data.",
+      "IMP: Sign-in, loading screens and the How-To guide follow Dark or Light.",
+      "IMP: Accent colours use deeper shades in light mode, like the other ClaudeBorne apps.",
+      "IMP: Accent, font, text size and brightness use the shared ClaudeBorne controls.",
+      "IMP: The same shapes, shadows, speeds and closing animations as the other ClaudeBorne apps. Menus drop in and out.",
+      "IMP: Tooltips, the Year in Review story, the sign-in screens and the delete-row confirm now animate in and out.",
     ],
   },
 ]

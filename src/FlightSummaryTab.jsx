@@ -2,7 +2,7 @@ import { useState, useMemo, useRef } from "react";
 import { MONTHS, YEARS, calcFlightTimes, parseHHMM, toHHMM, makeMonthRows } from "./logbookCalculations";
 import { thStyle, thSubStyle, tdStyle } from "./logbookConstants";
 import { useTransitionAnim } from "./useTransitionAnim";
-import DatePicker from "./DatePicker";
+import DatePicker from "@brand/DatePicker";
 import YearInReview from "./YearInReview";
 import { AnnualIcon, GrandTotalIcon } from "./SubTabIcons";
 
@@ -190,17 +190,17 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
               <tr style={{ background: "var(--elb-bg2, #0b1320)" }}>
                 <th rowSpan={2} style={{ ...thStyle, width: "1%", minWidth: 80 }}>MONTH</th>
                 <th rowSpan={2} style={{ ...thStyle, width: "1%", minWidth: 55 }}>SECTORS</th>
-                <th colSpan={3} style={{ ...thStyle, borderBottom: "1px solid #1a3050", textAlign: "center", color: "#f5c542", fontSize: "var(--elb-th-sz)", letterSpacing: "0.15em" }}>☀ DAY</th>
-                <th colSpan={3} style={{ ...thStyle, borderBottom: "1px solid #1a3050", textAlign: "center", color: "#7ab8d4", fontSize: "var(--elb-th-sz)", letterSpacing: "0.15em" }}>☾ NIGHT</th>
+                <th colSpan={3} style={{ ...thStyle, borderBottom: "1px solid var(--cb-line-2)", textAlign: "center", color: "var(--cb-warn)", fontSize: "var(--elb-th-sz)", letterSpacing: "0.15em" }}>☀ DAY</th>
+                <th colSpan={3} style={{ ...thStyle, borderBottom: "1px solid var(--cb-line-2)", textAlign: "center", color: "var(--cb-ink-dim)", fontSize: "var(--elb-th-sz)", letterSpacing: "0.15em" }}>☾ NIGHT</th>
                 <th rowSpan={2} style={{ ...thStyle, width: "1%" }}>TOTAL</th>
               </tr>
               <tr style={{ background: "var(--elb-bg2, #0b1320)" }}>
-                <th style={{ ...thSubStyle, width: "1%", color: "#22c55e" }}>P1</th>
-                <th style={{ ...thSubStyle, width: "1%", color: "#ef4444" }}>P1 U/S</th>
-                <th style={{ ...thSubStyle, width: "1%", color: "#eab308" }}>P2</th>
-                <th style={{ ...thSubStyle, width: "1%", color: "#22c55e" }}>P1</th>
-                <th style={{ ...thSubStyle, width: "1%", color: "#ef4444" }}>P1 U/S</th>
-                <th style={{ ...thSubStyle, width: "1%", color: "#eab308" }}>P2</th>
+                <th style={{ ...thSubStyle, width: "1%", color: "var(--cb-ok)" }}>P1</th>
+                <th style={{ ...thSubStyle, width: "1%", color: "var(--cb-danger)" }}>P1 U/S</th>
+                <th style={{ ...thSubStyle, width: "1%", color: "var(--cb-warn)" }}>P2</th>
+                <th style={{ ...thSubStyle, width: "1%", color: "var(--cb-ok)" }}>P1</th>
+                <th style={{ ...thSubStyle, width: "1%", color: "var(--cb-danger)" }}>P1 U/S</th>
+                <th style={{ ...thSubStyle, width: "1%", color: "var(--cb-warn)" }}>P2</th>
               </tr>
             </thead>
             <tbody>
@@ -212,28 +212,28 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
                     key={i}
                     onClick={() => { setSelectedMonth(i); setSelectedYear(selectedYear); setActiveTab("logbook"); }}
                     style={{
-                      background: isSelected ? "rgba(79,195,247,0.08)" : i % 2 === 0 ? "var(--elb-bg2, #0d1520)" : "var(--elb-bg3, #0a1018)",
+                      background: isSelected ? "color-mix(in srgb, var(--cb-accent) 8%, transparent)" : i % 2 === 0 ? "var(--elb-bg2, #0d1520)" : "var(--elb-bg3, #0a1018)",
                       cursor: "pointer",
                       borderLeft: isSelected ? "3px solid var(--elb-acc, #4fc3f7)" : "3px solid transparent",
                     }}
                   >
-                    <td style={{ ...tdStyle, width: "1%", minWidth: 80, textAlign: "center", color: isSelected ? "#4fc3f7" : "#9bbcd4", fontWeight: isSelected ? 700 : 400 }}>{m.toUpperCase()}</td>
-                    <td style={{ ...tdStyle, width: "1%", minWidth: 55, textAlign: "center", color: "#9bbcd4" }}>{filled || "—"}</td>
-                    <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "#22c55e" }}>{dp1  === "00:00" ? "—" : dp1}</td>
-                    <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "#ef4444" }}>{dp1u === "00:00" ? "—" : dp1u}</td>
-                    <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "#eab308" }}>{dp2  === "00:00" ? "—" : dp2}</td>
-                    <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "#22c55e" }}>{np1  === "00:00" ? "—" : np1}</td>
-                    <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "#ef4444" }}>{np1u === "00:00" ? "—" : np1u}</td>
-                    <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "#eab308" }}>{np2  === "00:00" ? "—" : np2}</td>
-                    <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "#4fc3f7", fontWeight: 700 }}>{tot === "00:00" ? "—" : tot}</td>
+                    <td style={{ ...tdStyle, width: "1%", minWidth: 80, textAlign: "center", color: isSelected ? "var(--cb-accent)" : "var(--cb-ink-2)", fontWeight: isSelected ? 700 : 400 }}>{m.toUpperCase()}</td>
+                    <td style={{ ...tdStyle, width: "1%", minWidth: 55, textAlign: "center", color: "var(--cb-ink-2)" }}>{filled || "—"}</td>
+                    <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "var(--cb-ok)" }}>{dp1  === "00:00" ? "—" : dp1}</td>
+                    <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "var(--cb-danger)" }}>{dp1u === "00:00" ? "—" : dp1u}</td>
+                    <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "var(--cb-warn)" }}>{dp2  === "00:00" ? "—" : dp2}</td>
+                    <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "var(--cb-ok)" }}>{np1  === "00:00" ? "—" : np1}</td>
+                    <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "var(--cb-danger)" }}>{np1u === "00:00" ? "—" : np1u}</td>
+                    <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "var(--cb-warn)" }}>{np2  === "00:00" ? "—" : np2}</td>
+                    <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "var(--cb-accent)", fontWeight: 700 }}>{tot === "00:00" ? "—" : tot}</td>
                   </tr>
                 );
               })}
             </tbody>
             <tfoot>
               <tr style={{ background: "var(--elb-bginput, #0b1828)", borderTop: "2px solid var(--elb-bdr, #1e3a5f)" }}>
-                <td style={{ ...tdStyle, width: "1%", minWidth: 80, textAlign: "center", color: "#4fc3f7", fontWeight: 700 }}>ANNUAL TOTAL</td>
-                <td style={{ ...tdStyle, width: "1%", minWidth: 55, textAlign: "center", color: "#4fc3f7", fontWeight: 700 }}>
+                <td style={{ ...tdStyle, width: "1%", minWidth: 80, textAlign: "center", color: "var(--cb-accent)", fontWeight: 700 }}>ANNUAL TOTAL</td>
+                <td style={{ ...tdStyle, width: "1%", minWidth: 55, textAlign: "center", color: "var(--cb-accent)", fontWeight: 700 }}>
                   {summaryByMonth.reduce((acc, m) => acc + m.filled, 0) || "—"}
                 </td>
                 {[
@@ -245,23 +245,23 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
                   { k: "nightP2", key: "np2"  },
                 ].map(({ k, key }) => {
                   const total = toHHMM(summaryByMonth.reduce((acc, m) => acc + parseHHMM(m[key]), 0));
-                  const col = (k === "dayP1" || k === "nightP1") ? "#22c55e"
-                    : (k === "dayP2" || k === "nightP2") ? "#eab308"
-                    : "#ef4444";
+                  const col = (k === "dayP1" || k === "nightP1") ? "var(--cb-ok)"
+                    : (k === "dayP2" || k === "nightP2") ? "var(--cb-warn)"
+                    : "var(--cb-danger)";
                   return (
                     <td key={k} style={{ ...tdStyle, width: "1%", textAlign: "center", color: col, fontWeight: 700 }}>
                       {total || "—"}
                     </td>
                   );
                 })}
-                <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "#4fc3f7", fontWeight: 700 }}>
+                <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "var(--cb-accent)", fontWeight: 700 }}>
                   {toHHMM(summaryByMonth.reduce((acc, m) => acc + parseHHMM(m.tot), 0)) || "—"}
                 </td>
               </tr>
             </tfoot>
           </table>
         </div>
-        <div style={{ fontSize: 12, color: "#3a5a7a", marginTop: 10 }}>
+        <div style={{ fontSize: 12, color: "var(--cb-ink-dim)", marginTop: 10 }}>
           Click any month row to jump to its logbook page.
         </div>
       </div>
@@ -271,7 +271,7 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
       {/* ── GRAND TOTAL HOURS IN PERIOD ── */}
       {subTab === "grand" && (
       <div>
-        <div style={{ fontSize: 13, letterSpacing: "0.15em", color: "#4fc3f7", marginBottom: 14 }}>
+        <div style={{ fontSize: 13, letterSpacing: "0.15em", color: "var(--cb-accent)", marginBottom: 14 }}>
           GRAND TOTAL HOURS
         </div>
 
@@ -289,9 +289,9 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
                 type="button"
                 onClick={() => { setPeriodPreset(p.key); setPeriodWarning(""); }}
                 style={{
-                  background: active ? "rgba(79,195,247,0.14)" : "rgba(79,195,247,0.08)",
-                  border: active ? "1px solid #4fc3f7" : "1px solid #1e3a5f",
-                  borderRadius: 3, color: active ? "#4fc3f7" : "var(--elb-txt-muted, #4a6a8a)",
+                  background: active ? "color-mix(in srgb, var(--cb-accent) 14%, transparent)" : "color-mix(in srgb, var(--cb-accent) 8%, transparent)",
+                  border: active ? "1px solid var(--cb-accent)" : "1px solid var(--cb-line-2)",
+                  borderRadius: 4, color: active ? "var(--cb-accent)" : "var(--elb-txt-muted, #4a6a8a)",
                   fontFamily: "var(--elb-font, 'Courier New', monospace)",
                   fontSize: 10, letterSpacing: "0.1em", padding: "3px 8px",
                   cursor: "pointer", transition: "all 0.15s",
@@ -302,7 +302,7 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
             );
           })}
 
-          <span style={{ width: 1, height: 18, background: "#1e3a5f", margin: "0 4px" }} />
+          <span style={{ width: 1, height: 18, background: "var(--cb-line-2)", margin: "0 4px" }} />
 
           <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
             <input
@@ -310,9 +310,9 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
               className="cbchk"
               checked={periodIncludeCF}
               onChange={e => setPeriodIncludeCF(e.target.checked)}
-              style={{ "--cbchk": "#4fc3f7" }}
+              style={{ "--cbchk": "var(--cb-accent)" }}
             />
-            <span style={{ fontSize: "var(--elb-hint-sz)", letterSpacing: "0.1em", color: periodIncludeCF ? "#4fc3f7" : "var(--elb-txt-muted, #4a6a8a)" }}>
+            <span style={{ fontSize: "var(--elb-hint-sz)", letterSpacing: "0.1em", color: periodIncludeCF ? "var(--cb-accent)" : "var(--elb-txt-muted, #4a6a8a)" }}>
               ADD CARRY FORWARD HOURS
             </span>
           </label>
@@ -330,8 +330,8 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
                 size={15}
                 wrapStyle={{ display: "inline-flex" }}
                 style={{
-                  background: "transparent", border: "none", borderBottom: "1px dashed #4fc3f7",
-                  color: "#4fc3f7", fontFamily: "var(--elb-font, 'Courier New', monospace)",
+                  background: "transparent", border: "none", borderBottom: "1px dashed var(--cb-accent)",
+                  color: "var(--cb-accent)", fontFamily: "var(--elb-font, 'Courier New', monospace)",
                   fontSize: 13, letterSpacing: "0.1em", fontWeight: 700,
                   cursor: "pointer", padding: "0 0 2px 0", outline: "none",
                 }}
@@ -345,8 +345,8 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
                 size={15}
                 wrapStyle={{ display: "inline-flex" }}
                 style={{
-                  background: "transparent", border: "none", borderBottom: "1px dashed #4fc3f7",
-                  color: "#4fc3f7", fontFamily: "var(--elb-font, 'Courier New', monospace)",
+                  background: "transparent", border: "none", borderBottom: "1px dashed var(--cb-accent)",
+                  color: "var(--cb-accent)", fontFamily: "var(--elb-font, 'Courier New', monospace)",
                   fontSize: 13, letterSpacing: "0.1em", fontWeight: 700,
                   cursor: "pointer", padding: "0 0 2px 0", outline: "none",
                 }}
@@ -356,13 +356,13 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
         )}
 
         {periodWarning && (
-          <div className="elb-fade" style={{ fontSize: 11, color: "#eab308", letterSpacing: "0.04em", marginBottom: 14 }}>
+          <div className="elb-fade" style={{ fontSize: 11, color: "var(--cb-warn)", letterSpacing: "0.04em", marginBottom: 14 }}>
             {periodWarning}
           </div>
         )}
 
         {periodTotals.length === 0 ? (
-          <div className="elb-fade" style={{ color: "#2a4a6a", fontSize: "var(--elb-desc-sz)", letterSpacing: "0.08em", padding: "16px 0" }}>
+          <div className="elb-fade" style={{ color: "var(--cb-ink-dim)", fontSize: "var(--elb-desc-sz)", letterSpacing: "0.08em", padding: "16px 0" }}>
             No logbook entries{periodIncludeCF ? " or carry-forward hours" : ""} found in this period.
           </div>
         ) : (
@@ -371,17 +371,17 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
               <thead>
                 <tr style={{ background: "var(--elb-thead, #0b1320)" }}>
                   <th rowSpan={2} style={{ ...thStyle, width: "1%", minWidth: 90 }}>AIRCRAFT TYPE</th>
-                  <th colSpan={3} style={{ ...thStyle, borderBottom: "1px solid var(--elb-bdr2, #1a3050)", textAlign: "center", color: "#f5c542", fontSize: "var(--elb-th-sz)", letterSpacing: "0.15em" }}>☀ DAY</th>
-                  <th colSpan={3} style={{ ...thStyle, borderBottom: "1px solid var(--elb-bdr2, #1a3050)", textAlign: "center", color: "#7ab8d4", fontSize: "var(--elb-th-sz)", letterSpacing: "0.15em" }}>☾ NIGHT</th>
+                  <th colSpan={3} style={{ ...thStyle, borderBottom: "1px solid var(--elb-bdr2, #1a3050)", textAlign: "center", color: "var(--cb-warn)", fontSize: "var(--elb-th-sz)", letterSpacing: "0.15em" }}>☀ DAY</th>
+                  <th colSpan={3} style={{ ...thStyle, borderBottom: "1px solid var(--elb-bdr2, #1a3050)", textAlign: "center", color: "var(--cb-ink-dim)", fontSize: "var(--elb-th-sz)", letterSpacing: "0.15em" }}>☾ NIGHT</th>
                   <th rowSpan={2} style={{ ...thStyle, width: "1%" }}>TOTAL</th>
                 </tr>
                 <tr style={{ background: "var(--elb-thead, #0b1320)" }}>
-                  <th style={{ ...thSubStyle, width: "1%", color: "#22c55e" }}>P1</th>
-                  <th style={{ ...thSubStyle, width: "1%", color: "#ef4444" }}>P1 U/S</th>
-                  <th style={{ ...thSubStyle, width: "1%", color: "#eab308" }}>P2</th>
-                  <th style={{ ...thSubStyle, width: "1%", color: "#22c55e" }}>P1</th>
-                  <th style={{ ...thSubStyle, width: "1%", color: "#ef4444" }}>P1 U/S</th>
-                  <th style={{ ...thSubStyle, width: "1%", color: "#eab308" }}>P2</th>
+                  <th style={{ ...thSubStyle, width: "1%", color: "var(--cb-ok)" }}>P1</th>
+                  <th style={{ ...thSubStyle, width: "1%", color: "var(--cb-danger)" }}>P1 U/S</th>
+                  <th style={{ ...thSubStyle, width: "1%", color: "var(--cb-warn)" }}>P2</th>
+                  <th style={{ ...thSubStyle, width: "1%", color: "var(--cb-ok)" }}>P1</th>
+                  <th style={{ ...thSubStyle, width: "1%", color: "var(--cb-danger)" }}>P1 U/S</th>
+                  <th style={{ ...thSubStyle, width: "1%", color: "var(--cb-warn)" }}>P2</th>
                 </tr>
               </thead>
               <tbody>
@@ -390,15 +390,15 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
                   const colMap = { dayP1:"#22c55e", dayP1US:"#ef4444", dayP2:"#eab308", nightP1:"#22c55e", nightP1US:"#ef4444", nightP2:"#eab308" };
                   return (
                     <tr key={i} style={{ background: i % 2 === 0 ? "var(--elb-bg2, #0d1520)" : "var(--elb-bg3, #0a1018)" }}>
-                      <td style={{ ...tdStyle, width: "1%", minWidth: 90, textAlign: "center", color: "#9bbcd4" }}>
+                      <td style={{ ...tdStyle, width: "1%", minWidth: 90, textAlign: "center", color: "var(--cb-ink-2)" }}>
                         {row.type}
                       </td>
                       {GT_KEYS.map(k => (
-                        <td key={k} style={{ ...tdStyle, width: "1%", textAlign: "center", color: row[k] ? colMap[k] : "#2a4a6a" }}>
+                        <td key={k} style={{ ...tdStyle, width: "1%", textAlign: "center", color: row[k] ? colMap[k] : "var(--cb-ink-dim)" }}>
                           {row[k] ? toHHMM(row[k]) : "—"}
                         </td>
                       ))}
-                      <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "#4fc3f7", fontWeight: 700 }}>
+                      <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "var(--cb-accent)", fontWeight: 700 }}>
                         {rowTotal || "—"}
                       </td>
                     </tr>
@@ -407,7 +407,7 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
               </tbody>
               <tfoot>
                 <tr style={{ background: "var(--elb-bginput, #0b1828)", borderTop: "2px solid var(--elb-bdr, #1e3a5f)" }}>
-                  <td style={{ ...tdStyle, width: "1%", minWidth: 90, textAlign: "center", color: "#4fc3f7", fontWeight: 700 }}>GRAND TOTAL</td>
+                  <td style={{ ...tdStyle, width: "1%", minWidth: 90, textAlign: "center", color: "var(--cb-accent)", fontWeight: 700 }}>GRAND TOTAL</td>
                   {GT_KEYS.map(k => {
                     const colMap = { dayP1:"#22c55e", dayP1US:"#ef4444", dayP2:"#eab308", nightP1:"#22c55e", nightP1US:"#ef4444", nightP2:"#eab308" };
                     return (
@@ -416,7 +416,7 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
                       </td>
                     );
                   })}
-                  <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "#4fc3f7", fontWeight: 700 }}>
+                  <td style={{ ...tdStyle, width: "1%", textAlign: "center", color: "var(--cb-accent)", fontWeight: 700 }}>
                     {toHHMM(GT_KEYS.reduce((s, k) => s + periodSum[k], 0)) || "—"}
                   </td>
                 </tr>

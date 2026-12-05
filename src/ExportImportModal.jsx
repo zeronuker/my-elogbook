@@ -4,7 +4,7 @@ import ChamferFrame from "@brand/ChamferFrame";
 import { loadPdfFonts } from "./pdfFonts";
 import { useTransitionAnim } from "./useTransitionAnim";
 import { useExitAnim } from "./useExitAnim";
-import DatePicker from "./DatePicker";
+import DatePicker from "@brand/DatePicker";
 import { useEscClose } from "./useEscClose";
 import { useScrollLock } from "./useScrollLock";
 
@@ -958,9 +958,9 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
                     )}
                     <table className="eim-ptable">
                       <tbody>
-                        <tr><td>Valid flights</td><td style={{ color: "#22c55e" }}>{importPreview.validRows.length}</td></tr>
-                        <tr><td>Existing (skipped)</td><td style={{ color: "#f5c542" }}>{importPreview.duplicateCount}</td></tr>
-                        <tr><td>Errors (skipped)</td><td style={{ color: "#ef4444" }}>{importPreview.errors.length}</td></tr>
+                        <tr><td>Valid flights</td><td style={{ color: "var(--cb-ok)" }}>{importPreview.validRows.length}</td></tr>
+                        <tr><td>Existing (skipped)</td><td style={{ color: "var(--cb-warn)" }}>{importPreview.duplicateCount}</td></tr>
+                        <tr><td>Errors (skipped)</td><td style={{ color: "var(--cb-danger)" }}>{importPreview.errors.length}</td></tr>
                       </tbody>
                     </table>
                   </div>
@@ -1041,8 +1041,8 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
 
 const exportImportCss = `
   .eim-backdrop, .eim-modal{
-    --cb-mint: #3FE0C5;
-    --cb-grad: linear-gradient(135deg, #3FE0C5, #3B8DFF);
+    --cb-mint: var(--cb-accent);
+    --cb-grad: linear-gradient(135deg, var(--cb-accent), #3B8DFF);
     --cb-font-display: 'Tourney', system-ui, sans-serif;
   }
 
@@ -1061,7 +1061,7 @@ const exportImportCss = `
   .eim-head{
     padding:20px 24px 16px;border-bottom:1px solid var(--cb-line);
     display:flex;justify-content:space-between;align-items:flex-start;flex-shrink:0;
-    background:linear-gradient(180deg, rgba(63,224,197,0.04), transparent);
+    background:linear-gradient(180deg, color-mix(in srgb, var(--cb-accent) 4%, transparent), transparent);
   }
   .eim-title{
     font-family:var(--cb-font-display);font-weight:700;font-size:calc(24px * var(--fs));
@@ -1086,7 +1086,7 @@ const exportImportCss = `
   }
   .eim-tab + .eim-tab{border-left:1px solid var(--cb-line);}
   .eim-tab:hover{color:var(--cb-ink);}
-  .eim-tab.on{color:var(--cb-mint);border-bottom-color:var(--cb-mint);background:rgba(63,224,197,0.04);}
+  .eim-tab.on{color:var(--cb-mint);border-bottom-color:var(--cb-mint);background:color-mix(in srgb, var(--cb-accent) 4%, transparent);}
   .eim-tab-label{font-family:var(--cb-font-display);font-weight:700;font-size:calc(13px * var(--fs));letter-spacing:0.04em;}
   .eim-tab-hint{font-family:var(--cb-font-mono);font-size:calc(9px * var(--fs));letter-spacing:0.14em;color:var(--cb-ink-dim);text-transform:uppercase;}
 
@@ -1139,14 +1139,14 @@ const exportImportCss = `
   .eim-ptable td{padding:5px 0;color:var(--cb-ink-2);}
   .eim-ptable td:last-child{text-align:right;font-weight:700;}
 
-  .eim-errors{margin-bottom:10px;padding:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);}
-  .eim-error-label{margin:0;font-size:calc(12px * var(--fs));color:#ef4444;font-weight:600;}
+  .eim-errors{margin-bottom:10px;padding:10px;background:color-mix(in srgb, var(--cb-danger) 10%, transparent);border:1px solid color-mix(in srgb, var(--cb-danger) 30%, transparent);}
+  .eim-error-label{margin:0;font-size:calc(12px * var(--fs));color:var(--cb-danger);font-weight:600;}
   .eim-error-item{margin:4px 0;font-size:calc(11px * var(--fs));color:var(--cb-ink-2);}
 
   .eim-note{padding:9px 10px;font-size:calc(11.5px * var(--fs));margin-bottom:10px;border:1px solid;font-weight:600;}
-  .eim-note.ok{background:rgba(34,197,94,0.08);border-color:#22c55e;color:#22c55e;}
-  .eim-note.error{background:rgba(239,68,68,0.08);border-color:#ef4444;color:#ef4444;}
-  .eim-note.warn{background:rgba(245,197,66,0.08);border-color:#f5c542;color:#f5c542;}
+  .eim-note.ok{background:color-mix(in srgb, var(--cb-ok) 8%, transparent);border-color:var(--cb-ok);color:var(--cb-ok);}
+  .eim-note.error{background:color-mix(in srgb, var(--cb-danger) 8%, transparent);border-color:var(--cb-danger);color:var(--cb-danger);}
+  .eim-note.warn{background:color-mix(in srgb, var(--cb-warn) 8%, transparent);border-color:var(--cb-warn);color:var(--cb-warn);}
 
   .eim-actions{display:flex;gap:8px;margin-top:14px;}
 
@@ -1159,7 +1159,7 @@ const exportImportCss = `
   }
   .eim-seg button + button{border-left:1px solid var(--cb-line-2);}
   .eim-seg button:hover{color:var(--cb-mint);}
-  .eim-seg button[aria-pressed="true"]{color:var(--cb-mint);background:rgba(63,224,197,0.08);}
+  .eim-seg button[aria-pressed="true"]{color:var(--cb-mint);background:color-mix(in srgb, var(--cb-accent) 8%, transparent);}
   .eim-seg.big button{padding:11px 8px;font-size:calc(11px * var(--fs));}
   .eim-field-control.wide{width:250px;}
   .eim-exp-opts .eim-sh:first-child{margin-top:24px;}

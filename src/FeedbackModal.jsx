@@ -42,7 +42,7 @@ function submitToGoogleForm({ type, subject, message, version, email }) {
 
 const css = `
   .fb-backdrop, .fb-modal {
-    --cb-mint: #3FE0C5;
+    --cb-mint: var(--cb-accent);
     --cb-font-display: 'Tourney', system-ui, sans-serif;
   }
   .fb-backdrop {
@@ -61,7 +61,7 @@ const css = `
   .fb-head {
     padding: 14px 22px;
     border-bottom: 1px solid var(--elb-border, #1a3050);
-    background: linear-gradient(180deg, rgba(63,224,197,0.04), transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--cb-accent) 4%, transparent), transparent);
     display: flex; align-items: flex-start; justify-content: space-between;
     gap: 12px;
     flex-shrink: 0;
@@ -113,7 +113,7 @@ const css = `
   .fb-type-btn.active {
     border-color: var(--cb-mint);
     color: var(--cb-mint);
-    background: rgba(63,224,197,0.07);
+    background: color-mix(in srgb, var(--cb-accent) 7%, transparent);
   }
   .fb-textarea {
     background: var(--elb-bg3, #0d1322);
@@ -163,8 +163,8 @@ const css = `
     color: var(--cb-mint);
   }
   .fb-btn-submit {
-    background-image: linear-gradient(135deg, #3FE0C5, #3B8DFF);
-    color: #0a0d12; border-color: transparent;
+    background-image: linear-gradient(135deg, var(--cb-accent), #3B8DFF);
+    color: var(--cb-surface-0); border-color: transparent;
     font-weight: 700;
   }
   .fb-btn-submit:hover { filter: brightness(1.1); }

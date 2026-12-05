@@ -8,7 +8,7 @@ import { MAP_COLORS, ROUTE_COLOR_ARR, defaultBasemap, createBasePanes, mountBase
 import { collectSectors, periodRange, buildScene, posOn, heading, countUpTo, ease, routeWidth, fromUnit } from "./mapViewData";
 import MapTimeline, { SPEED_MIN, SPEED_MAX } from "./MapTimeline";
 import MapExportModal from "./MapExportModal";
-import DatePicker from "./DatePicker";
+import DatePicker from "@brand/DatePicker";
 import { useExitAnim } from "./useExitAnim";
 
 // Logbook MAP view: where you flew in a month, a year or a range of dates. Leaflet draws the basemap; one canvas on top draws the routes,

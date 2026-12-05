@@ -7,8 +7,8 @@ import { collectSectors } from "./mapViewData";
 import { useExitAnim } from "./useExitAnim";
 import { useEscClose } from "./useEscClose";
 import { useScrollLock } from "./useScrollLock";
-import Select from "./Select";
-import DatePicker from "./DatePicker";
+import Select from "@brand/Select";
+import DatePicker from "@brand/DatePicker";
 
 // Export the map as an Image, a PDF or an Interactive file, for any range of dates. The dates start as the period the
 // map shows. The file is drawn from the logbook data, not from the map on screen, so it works with any basemap and offline.

@@ -33,7 +33,7 @@ function buildSlides(st) {
 
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 
-export default function YearStory({ st, year, settings, onClose }) {
+export default function YearStory({ st, year, settings, closing, onClose }) {
   const still = settings.animEnabled === false || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   const slides = useMemo(() => buildSlides(st), [st]);
   const N = slides.length;
@@ -157,7 +157,7 @@ export default function YearStory({ st, year, settings, onClose }) {
 
   const last = cur === N - 1, timerOn = auto && settled && !last;
   return createPortal(
-    <div ref={outer} className={`ys${still ? " ys-still" : ""}`} role="dialog" aria-modal="true" aria-label={`${year} Year in Review`} tabIndex={-1}
+    <div ref={outer} className={`ys elb-fade${still ? " ys-still" : ""}${closing ? " elb-closing" : ""}`} role="dialog" aria-modal="true" aria-label={`${year} Year in Review`} tabIndex={-1}
       onKeyDown={onKeyDown} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <button className="ys-arrow" type="button" aria-label="Previous slide" style={{ opacity: cur > 0 ? 1 : 0, pointerEvents: cur > 0 ? "auto" : "none" }} onClick={() => { takeControl(); go(curRef.current - 1); }}>‹</button>
       <div ref={root} className="ys-frame" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}>

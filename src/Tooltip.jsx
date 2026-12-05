@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import "./tooltip.css";
+import { useExitAnim } from "./useExitAnim";
 
 // Branded replacement for the browser's native title tooltips, mounted once for the whole app. While an element is
 // hovered (mouse) or keyboard-focused, its title attribute is parked in data-cbtip so the browser stays quiet, then
@@ -78,5 +79,6 @@ export default function Tooltip() {
     box.style.top = (r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8) + "px";
   }, [tip]);
 
-  return tip && createPortal(<div ref={boxRef} className="cbtip elb-fade" role="tooltip">{tip.text}</div>, document.body);
+  const shown = useExitAnim(!!tip, tip); // keeps the last tip on screen while it fades out
+  return shown.mounted && createPortal(<div ref={boxRef} className={"cbtip elb-fade" + (shown.closing ? " elb-closing" : "")} role="tooltip">{shown.payload?.text}</div>, document.body);
 }

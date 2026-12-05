@@ -1,25 +1,23 @@
 /* =================================================================
-   OxygenOS "feel" layer — motion + depth only. ClaudeBorne look
-   (fonts, colors, corners, grid) is unchanged. Loaded after index.css
-   (see main.jsx). Uses !important only where inline styles must be beaten.
-   To revert: delete this file and its import in main.jsx.
+   eLogbook's motion + depth layer, on the shared ClaudeBorne design language
+   (brand-kit/static/css/brand.css + motion.css, rules in brand-kit/DESIGN.md).
+   Loaded after index.css (see main.jsx). Uses !important only where inline
+   styles must be beaten. Every duration is a multiple of --elb-dur (= the
+   brand's --cb-dur, both set in theme.js from Settings → Animation); the
+   brand's off switch (data-reduce-motion, ELogbook.jsx) stops everything.
    ================================================================= */
 
 :root {
-  --oxy-ease:   cubic-bezier(.22, 1, .36, 1);     /* smooth deceleration */
-  --oxy-spring: cubic-bezier(.34, 1.56, .64, 1);  /* slight overshoot */
-  --oxy-hi:  inset 0 1px 0 rgba(255, 255, 255, .08);
-  --oxy-sh1: 0 1px 2px rgba(0, 0, 0, .25), 0 6px 18px rgba(0, 0, 0, .22);
-  --oxy-sh2: 0 2px 4px rgba(0, 0, 0, .25), 0 16px 40px rgba(0, 0, 0, .38);
-  /* Big surfaces (tables, calendar, map): a black shadow on a near-black page needs more weight plus a faint light edge to read as raised */
-  --oxy-elev: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px rgba(255, 255, 255, .03), 0 2px 4px rgba(0, 0, 0, .32), 0 8px 22px rgba(0, 0, 0, .4);
+  --oxy-ease:   var(--cb-ease);
+  --oxy-spring: var(--cb-spring);
+  --oxy-hi:  0 0 0 transparent;
+  --oxy-sh1: var(--cb-sh1);
+  --oxy-sh2: var(--cb-sh2);
+  --oxy-elev: var(--cb-sh1);   /* big surfaces (tables, calendar, map, cards): Raised */
 }
-:root[data-theme="light"] {
-  --oxy-elev: inset 0 1px 0 rgba(255, 255, 255, .8), 0 1px 4px rgba(20, 30, 60, .09), 0 8px 22px rgba(20, 30, 60, .13);
-  --oxy-hi:  inset 0 1px 0 rgba(255, 255, 255, .7);
-  --oxy-sh1: 0 1px 2px rgba(20, 30, 60, .08), 0 6px 18px rgba(20, 30, 60, .10);
-  --oxy-sh2: 0 2px 4px rgba(20, 30, 60, .10), 0 16px 40px rgba(20, 30, 60, .18);
-}
+
+/* The map keeps its own zoom glide when animations are off (Leaflet times its zoom by it) */
+.leaflet-zoom-anim .leaflet-zoom-animated { transition-duration: .25s !important; }
 
 /* ── Buttons, everywhere: lift on hover, spring back on release, press squish.
    Uses the individual translate/scale properties so inline `transform`s keep working.
@@ -37,14 +35,39 @@ button:not(.elb-maintab, .elb-cal-btn, .ys button, .mv-sel li button),
               color calc(var(--elb-dur, 260ms) * .95) var(--oxy-ease) !important;
 }
 /* Lift only where a pointer can hover, so a tap on iPad/phone doesn't leave a button stuck raised */
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  button:not(.elb-maintab, .elb-cal-btn, .ys button, .mv-sel li button):hover:not(:disabled),
-  .cbsel-btn:hover { translate: 0 -1px; box-shadow: var(--oxy-hi), var(--oxy-sh1); }
+@media (hover: hover) {
+  button:not(.elb-maintab, .elb-cal-btn, .ys button, .mv-sel li button):hover:not(:disabled):not(:active),
+  .cbsel-btn:hover:not(:active) { translate: 0 -1px; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  button:not(.elb-maintab, .elb-cal-btn, .ys button, .mv-sel li button):active:not(:disabled),
-  .cbsel-btn:active { translate: 0 0; scale: .95; transition-duration: calc(var(--elb-dur, 260ms) * .4) !important; box-shadow: none; }
+button:not(.elb-maintab, .elb-cal-btn, .ys button, .mv-sel li button):active:not(:disabled),
+.cbsel-btn:active { translate: 0 0; scale: .95; transition-duration: calc(var(--elb-dur, 260ms) * .4) !important; }
+
+/* ── Keycaps (the brand button look, as .cb-btn in brand.css): a solid face on a 2px edge that
+   sinks onto it when pressed. Inline-styled buttons opt in with box-shadow: var(--elb-key)
+   (iconBtnStyle in ELogbook.jsx). :root raises these above each component's own <style>. ── */
+:root { --elb-key: 0 2px 0 var(--cb-edge), var(--cb-sh1); }
+:root :is(.elb-dlgbtn, .cb-btn-ghost, .cb-btn-danger, .eim-btn-ghost, .eim-filebtn, .eim-btn-primary, .fb-btn, .onb-btn:not(.onb-btn-google), .mv-btn) {
+  box-shadow: var(--elb-key);
 }
+:root :is(.cb-btn-ghost, .eim-btn-ghost, .eim-filebtn, .fb-btn-cancel, .onb-btn-g, .mv-btn:not(.on, .play)) { background-color: var(--cb-surface-2); }
+@media (hover: hover) {
+  :root :is(.elb-dlgbtn, .cb-btn-ghost, .eim-btn-ghost, .eim-filebtn, .fb-btn-cancel, .onb-btn-g, .mv-btn:not(.on, .play))[style*="surface-2"]:hover:not(:disabled),
+  :root :is(.cb-btn-ghost, .eim-btn-ghost, .eim-filebtn, .fb-btn-cancel, .onb-btn-g, .mv-btn:not(.on, .play)):hover:not(:disabled) { background-color: var(--cb-surface-3) !important; }
+}
+/* The main button of a window: the brand primary (gradient, or the accent when one is picked) */
+:root :is(.eim-btn-primary, .fb-btn-submit, .onb-btn-p),
+:root :is(.eim-btn-primary, .fb-btn-submit, .onb-btn-p):hover:not(:disabled) {
+  background: var(--cb-pri); border-color: transparent; color: var(--cb-on-acc);
+  --elb-key: 0 2px 0 var(--cb-pri-edge), var(--cb-sh1);
+}
+@media (hover: hover) { :root :is(.eim-btn-primary, .fb-btn-submit, .onb-btn-p):hover:not(:disabled) { filter: brightness(1.08); } }
+/* Pressed: the key sinks onto its edge */
+:root :is(.elb-dlgbtn, .cb-btn-ghost, .cb-btn-danger, .eim-btn-ghost, .eim-filebtn, .eim-btn-primary, .fb-btn, .onb-btn, .mv-btn):active:not(:disabled),
+button[style*="var(--elb-key)"]:active:not(:disabled) {
+  translate: 0 2px; scale: 1; --elb-key: 0 0 0 var(--cb-edge);
+}
+:root :is(.elb-dlgbtn, .cb-btn-ghost, .eim-btn-ghost, .eim-filebtn, .eim-btn-primary, .fb-btn, .onb-btn, .mv-btn):disabled,
+button[style*="var(--elb-key)"]:disabled { --elb-key: 0 0 0 transparent; }
 
 /* ── LIST/CALENDAR/MAP and MONTH/YEAR buttons: a soft ripple spreads from the tap point (see ripple.js) ── */
 .elb-viewtoggle button, .mv-seg button { position: relative; overflow: hidden; }
@@ -58,28 +81,26 @@ button:not(.elb-maintab, .elb-cal-btn, .ys button, .mv-sel li button),
 
 /* ── Cards (Compliance + Flight Summary): resting depth, soft accent glow on hover (no lift: they are not buttons),
    springing in one after another when the tab opens ── */
-@keyframes oxy-card-in { from { opacity: 0; scale: .96; translate: 0 14px; } }
 .elb-card {
-  border-radius: 8px !important;   /* beats the inline radius */
+  border-radius: var(--cb-radius-sm) !important;   /* beats the inline radius */
   box-shadow: var(--oxy-elev);
   transition: box-shadow calc(var(--elb-dur, 260ms) * 1.35) var(--oxy-ease);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .elb-card { animation: oxy-card-in calc(var(--elb-dur, 260ms) * 2.4) var(--oxy-spring) backwards; }
-  .elb-card:nth-child(2) { animation-delay: calc(var(--elb-dur, 260ms) * .3); }
-  .elb-card:nth-child(3) { animation-delay: calc(var(--elb-dur, 260ms) * .6); }
-  .elb-card:nth-child(4) { animation-delay: calc(var(--elb-dur, 260ms) * .9); }
-  .elb-card:nth-child(5) { animation-delay: calc(var(--elb-dur, 260ms) * 1.2); }
-  .elb-card:nth-child(n+6) { animation-delay: calc(var(--elb-dur, 260ms) * 1.5); }
-}
+/* Cards rise in one after another (the brand list entrance: 45ms apart) */
+.elb-card { animation: cb-rise calc(var(--elb-dur, 260ms) * 1.5) var(--oxy-ease) backwards; }
+.elb-card:nth-child(2) { animation-delay: 45ms; }
+.elb-card:nth-child(3) { animation-delay: 90ms; }
+.elb-card:nth-child(4) { animation-delay: 135ms; }
+.elb-card:nth-child(5) { animation-delay: 180ms; }
+.elb-card:nth-child(n+6) { animation-delay: 225ms; }
 @media (hover: hover) {
   .elb-card:hover { box-shadow: var(--oxy-elev), 0 0 26px color-mix(in srgb, var(--cb-accent) 16%, transparent); }
 }
 
 /* ── Table frames: rounded, with depth (logbook + Flight Summary tables) ── */
 .elb-tablewrap, .elb-cal-grid { box-shadow: var(--oxy-elev); }
-.elb-tablewrap { border-radius: 8px; }
-.elb-cal-grid { border-radius: 8px; overflow: hidden; }
+.elb-tablewrap { border-radius: var(--cb-radius-sm); }
+.elb-cal-grid { border-radius: var(--cb-radius-sm); overflow: hidden; }
 
 /* ── Calendar: a day you can open glows and springs forward on hover; duty bars brighten ── */
 .elb-cal-day { transition: filter calc(var(--elb-dur, 260ms) * 1.15) var(--oxy-ease); }
@@ -91,22 +112,23 @@ button:not(.elb-maintab, .elb-cal-btn, .ys button, .mv-sel li button),
 
 /* ── Map: depth on the map box, the timeline bar and the selection panel ── */
 .mv-box, .mv-tl { box-shadow: var(--oxy-elev); }
-.mv-box { border-radius: 8px 8px 0 0; }   /* the timeline bar sits flush underneath and takes the bottom corners */
-.mv-tl { border-radius: 0 0 8px 8px; }
+.mv-box { border-radius: var(--cb-radius-sm) var(--cb-radius-sm) 0 0; }   /* the timeline bar sits flush underneath and takes the bottom corners */
+.mv-tl { border-radius: 0 0 var(--cb-radius-sm) var(--cb-radius-sm); }
 .mv-sel {
-  box-shadow: var(--oxy-hi), var(--oxy-sh2);
+  box-shadow: var(--cb-sh2);
   backdrop-filter: blur(10px) saturate(150%); -webkit-backdrop-filter: blur(10px) saturate(150%);
 }
 
 /* ── Main tabs: highlight glides to the active tab (see MainTabs.jsx) ── */
 .elb-tabind {
   position: absolute; left: 0; top: 0; bottom: -1px; z-index: 0; pointer-events: none; box-sizing: border-box;
-  background: var(--elb-bg, #0a0d12);
-  border: 1px solid var(--elb-border, #1e3a5f); border-top: 2px solid var(--elb-acc, #4fc3f7); border-bottom: 0;
-  border-radius: 5px 5px 0 0;
-  box-shadow: var(--oxy-hi), 0 8px 22px color-mix(in srgb, var(--cb-accent) 22%, transparent);
+  background: var(--cb-surface-0);
+  border: 1px solid var(--cb-line-2); border-top: 2px solid var(--cb-accent); border-bottom: 0;
+  border-radius: var(--cb-radius-sm) var(--cb-radius-sm) 0 0;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--cb-accent) 22%, transparent);
 }
-.elb-tabind-go { transition: transform .55s var(--oxy-spring), width .45s var(--oxy-ease); }
+/* Gliding highlights: spring, 2.2x */
+.elb-tabind-go { transition: transform calc(var(--elb-dur, 260ms) * 2.2) var(--oxy-spring), width calc(var(--elb-dur, 260ms) * 2.2) var(--oxy-ease); }
 
 /* ── Sticky frosted header (>= 641px): top bar + tab strip stay in view; the strip
    blurs progressively as you scroll (--oxy-scroll is set in main.jsx). overflow-x: clip
@@ -127,13 +149,13 @@ button:not(.elb-maintab, .elb-cal-btn, .ys button, .mv-sel li button),
 .elb-topbar {
   background: color-mix(in srgb, var(--cb-surface-0) 78%, transparent) !important;
   backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+  box-shadow: var(--cb-sh1);
 }
 
 /* ── Logbook rows: smoother fill, accent edge on hover ── */
-.elb-app-root tbody tr { transition: background-color .3s var(--oxy-ease), border-color .3s !important; }
+.elb-app-root tbody tr { transition: background-color calc(var(--elb-dur, 260ms) * 1.15) var(--oxy-ease), border-color calc(var(--elb-dur, 260ms) * 1.15) !important; }
 @media (hover: hover) { .elb-app-root tbody tr:hover > td:first-child { box-shadow: inset 2px 0 0 var(--cb-accent); } }
-.elb-app-root tbody td { transition: box-shadow .3s var(--oxy-ease); }
+.elb-app-root tbody td { transition: box-shadow calc(var(--elb-dur, 260ms) * 1.15) var(--oxy-ease); }
 
 /* ── Focus: soft glow ring ── */
 .elb-app-root input:focus-visible,
@@ -141,29 +163,21 @@ button:not(.elb-maintab, .elb-cal-btn, .ys button, .mv-sel li button),
 .elb-app-root textarea:focus-visible,
 .cbsel-btn:focus-visible {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--cb-accent) 25%, transparent) !important;
-  transition: box-shadow .25s var(--oxy-ease);
+  transition: box-shadow calc(var(--elb-dur, 260ms) * .95) var(--oxy-ease);
 }
 
-/* ── Checkbox: springy tick, press squish ── */
-.cbchk { transition: border-color .25s var(--oxy-ease), background-color .25s var(--oxy-ease), transform .3s var(--oxy-spring), box-shadow .25s; }
-.cbchk::after { transition: transform .35s var(--oxy-spring); }
-.cbchk:active:not(:disabled) { transform: scale(.88); }
-.cbchk:checked { box-shadow: 0 0 10px color-mix(in srgb, var(--cbchk, var(--cb-accent)) 40%, transparent); }
+/* ── Dialogs: windows are ChamferFrames (their shadow is the brand's Window shadow, .cf-shadow);
+   a plain popover gets the Floating shadow. Backdrops blur. ── */
+.elb-pop:not(.cf) { box-shadow: var(--cb-sh2) !important; }
+.elb-fade[style*="position: fixed"] { background: var(--cb-scrim) !important; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 
-/* ── Dialogs: depth + blurred backdrop ── */
-.sm-modal, .srch-modal, .fb-modal, .elb-pop { box-shadow: var(--oxy-hi), var(--oxy-sh2) !important; }
-.elb-fade[style*="position: fixed"] { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-
-/* ── Transitions between tabs / months / dialogs: smoother easing ── */
-.elb-anim-slide, .elb-anim-rise, .elb-anim-stagger tbody > tr { animation-timing-function: var(--oxy-ease) !important; }
-
-/* ── Spring dialogs: grow from 90% with a slight overshoot, shrink on close.
-   Open lasts longer than --elb-dur; close stays at 1x so useExitAnim's unmount timer still matches. ── */
-@keyframes elb-pop-in  { from { opacity: 0; scale: .9;  translate: 0 12px; } }
-@keyframes elb-pop-out { to   { opacity: 0; scale: .94; translate: 0 8px; } }
-.elb-pop { animation-timing-function: var(--oxy-spring) !important; }
-.elb-pop:not(.cbsel-list):not(.cbdp-pop) { animation-duration: calc(var(--elb-dur, 150ms) * 1.7) !important; }
-.elb-pop.elb-closing { animation-timing-function: var(--oxy-ease) !important; animation-duration: var(--elb-dur, 150ms) !important; }
+/* ── Spring dialogs: the brand pop (motion.css), open 2x with a slight overshoot, close 1x
+   so useExitAnim's unmount timer still matches. ── */
+.elb-pop { animation-timing-function: var(--oxy-spring) !important; animation-duration: calc(var(--elb-dur, 260ms) * 2) !important; }
+.elb-pop.elb-closing { animation-timing-function: var(--cb-ease-in) !important; animation-duration: var(--elb-dur, 260ms) !important; }
+/* Map popovers are menus: drop 8px, 1x in and out */
+.mv-pop.elb-pop { animation-name: cb-drop-in !important; animation-timing-function: var(--cb-ease) !important; animation-duration: var(--elb-dur, 260ms) !important; }
+.mv-pop.elb-pop.elb-closing { animation-name: cb-drop-out !important; animation-timing-function: var(--cb-ease-in) !important; }
 
 /* ── Logbook rows: new row springs in, deleted row slides out ── */
 @keyframes oxy-row-in    { from { opacity: 0; transform: translateY(-8px); } }
@@ -183,26 +197,13 @@ tbody[data-removing] tr.elb-row-out { animation-duration: calc(var(--elb-dur, 26
 /* ── Sync chips: elastic pop when a save/sync check lands (class set in ELogbookIcons.jsx) ── */
 @keyframes oxy-chip-pop { 0% { transform: scale(.82); } 55% { transform: scale(1.14); } 100% { transform: scale(1); } }
 .elb-chip-pop { animation: oxy-chip-pop calc(var(--elb-dur, 260ms) * 2.5) var(--oxy-spring) !important; text-shadow: 0 0 10px currentColor; }
-@media (prefers-reduced-motion: reduce) { .elb-chip-pop { animation: none !important; } }
 
 /* ── Header status chip (SyncChip): the icon blinks while saving / uploading / checking, spins when the sync icon runs both ── */
-@keyframes oxy-sc-pulse { 50% { opacity: .35; } }
-@keyframes oxy-sc-spin  { to { transform: rotate(360deg); } }
-/* Loop lengths follow Settings → Animation: the speed scales them and "off" (--elb-dur 0) stops them */
-@media (prefers-reduced-motion: no-preference) {
-  .elb-sc-pulse { animation: oxy-sc-pulse calc(var(--elb-dur, 260ms) * 4.2) ease-in-out infinite; }
-  .elb-sc-spin svg { animation: oxy-sc-spin calc(var(--elb-dur, 260ms) * 3.85) linear infinite; }
-}
+/* Loop lengths follow Settings → Animation: the speed scales them and "off" stops them */
+.elb-sc-pulse { animation: cb-blink calc(var(--elb-dur, 260ms) * 4.2) ease-in-out infinite; }
+.elb-sc-spin svg { animation: cb-spin calc(var(--elb-dur, 260ms) * 3.85) linear infinite; }
 
 /* ── Totals: brief glow when a total changes (see RollingTime.jsx) ── */
 @keyframes oxy-roll { 0% { text-shadow: 0 0 14px currentColor; transform: scale(1.12); } 100% { text-shadow: none; transform: none; } }
-.elb-roll { display: inline-block; animation: oxy-roll 1.1s var(--oxy-ease); }
+.elb-roll { display: inline-block; animation: oxy-roll calc(var(--elb-dur, 260ms) * 4.2) var(--oxy-ease); }
 
-/* ── Skeleton shimmer for loading placeholders ── */
-@keyframes oxy-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
-.elb-skel {
-  height: 38px; border-radius: 3px;
-  background: linear-gradient(90deg, var(--cb-surface-1, #141a2e) 25%, var(--cb-surface-3, #232c4d) 40%, var(--cb-surface-1, #141a2e) 55%);
-  background-size: 300% 100%; animation: oxy-shimmer 1.4s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) { .elb-skel { animation: none; } }

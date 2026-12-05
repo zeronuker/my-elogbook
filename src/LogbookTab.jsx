@@ -10,7 +10,7 @@ import {
   thStyle, thSubStyle, tdStyle,
 } from "./logbookConstants";
 import { exitMs } from "./useExitAnim";
-import Select from "./Select";
+import Select from "@brand/Select";
 import AutoTextarea from "./AutoTextarea";
 
 const crewRankIndex = (position) => {
@@ -230,7 +230,7 @@ export default function LogbookTab({
                   ...thSubStyle,
                   color,
                   cursor: isRevealed ? "pointer" : "default",
-                  borderBottom: isRevealed ? "1px dashed rgba(234,179,8,0.6)" : thSubStyle.borderBottom,
+                  borderBottom: isRevealed ? "1px dashed color-mix(in srgb, var(--cb-warn) 60%, transparent)" : thSubStyle.borderBottom,
                 }}
               >{label}</th>
             );
@@ -244,7 +244,7 @@ export default function LogbookTab({
                   <span style={{ display: "block" }}>DATE</span>
                   <span style={{ display: "block", fontSize: "var(--elb-hint-sz)", color: "#2a5a7a" }}>(UTC)</span>
                 </th>
-                <th colSpan={2} style={{ ...thStyle, borderBottom: "1px solid #1a3050", textAlign: "center", fontSize: "var(--elb-th-sz)", letterSpacing: "0.15em" }}>AIRCRAFT</th>
+                <th colSpan={2} style={{ ...thStyle, borderBottom: "1px solid var(--cb-line-2)", textAlign: "center", fontSize: "var(--elb-th-sz)", letterSpacing: "0.15em" }}>AIRCRAFT</th>
                 <th key="captain" rowSpan={2} style={thStyle}>CAPTAIN</th>
                 <th key="cap" rowSpan={2} style={{ ...thStyle, lineHeight: 1.4 }}>
                   <span style={{ display: "block" }}>HOLDER</span>
@@ -255,7 +255,7 @@ export default function LogbookTab({
                   <span style={{ display: "block" }}>PILOT</span>
                   <span style={{ display: "block" }}>FLYING</span>
                 </th>
-                <th colSpan={2} style={{ ...thStyle, borderBottom: "1px solid #1a3050", textAlign: "center", fontSize: "var(--elb-th-sz)", letterSpacing: "0.15em" }}>SECTORS</th>
+                <th colSpan={2} style={{ ...thStyle, borderBottom: "1px solid var(--cb-line-2)", textAlign: "center", fontSize: "var(--elb-th-sz)", letterSpacing: "0.15em" }}>SECTORS</th>
                 <th key="std" rowSpan={2} style={{ ...thStyle, lineHeight: 1.4 }}>
                   <span style={{ display: "block" }}>STD</span>
                   <span style={{ display: "block", fontSize: "var(--elb-hint-sz)", color: "#2a5a7a" }}>(UTC)</span>
@@ -267,8 +267,8 @@ export default function LogbookTab({
                 {/* Group headers always stay full-size and horizontal — never shrink,
                     rotate, or reduce colSpan — regardless of how many of their 3
                     sub-columns are currently stubbed. */}
-                <th colSpan={3} style={{ ...thStyle, borderBottom: "1px solid #1a3050", textAlign: "center", color: "#f5c542", fontSize: "var(--elb-th-sz)", letterSpacing: "0.15em" }}>☀ DAY</th>
-                <th colSpan={3} style={{ ...thStyle, borderBottom: "1px solid #1a3050", textAlign: "center", color: "#7ab8d4", fontSize: "var(--elb-th-sz)", letterSpacing: "0.15em" }}>☾ NIGHT</th>
+                <th colSpan={3} style={{ ...thStyle, borderBottom: "1px solid var(--cb-line-2)", textAlign: "center", color: "var(--cb-warn)", fontSize: "var(--elb-th-sz)", letterSpacing: "0.15em" }}>☀ DAY</th>
+                <th colSpan={3} style={{ ...thStyle, borderBottom: "1px solid var(--cb-line-2)", textAlign: "center", color: "var(--cb-ink-dim)", fontSize: "var(--elb-th-sz)", letterSpacing: "0.15em" }}>☾ NIGHT</th>
                 <th key="total" rowSpan={2} style={{ ...thStyle }}>TOTAL</th>
               </tr>
               <tr style={{ background: "var(--elb-thead, #0b1320)" }}>
@@ -276,12 +276,12 @@ export default function LogbookTab({
                 <th style={thSubStyle}>MARKINGS</th>
                 <th style={thSubStyle}>DEP</th>
                 <th style={thSubStyle}>ARR</th>
-                {autoCalcSubTh("dayP1",     "P1",     "#22c55e")}
-                {autoCalcSubTh("dayP1US",   "P1 U/S", "#ef4444")}
-                {autoCalcSubTh("dayP2",     "P2",     "#eab308")}
-                {autoCalcSubTh("nightP1",   "P1",     "#4fc3f7")}
-                {autoCalcSubTh("nightP1US", "P1 U/S", "#ef4444")}
-                {autoCalcSubTh("nightP2",   "P2",     "#4fc3f7")}
+                {autoCalcSubTh("dayP1",     "P1",     "var(--cb-ok)")}
+                {autoCalcSubTh("dayP1US",   "P1 U/S", "var(--cb-danger)")}
+                {autoCalcSubTh("dayP2",     "P2",     "var(--cb-warn)")}
+                {autoCalcSubTh("nightP1",   "P1",     "var(--cb-accent)")}
+                {autoCalcSubTh("nightP1US", "P1 U/S", "var(--cb-danger)")}
+                {autoCalcSubTh("nightP2",   "P2",     "var(--cb-accent)")}
               </tr>
             </thead>
           );
@@ -316,9 +316,9 @@ export default function LogbookTab({
             const computedTotalMins = ["dayP1","dayP1US","dayP2","nightP1","nightP1US","nightP2"].reduce((s, k) => s + parseHHMM(computedFT[k] || ""), 0);
             const computedTotal = computedTotalMins ? toHHMM(computedTotalMins) : "";
             const capColors = {
-              "P1":    { color: "#22c55e", bg: "rgba(34,197,94,0.12)", border: "rgba(34,197,94,0.3)" },
-              "P2":    { color: "#eab308", bg: "rgba(234,179,8,0.12)",  border: "rgba(234,179,8,0.3)" },
-              "P1 U/S":{ color: "#ef4444", bg: "rgba(239,68,68,0.12)", border: "rgba(239,68,68,0.3)" },
+              "P1":    { color: "var(--cb-ok)", bg: "color-mix(in srgb, var(--cb-ok) 12%, transparent)", border: "color-mix(in srgb, var(--cb-ok) 30%, transparent)" },
+              "P2":    { color: "var(--cb-warn)", bg: "color-mix(in srgb, var(--cb-warn) 12%, transparent)",  border: "color-mix(in srgb, var(--cb-warn) 30%, transparent)" },
+              "P1 U/S":{ color: "var(--cb-danger)", bg: "color-mix(in srgb, var(--cb-danger) 12%, transparent)", border: "color-mix(in srgb, var(--cb-danger) 30%, transparent)" },
             };
             const capStyle = capColors[row.cap] || null;
             const dynMode = settings.dayNightMethod === "sunrise";
@@ -364,24 +364,24 @@ export default function LogbookTab({
                     title={dutyLogMatch?.uncertain ? "Duty Log link uncertain — STD/STA doesn't line up, verify sector" : (isExpanded ? "Close" : "Remarks / autoland / delete")}
                     style={{
                       width: "100%", minHeight: 30, background: "transparent", border: "none",
-                      cursor: "pointer", color: "#6f93b8", fontSize: 18, fontWeight: 700,
-                      fontFamily: "'Courier New',monospace",
+                      cursor: "pointer", color: "var(--cb-ink-dim)", fontSize: 18, fontWeight: 700,
+                      fontFamily: "var(--cb-font-mono)",
                       display: "flex", alignItems: "center", justifyContent: "center", gap: 3,
                       padding: "4px 2px",
                     }}
-                    onMouseEnter={e => e.currentTarget.style.color = "#4fc3f7"}
-                    onMouseLeave={e => e.currentTarget.style.color = "#6f93b8"}
+                    onMouseEnter={e => e.currentTarget.style.color = "var(--cb-accent)"}
+                    onMouseLeave={e => e.currentTarget.style.color = "var(--cb-ink-dim)"}
                   >
                     <span style={{ position: "relative", display: "inline-flex" }}>
                       <span style={{
-                        display: "inline-block", minWidth: 20, padding: "2px 0", borderRadius: 3,
-                        background: "rgba(79,195,247,0.14)", border: "1px solid rgba(79,195,247,0.4)",
-                        color: "#e8ecf5", fontSize: 14,
+                        display: "inline-block", minWidth: 20, padding: "2px 0", borderRadius: 4,
+                        background: "color-mix(in srgb, var(--cb-accent) 14%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-accent) 40%, transparent)",
+                        color: "var(--cb-ink)", fontSize: 14,
                       }}>{rowIdx + 1}</span>
                       {dutyLogMatch?.uncertain && (
                         <span className="elb-fade" style={{
                           position: "absolute", top: -4, right: -4, width: 8, height: 8, borderRadius: "50%",
-                          background: "#eab308", border: "1.5px solid var(--elb-bg, #0a0d12)",
+                          background: "var(--cb-warn)", border: "1.5px solid var(--elb-bg, #0a0d12)",
                         }} />
                       )}
                     </span>
@@ -417,15 +417,15 @@ export default function LogbookTab({
                     if (needsLongFlightWarning && firstAutoCalcVisible && col.key === firstAutoCalcVisible) {
                       skipAutoCalc = true;
                       cells.push(
-                        <td key="long-flight-warning" className="elb-fade" colSpan={autoCalcVisibleCount} style={{ ...tdStyle, background: "rgba(234,179,8,0.06)", borderLeft: "2px solid rgba(234,179,8,0.4)", textAlign: "center", color: "#eab308", fontSize: 11, letterSpacing: "0.05em", padding: "4px 10px", whiteSpace: "nowrap" }}>
+                        <td key="long-flight-warning" className="elb-fade" colSpan={autoCalcVisibleCount} style={{ ...tdStyle, background: "color-mix(in srgb, var(--cb-warn) 6%, transparent)", borderLeft: "2px solid color-mix(in srgb, var(--cb-warn) 40%, transparent)", textAlign: "center", color: "var(--cb-warn)", fontSize: 11, letterSpacing: "0.05em", padding: "4px 10px", whiteSpace: "nowrap" }}>
                           ⚠ {toHHMM(rawFlightMins)} BLOCK TIME — IS THIS CORRECT?
                           <button
                             onClick={() => setConfirmedLongFlights(prev => new Set([...prev, row.id]))}
-                            style={{ marginLeft: 10, padding: "1px 8px", fontSize: 10, letterSpacing: "0.06em", background: "rgba(234,179,8,0.15)", border: "1px solid rgba(234,179,8,0.5)", color: "#eab308", borderRadius: 3, cursor: "pointer", fontFamily: "inherit", fontStyle: "normal" }}
+                            style={{ marginLeft: 10, padding: "1px 8px", fontSize: 10, letterSpacing: "0.06em", background: "color-mix(in srgb, var(--cb-warn) 15%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-warn) 50%, transparent)", color: "var(--cb-warn)", borderRadius: 4, cursor: "pointer", fontFamily: "inherit", fontStyle: "normal" }}
                           >YES</button>
                           <button
                             onClick={() => { updateCell(rowIdx, "std", ""); updateCell(rowIdx, "sta", ""); }}
-                            style={{ marginLeft: 5, padding: "1px 8px", fontSize: 10, letterSpacing: "0.06em", background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.35)", color: "#ef4444", borderRadius: 3, cursor: "pointer", fontFamily: "inherit", fontStyle: "normal" }}
+                            style={{ marginLeft: 5, padding: "1px 8px", fontSize: 10, letterSpacing: "0.06em", background: "color-mix(in srgb, var(--cb-danger) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-danger) 35%, transparent)", color: "var(--cb-danger)", borderRadius: 4, cursor: "pointer", fontFamily: "inherit", fontStyle: "normal" }}
                           >NO</button>
                         </td>
                       );
@@ -483,7 +483,7 @@ export default function LogbookTab({
                             onChange={e => updateCell(rowIdx, "pilotFlying", e.target.checked ? "YES" : "")}
                             title="Pilot Flying (counts the takeoff and landing toward recency)"
                             style={{
-                              "--cbchk": "#4fc3f7",
+                              "--cbchk": "var(--cb-accent)",
                               width: 15, height: 15,
                             }}
                           />
@@ -502,8 +502,8 @@ export default function LogbookTab({
                               background: capStyle ? capStyle.bg : "transparent",
                               border: capStyle ? `1px solid ${capStyle.border}` : "none",
                               borderRadius: 4,
-                              color: capStyle ? capStyle.color : "#7ab8d4",
-                              fontFamily: "'Courier New', monospace",
+                              color: capStyle ? capStyle.color : "var(--cb-ink-dim)",
+                              fontFamily: "var(--cb-font-mono)",
                               fontSize: 13,
                               fontWeight: capStyle ? 700 : 400,
                               width: "auto", margin: "0 auto",
@@ -537,15 +537,15 @@ export default function LogbookTab({
                           ...tdStyle,
                           textAlign: "center",
                           color: isAutoCalc
-                            ? (col.key === "dayP1" || col.key === "nightP1" ? "#22c55e"
-                              : col.key === "dayP2" || col.key === "nightP2" ? "#eab308"
-                              : col.key === "dayP1US" || col.key === "nightP1US" ? "#ef4444"
-                              : "#4fc3f7")
+                            ? (col.key === "dayP1" || col.key === "nightP1" ? "var(--cb-ok)"
+                              : col.key === "dayP2" || col.key === "nightP2" ? "var(--cb-warn)"
+                              : col.key === "dayP1US" || col.key === "nightP1US" ? "var(--cb-danger)"
+                              : "var(--cb-accent)")
                             : col.key.startsWith("day") ? "#c8a800"
                             : col.key.startsWith("night") ? "#5a96b8"
-                            : "#9bbcd4",
+                            : "var(--cb-ink-2)",
                           background: isAutoCalc
-                            ? (col.key === "total" ? "rgba(79,195,247,0.04)" : "transparent")
+                            ? (col.key === "total" ? "color-mix(in srgb, var(--cb-accent) 4%, transparent)" : "transparent")
                             : "transparent",
                           cursor: isAutoCalc || isAfterSta ? "default" : "text",
                           padding: isEditing ? "0" : tdStyle.padding,
@@ -605,9 +605,9 @@ export default function LogbookTab({
                           />
                         ) : (
                           ((col.key === "departure" && isDepUnknown) || (col.key === "arrival" && isArrUnknown))
-                            ? <span title="This airport isn't in the coordinates database, so this sector doesn't get the full Dynamic day/night calculation." style={{ color: "rgba(155,188,212,0.6)", background: "rgba(155,188,212,0.1)", border: "1px solid rgba(155,188,212,0.35)", borderRadius: 3, padding: "2px 6px" }}>{displayVal}</span>
+                            ? <span title="This airport isn't in the coordinates database, so this sector doesn't get the full Dynamic day/night calculation." style={{ color: "rgba(155,188,212,0.6)", background: "rgba(155,188,212,0.1)", border: "1px solid rgba(155,188,212,0.35)", borderRadius: 4, padding: "2px 6px" }}>{displayVal}</span>
                             : ((col.key === "std" || col.key === "sta") && hasOverlap)
-                            ? <span title="This overlaps another flight on the same date. Check for a duty conflict." style={{ color: "#eab308", background: "rgba(234,179,8,0.1)", border: "1px solid rgba(234,179,8,0.35)", borderRadius: 3, padding: "2px 6px" }}>{displayVal}</span>
+                            ? <span title="This overlaps another flight on the same date. Check for a duty conflict." style={{ color: "var(--cb-warn)", background: "color-mix(in srgb, var(--cb-warn) 10%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-warn) 35%, transparent)", borderRadius: 4, padding: "2px 6px" }}>{displayVal}</span>
                             : <span style={{ opacity: displayVal ? 1 : 0.2 }}>{displayVal || "—"}</span>
                         )}
                       </td>
@@ -642,13 +642,13 @@ export default function LogbookTab({
                                     onClick={() => duplicatePreviousRow(rowIdx)}
                                     style={{
                                       display: "inline-flex", alignItems: "center", gap: 6,
-                                      background: "rgba(79,195,247,0.08)", border: "1px solid rgba(79,195,247,0.4)",
-                                      color: "#4fc3f7", fontFamily: "'Courier New',monospace", fontSize: 11,
+                                      background: "color-mix(in srgb, var(--cb-accent) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-accent) 40%, transparent)",
+                                      color: "var(--cb-accent)", fontFamily: "var(--cb-font-mono)", fontSize: 11,
                                       letterSpacing: "0.06em", padding: "7px 12px", borderRadius: 4, cursor: "pointer",
                                       marginBottom: 4,
                                     }}
                                   >⧉ DUPLICATE PREVIOUS ROW</button>
-                                  <div style={{ fontSize: 10.5, color: "#4a6a8a", margin: "0 0 12px" }}>
+                                  <div style={{ fontSize: 10.5, color: "var(--cb-ink-dim)", margin: "0 0 12px" }}>
                                     Pulls date, type, registration, captain &amp; cap from the row above; departure = its arrival.
                                   </div>
                                 </>
@@ -657,12 +657,12 @@ export default function LogbookTab({
                                 key={`remarks-${row.id}`}
                                 defaultValue={row.remarks}
                                 onBlur={e => { e.target.style.borderColor = "var(--elb-bdr, #1e3a5f)"; updateCell(rowIdx, "remarks", e.target.value.trim()); }}
-                                onFocus={e => { e.target.style.borderColor = "#4fc3f7"; e.target.style.minHeight = "66px"; }}
+                                onFocus={e => { e.target.style.borderColor = "var(--cb-accent)"; e.target.style.minHeight = "66px"; }}
                                 placeholder="Enter remarks for this sector..."
                                 rows={hasRemarks ? 3 : 1}
                                 style={{
                                   width: "100%", background: "var(--cb-surface-1, #141a2e)", border: "1px solid var(--elb-bdr, #1e3a5f)",
-                                  borderRadius: 4, color: "var(--cb-ink, #e8ecf5)", fontFamily: "'Courier New',monospace",
+                                  borderRadius: 4, color: "var(--cb-ink, #e8ecf5)", fontFamily: "var(--cb-font-mono)",
                                   fontSize: 12.5, padding: "9px 10px", outline: "none",
                                   boxSizing: "border-box", lineHeight: 1.6, minHeight: hasRemarks ? 66 : 30,
                                   transition: "min-height 0.15s ease", marginBottom: 14,
@@ -676,20 +676,20 @@ export default function LogbookTab({
                                   onChange={e => updateCell(rowIdx, "autoland", e.target.checked)}
                                   style={{ width: 14, height: 14, "--cbchk": "#a855f7" }}
                                 />
-                                <label style={{ fontSize: 10.5, color: "#c8d6e5", letterSpacing: "0.08em", cursor: "pointer" }}>AUTOLAND</label>
+                                <label style={{ fontSize: 10.5, color: "var(--cb-ink)", letterSpacing: "0.08em", cursor: "pointer" }}>AUTOLAND</label>
                                 <button
                                   onClick={() => setActivePopup("rec-autoland")}
                                   title="View regulatory reference"
                                   style={{
                                     width: 14, height: 14, borderRadius: "50%",
                                     background: "transparent", border: "1px solid var(--elb-bdr, #1e3a5f)",
-                                    color: "#4a6a8a", fontFamily: "Georgia,serif",
+                                    color: "var(--cb-ink-dim)", fontFamily: "Georgia,serif",
                                     fontStyle: "italic", fontWeight: 700, fontSize: 10,
                                     cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
                                     padding: 0, lineHeight: 1, flexShrink: 0,
                                   }}
-                                  onMouseEnter={e => { e.currentTarget.style.borderColor = "#4fc3f7"; e.currentTarget.style.color = "#4fc3f7"; }}
-                                  onMouseLeave={e => { e.currentTarget.style.borderColor = "var(--elb-bdr, #1e3a5f)"; e.currentTarget.style.color = "#4a6a8a"; }}
+                                  onMouseEnter={e => { e.currentTarget.style.borderColor = "var(--cb-accent)"; e.currentTarget.style.color = "var(--cb-accent)"; }}
+                                  onMouseLeave={e => { e.currentTarget.style.borderColor = "var(--elb-bdr, #1e3a5f)"; e.currentTarget.style.color = "var(--cb-ink-dim)"; }}
                                 >i</button>
                               </div>
                             </div>
@@ -697,21 +697,21 @@ export default function LogbookTab({
                             {settings.dutyLogSyncCode && (
                               <div style={{ flex: "1 1 280px", maxWidth: 340, paddingLeft: 28, borderLeft: "1px solid var(--elb-bdr, #1e3a5f)" }}>
                                 <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
-                                  <span style={{ fontSize: 10.5, letterSpacing: "0.1em", color: "#7c87a3", textTransform: "uppercase" }}>Duty Log</span>
+                                  <span style={{ fontSize: 10.5, letterSpacing: "0.1em", color: "var(--cb-ink-dim)", textTransform: "uppercase" }}>Duty Log</span>
                                   {dutyLogMatch ? (
                                     dutyLogMatch.uncertain ? (
-                                      <span style={{ fontSize: 9.5, letterSpacing: "0.08em", padding: "2px 8px", borderRadius: 20, textTransform: "uppercase", display: "inline-flex", alignItems: "center", gap: 5, background: "rgba(234,179,8,0.08)", border: "1px solid rgba(234,179,8,0.4)", color: "#eab308" }}>
+                                      <span style={{ fontSize: 9.5, letterSpacing: "0.08em", padding: "2px 8px", borderRadius: 4, textTransform: "uppercase", display: "inline-flex", alignItems: "center", gap: 5, background: "color-mix(in srgb, var(--cb-warn) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-warn) 40%, transparent)", color: "var(--cb-warn)" }}>
                                         <span style={{ width: 5, height: 5, borderRadius: "50%", background: "currentColor" }} />
                                         Linked{dutyLogMatch.sector.fltNo ? ` · FLT ${dutyLogMatch.sector.fltNo}` : ""}
                                       </span>
                                     ) : (
-                                      <span style={{ fontSize: 9.5, letterSpacing: "0.08em", padding: "2px 8px", borderRadius: 20, textTransform: "uppercase", display: "inline-flex", alignItems: "center", gap: 5, background: "rgba(52,211,153,0.08)", border: "1px solid rgba(52,211,153,0.35)", color: "#34d399" }}>
+                                      <span style={{ fontSize: 9.5, letterSpacing: "0.08em", padding: "2px 8px", borderRadius: 4, textTransform: "uppercase", display: "inline-flex", alignItems: "center", gap: 5, background: "rgba(52,211,153,0.08)", border: "1px solid rgba(52,211,153,0.35)", color: "#34d399" }}>
                                         <span style={{ width: 5, height: 5, borderRadius: "50%", background: "currentColor" }} />
                                         Linked{dutyLogMatch.sector.fltNo ? ` · FLT ${dutyLogMatch.sector.fltNo}` : ""}
                                       </span>
                                     )
                                   ) : (
-                                    <span style={{ fontSize: 9.5, letterSpacing: "0.08em", padding: "2px 8px", borderRadius: 20, textTransform: "uppercase", display: "inline-flex", alignItems: "center", gap: 5, background: "rgba(124,135,163,0.08)", border: "1px solid var(--elb-bdr, #1e3a5f)", color: "#7c87a3" }}>
+                                    <span style={{ fontSize: 9.5, letterSpacing: "0.08em", padding: "2px 8px", borderRadius: 4, textTransform: "uppercase", display: "inline-flex", alignItems: "center", gap: 5, background: "rgba(124,135,163,0.08)", border: "1px solid var(--elb-bdr, #1e3a5f)", color: "var(--cb-ink-dim)" }}>
                                       <span style={{ width: 5, height: 5, borderRadius: "50%", background: "currentColor" }} />
                                       No match
                                     </span>
@@ -719,26 +719,26 @@ export default function LogbookTab({
                                 </div>
                                 {dutyLogMatch ? (
                                   <>
-                                    <div style={{ fontSize: 9, letterSpacing: "0.08em", color: "#4a6a8a", textTransform: "uppercase", marginBottom: 8 }}>Crew</div>
+                                    <div style={{ fontSize: 9, letterSpacing: "0.08em", color: "var(--cb-ink-dim)", textTransform: "uppercase", marginBottom: 8 }}>Crew</div>
                                     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                                       {(dutyLogMatch.log.crew || []).length > 0 ? sortCrewByRank(dutyLogMatch.log.crew).map((c, ci) => (
                                         <div key={ci} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12 }}>
                                           <span style={{ color: "var(--cb-ink, #e8ecf5)" }}>{c.name}</span>
-                                          <span style={{ color: "#7c87a3", fontSize: 9.5, letterSpacing: "0.06em", whiteSpace: "nowrap" }}>{(c.position || "").toUpperCase()}</span>
+                                          <span style={{ color: "var(--cb-ink-dim)", fontSize: 9.5, letterSpacing: "0.06em", whiteSpace: "nowrap" }}>{(c.position || "").toUpperCase()}</span>
                                         </div>
                                       )) : (
-                                        <div style={{ fontSize: 11, color: "#4a6a8a" }}>No crew listed</div>
+                                        <div style={{ fontSize: 11, color: "var(--cb-ink-dim)" }}>No crew listed</div>
                                       )}
                                     </div>
                                     {dutyLogMatch.uncertain && (
-                                      <div style={{ marginTop: 10, padding: "8px 10px", background: "rgba(234,179,8,0.06)", border: "1px dashed rgba(234,179,8,0.4)", borderRadius: 4, fontSize: 10.5, color: "#eab308", lineHeight: 1.5, display: "flex", gap: 8, alignItems: "flex-start" }}>
+                                      <div style={{ marginTop: 10, padding: "8px 10px", background: "color-mix(in srgb, var(--cb-warn) 6%, transparent)", border: "1px dashed color-mix(in srgb, var(--cb-warn) 40%, transparent)", borderRadius: 4, fontSize: 10.5, color: "var(--cb-warn)", lineHeight: 1.5, display: "flex", gap: 8, alignItems: "flex-start" }}>
                                         <span style={{ flexShrink: 0, lineHeight: 1.1, fontSize: 12 }}>▲</span>
                                         <span>STD/STA mismatch — verify sector.</span>
                                       </div>
                                     )}
                                   </>
                                 ) : (
-                                  <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: "rgba(124,135,163,0.05)", border: "1px dashed var(--elb-bdr, #1e3a5f)", borderRadius: 4, fontSize: 11, color: "#7c87a3" }}>
+                                  <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: "rgba(124,135,163,0.05)", border: "1px dashed var(--elb-bdr, #1e3a5f)", borderRadius: 4, fontSize: 11, color: "var(--cb-ink-dim)" }}>
                                     No Duty Log entry matches this date and route. Check it was logged the same way there.
                                   </div>
                                 )}
@@ -750,32 +750,32 @@ export default function LogbookTab({
                                 {isConfirmingDelete ? (
                                   <div className="elb-anim-rise" style={{
                                     display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10,
-                                    background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.4)",
-                                    borderRadius: 4, padding: "8px 11px", fontSize: 11, color: "#c8d6e5",
+                                    background: "color-mix(in srgb, var(--cb-danger) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-danger) 40%, transparent)",
+                                    borderRadius: 4, padding: "8px 11px", fontSize: 11, color: "var(--cb-ink)",
                                   }}>
                                     <span>Delete this row? This can't be undone.</span>
                                     <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
                                       <button
                                         onClick={() => setConfirmDeleteRowIdx(null)}
-                                        style={{ fontFamily: "'Courier New',monospace", fontSize: 10.5, padding: "5px 9px", borderRadius: 3, cursor: "pointer", background: "transparent", border: "1px solid var(--elb-bdr, #1e3a5f)", color: "#7c87a3" }}
+                                        style={{ fontFamily: "var(--cb-font-mono)", fontSize: 10.5, padding: "5px 9px", borderRadius: 4, cursor: "pointer", background: "var(--cb-surface-2)", border: "1px solid var(--cb-line-2)", color: "var(--cb-ink-2)", boxShadow: "var(--elb-key)" }}
                                       >Cancel</button>
                                       <button
                                         onClick={() => { removeRow(rowIdx, row.id); setConfirmDeleteRowIdx(null); setExpandedRowIdx(null); }}
-                                        style={{ fontFamily: "'Courier New',monospace", fontSize: 10.5, padding: "5px 9px", borderRadius: 3, cursor: "pointer", background: "#ef4444", border: "1px solid #ef4444", color: "#fff", fontWeight: 700 }}
+                                        style={{ fontFamily: "var(--cb-font-mono)", fontSize: 10.5, padding: "5px 9px", borderRadius: 4, cursor: "pointer", background: "var(--cb-danger)", border: "1px solid var(--cb-danger)", color: "#fff", fontWeight: 700, boxShadow: "var(--elb-key)" }}
                                       >Delete</button>
                                     </div>
                                   </div>
                                 ) : (
-                                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                                  <div className="elb-anim-rise" style={{ display: "flex", justifyContent: "flex-end" }}>
                                     <button
                                       onClick={() => {
                                         if (rowHasData(row)) setConfirmDeleteRowIdx(rowIdx);
                                         else { removeRow(rowIdx, row.id); setExpandedRowIdx(null); }
                                       }}
                                       style={{
-                                        background: "transparent", border: "1px solid rgba(239,68,68,0.4)", color: "#ef4444",
-                                        fontFamily: "'Courier New',monospace", fontSize: 10.5, letterSpacing: "0.08em",
-                                        padding: "7px 12px", borderRadius: 4, cursor: "pointer",
+                                        background: "color-mix(in srgb, var(--cb-danger) 10%, var(--cb-surface-2))", border: "1px solid color-mix(in srgb, var(--cb-danger) 40%, transparent)", color: "var(--cb-danger)",
+                                        fontFamily: "var(--cb-font-mono)", fontSize: 10.5, letterSpacing: "0.08em",
+                                        padding: "7px 12px", borderRadius: 4, cursor: "pointer", boxShadow: "var(--elb-key)",
                                       }}
                                     >🗑 DELETE ROW</button>
                                   </div>
@@ -795,19 +795,19 @@ export default function LogbookTab({
 
           {/* ── TOTALS ROW ── */}
           <tr style={{ "--i": rows.length, background: "var(--elb-bginput, #0b1828)", borderTop: "2px solid var(--elb-bdr, #1e3a5f)" }}>
-            <td colSpan={totalsLabelColSpan} style={{ ...tdStyle, color: "#4fc3f7", fontSize: 12, letterSpacing: "0.12em", fontWeight: 700 }}>
+            <td colSpan={totalsLabelColSpan} style={{ ...tdStyle, color: "var(--cb-accent)", fontSize: 12, letterSpacing: "0.12em", fontWeight: 700 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                 <button
                   onClick={addSector}
                   title="Add sector row"
                   style={{
-                    width: 26, height: 26, borderRadius: 8, flexShrink: 0,
-                    background: "rgba(39,174,96,0.9)", border: "1px solid #27ae60",
+                    width: 26, height: 26, borderRadius: 4, flexShrink: 0,
+                    background: "rgba(39,174,96,0.9)", border: "1px solid var(--cb-ok)",
                     color: "#fff", cursor: "pointer", fontSize: 16, fontWeight: 900,
                     display: "flex", alignItems: "center", justifyContent: "center",
                     padding: 0, boxShadow: "0 2px 8px rgba(0,0,0,0.35)",
                   }}
-                  onMouseEnter={e => e.currentTarget.style.background = "#27ae60"}
+                  onMouseEnter={e => e.currentTarget.style.background = "var(--cb-ok)"}
                   onMouseLeave={e => e.currentTarget.style.background = "rgba(39,174,96,0.9)"}
                 >+</button>
                 <span style={{ flex: 1, textAlign: "right" }}>MONTHLY TOTALS →</span>
@@ -825,11 +825,11 @@ export default function LogbookTab({
                 <td key={k} style={{
                   ...tdStyle,
                   textAlign: "center",
-                  color: k === "total" ? "#4fc3f7"
-                    : (k === "dayP1" || k === "nightP1") ? "#22c55e"
-                    : (k === "dayP2" || k === "nightP2") ? "#eab308"
-                    : (k === "dayP1US" || k === "nightP1US") ? "#ef4444"
-                    : "#4fc3f7",
+                  color: k === "total" ? "var(--cb-accent)"
+                    : (k === "dayP1" || k === "nightP1") ? "var(--cb-ok)"
+                    : (k === "dayP2" || k === "nightP2") ? "var(--cb-warn)"
+                    : (k === "dayP1US" || k === "nightP1US") ? "var(--cb-danger)"
+                    : "var(--cb-accent)",
                   fontWeight: 700,
                   fontSize: 14,
                 }}>

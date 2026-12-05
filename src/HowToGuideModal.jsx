@@ -4,19 +4,19 @@ import { useExitAnim } from "./useExitAnim";
 import { useEscClose } from "./useEscClose";
 import { useScrollLock } from "./useScrollLock";
 import { useTransitionAnim } from "./useTransitionAnim";
-import Select from "./Select";
+import Select from "@brand/Select";
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
-const A   = "var(--elb-accent, #3FE0C5)";
-const MINT = "#3FE0C5"; // fixed brand mint for the modal shell — matches Settings modal, not the user-customizable accent
+const A   = "var(--cb-accent)";
+const MINT = "var(--cb-accent)"; // fixed brand mint for the modal shell — matches Settings modal, not the user-customizable accent
 const FONT_DISPLAY = "'Tourney', system-ui, sans-serif";
-const BG  = "#060b14";
-const BG2 = "#0a0f1a";
-const BDR = "#1e3a5f";
-const F   = "'JetBrains Mono','Courier New',monospace";
-const TXT = "#c8dce8";
-const MUT = "#5a8aaa";
-const DIM = "#3a6a8a";
+const BG  = "var(--cb-surface-0)";
+const BG2 = "var(--cb-surface-1)";
+const BDR = "var(--cb-line-2)";
+const F   = "var(--cb-font-mono)";
+const TXT = "var(--cb-ink)";
+const MUT = "var(--cb-ink-2)";
+const DIM = "var(--cb-ink-dim)";
 
 // ── Shared primitives ─────────────────────────────────────────────────────────
 
@@ -32,7 +32,7 @@ function MockField({ label, value }) {
 function MockBtn({ label, primary }) {
   return (
     <div style={{
-      background: primary ? "rgba(63,224,197,0.10)" : "transparent",
+      background: primary ? "color-mix(in srgb, var(--cb-accent) 10%, transparent)" : "transparent",
       border: `1px solid ${primary ? A : BDR}`,
       borderRadius: 4, padding: "8px 0", textAlign: "center",
       color: primary ? A : MUT,
@@ -45,9 +45,9 @@ function MockBtn({ label, primary }) {
 function Note({ children }) {
   return (
     <div style={{
-      background: "rgba(63,224,197,0.05)", border: `1px solid rgba(63,224,197,0.2)`,
+      background: "color-mix(in srgb, var(--cb-accent) 5%, transparent)", border: `1px solid color-mix(in srgb, var(--cb-accent) 20%, transparent)`,
       borderLeft: `3px solid ${A}`, borderRadius: 4,
-      padding: "10px 14px", fontSize: 12, color: "#b8d6e5",
+      padding: "10px 14px", fontSize: 12, color: "var(--cb-ink)",
       margin: "14px 0", lineHeight: 1.7, fontFamily: F,
     }}>⚠ {children}</div>
   );
@@ -57,8 +57,8 @@ function Tip({ children }) {
   return (
     <div style={{
       background: "rgba(59,141,255,0.05)", border: "1px solid rgba(59,141,255,0.2)",
-      borderLeft: "3px solid #3B8DFF", borderRadius: 4,
-      padding: "10px 14px", fontSize: 12, color: "#b8d6e5",
+      borderLeft: "3px solid var(--cb-accent)", borderRadius: 4,
+      padding: "10px 14px", fontSize: 12, color: "var(--cb-ink)",
       margin: "14px 0", lineHeight: 1.7, fontFamily: F,
     }}>💡 {children}</div>
   );
@@ -68,11 +68,11 @@ function Tip({ children }) {
 
 function LandingMockup() {
   return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 6, padding: "24px 28px", margin: "14px 0 20px", textAlign: "center" }}>
+    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "24px 28px", margin: "14px 0 20px", textAlign: "center" }}>
       <div style={{ width: 52, height: 52, borderRadius: 12, background: BG2, border: `1px solid ${BDR}`, margin: "0 auto 14px", display: "flex", alignItems: "center", justifyContent: "center" }}>
         <span style={{ color: A, fontSize: 22, fontWeight: 700, fontFamily: F }}>C</span>
       </div>
-      <div style={{ fontSize: 13, letterSpacing: "0.22em", color: "#e2eef5", fontWeight: 700, fontFamily: "'Tourney',system-ui,sans-serif", marginBottom: 2 }}>CLAUDEBORNE</div>
+      <div style={{ fontSize: 13, letterSpacing: "0.22em", color: "var(--cb-ink)", fontWeight: 700, fontFamily: "'Tourney',system-ui,sans-serif", marginBottom: 2 }}>CLAUDEBORNE</div>
       <div style={{ fontSize: 9, letterSpacing: "0.14em", color: DIM, marginBottom: 22, fontFamily: F }}>eLOGBOOK · CAAM / MCAR 2016</div>
       <div style={{ maxWidth: 240, margin: "0 auto" }}>
         <MockBtn label="SIGN UP" primary />
@@ -90,7 +90,7 @@ function LandingMockup() {
 
 function SignUpMockup() {
   return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 6, padding: "20px 24px", margin: "14px auto 20px", maxWidth: 360 }}>
+    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "20px 24px", margin: "14px auto 20px", maxWidth: 360 }}>
       <div style={{ fontSize: 10, letterSpacing: "0.16em", color: A, fontWeight: 700, marginBottom: 16, fontFamily: F }}>CREATE ACCOUNT</div>
       <MockField label="EMAIL ADDRESS" value="pilot@example.com" />
       <MockField label="PASSWORD" value="••••••••••" />
@@ -103,7 +103,7 @@ function SignUpMockup() {
 
 function PilotProfileMockup() {
   return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 6, padding: "20px 24px", margin: "14px auto 20px", maxWidth: 360 }}>
+    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "20px 24px", margin: "14px auto 20px", maxWidth: 360 }}>
       <div style={{ fontSize: 10, letterSpacing: "0.16em", color: A, fontWeight: 700, marginBottom: 16, fontFamily: F }}>PILOT PROFILE</div>
       <MockField label="FULL NAME" value="CAPT. AMIR RASHID" />
       <MockField label="LICENCE NUMBER" value="ML-ATPL-XXXXX" />
@@ -118,7 +118,7 @@ function PilotProfileMockup() {
 
 function IOSShareMockup() {
   return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 6, margin: "14px auto 20px", maxWidth: 300, overflow: "hidden" }}>
+    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, margin: "14px auto 20px", maxWidth: 300, overflow: "hidden" }}>
       <div style={{ background: BG2, padding: "8px 12px", borderBottom: `1px solid ${BDR}`, display: "flex", alignItems: "center", gap: 8 }}>
         <div style={{ flex: 1, background: BG, border: `1px solid ${BDR}`, borderRadius: 10, padding: "4px 10px", fontSize: 10, color: MUT, fontFamily: F }}>claudeborne.my</div>
         <span style={{ color: A, fontSize: 13 }}>⎙</span>
@@ -126,7 +126,7 @@ function IOSShareMockup() {
       {["Copy", "Add Bookmark", "Add to Favourites", "Find on Page"].map(item => (
         <div key={item} style={{ padding: "10px 16px", fontSize: 11, color: MUT, fontFamily: F, borderBottom: `1px solid ${BG2}` }}>{item}</div>
       ))}
-      <div style={{ padding: "10px 16px", fontSize: 11, color: A, fontFamily: F, fontWeight: 700, background: "rgba(63,224,197,0.06)", display: "flex", alignItems: "center", gap: 8 }}>
+      <div style={{ padding: "10px 16px", fontSize: 11, color: A, fontFamily: F, fontWeight: 700, background: "color-mix(in srgb, var(--cb-accent) 6%, transparent)", display: "flex", alignItems: "center", gap: 8 }}>
         <span>⊞</span> Add to Home Screen
       </div>
     </div>
@@ -135,20 +135,20 @@ function IOSShareMockup() {
 
 function AndroidInstallMockup() {
   return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 6, padding: 16, margin: "14px auto 20px", maxWidth: 320 }}>
+    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: 16, margin: "14px auto 20px", maxWidth: 320 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
-        <div style={{ width: 36, height: 36, borderRadius: 8, background: BG2, border: `1px solid ${BDR}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        <div style={{ width: 36, height: 36, borderRadius: 4, background: BG2, border: `1px solid ${BDR}`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
           <span style={{ color: A, fontSize: 16, fontWeight: 700, fontFamily: F }}>C</span>
         </div>
         <div>
-          <div style={{ fontSize: 11, color: "#e2eef5", fontFamily: F, letterSpacing: "0.06em" }}>ClaudeBorne eLogBook</div>
+          <div style={{ fontSize: 11, color: "var(--cb-ink)", fontFamily: F, letterSpacing: "0.06em" }}>ClaudeBorne eLogBook</div>
           <div style={{ fontSize: 10, color: DIM, fontFamily: F }}>claudeborne.my</div>
         </div>
       </div>
       <div style={{ fontSize: 11, color: MUT, fontFamily: F, marginBottom: 14, lineHeight: 1.6 }}>Add to your home screen for quick access and offline use.</div>
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
         <div style={{ padding: "6px 14px", border: `1px solid ${BDR}`, borderRadius: 4, fontSize: 11, color: MUT, fontFamily: F }}>CANCEL</div>
-        <div style={{ padding: "6px 14px", border: `1px solid ${A}`, borderRadius: 4, fontSize: 11, color: A, fontFamily: F, fontWeight: 700, background: "rgba(63,224,197,0.1)" }}>INSTALL</div>
+        <div style={{ padding: "6px 14px", border: `1px solid ${A}`, borderRadius: 4, fontSize: 11, color: A, fontFamily: F, fontWeight: 700, background: "color-mix(in srgb, var(--cb-accent) 10%, transparent)" }}>INSTALL</div>
       </div>
     </div>
   );
@@ -157,12 +157,12 @@ function AndroidInstallMockup() {
 function HomeScreenMockup() {
   const icons = ["📷", "📧", "🗺", "📱", null, "📅", "⚙️", "🎵"];
   return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 6, padding: 16, margin: "14px auto 20px", maxWidth: 240 }}>
+    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: 16, margin: "14px auto 20px", maxWidth: 240 }}>
       <div style={{ fontSize: 9, color: DIM, fontFamily: F, letterSpacing: "0.08em", marginBottom: 12, textAlign: "center" }}>HOME SCREEN</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
         {icons.map((icon, i) => (
           <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-            <div style={{ width: 44, height: 44, borderRadius: 10, background: icon === null ? BG2 : "#0f1e30", border: icon === null ? `2px solid ${A}` : `1px solid ${BDR}`, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: icon === null ? "0 0 8px rgba(63,224,197,0.25)" : "none" }}>
+            <div style={{ width: 44, height: 44, borderRadius: 10, background: icon === null ? BG2 : "var(--cb-line)", border: icon === null ? `2px solid ${A}` : `1px solid ${BDR}`, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: icon === null ? "0 0 8px color-mix(in srgb, var(--cb-accent) 25%, transparent)" : "none" }}>
               {icon === null
                 ? <span style={{ color: A, fontSize: 18, fontWeight: 700, fontFamily: "'Tourney',system-ui,sans-serif" }}>C</span>
                 : <span style={{ fontSize: 18 }}>{icon}</span>}
@@ -182,11 +182,11 @@ function AppOverviewMockup() {
     <div key={label} title={label} style={{ width: 28, height: 28, border: `1px solid ${BDR}`, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", color: A, fontSize: 12, fontFamily: F, cursor: "default" }}>{label}</div>
   );
   return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 6, margin: "14px 0 20px", overflow: "hidden" }}>
+    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, margin: "14px 0 20px", overflow: "hidden" }}>
       {/* Topbar */}
       <div style={{ background: BG2, borderBottom: `1px solid ${BDR}`, padding: "10px 16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <div style={{ width: 32, height: 32, borderRadius: 8, background: BG, border: `1px solid ${BDR}`, display: "flex", alignItems: "center", justifyContent: "center", color: A, fontSize: 14, fontWeight: 700, fontFamily: "'Tourney',system-ui,sans-serif" }}>C</div>
+          <div style={{ width: 32, height: 32, borderRadius: 4, background: BG, border: `1px solid ${BDR}`, display: "flex", alignItems: "center", justifyContent: "center", color: A, fontSize: 14, fontWeight: 700, fontFamily: "'Tourney',system-ui,sans-serif" }}>C</div>
           <div>
             <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.2em", color: A, fontFamily: "'Tourney',system-ui,sans-serif" }}>CLAUDEBORNE</div>
             <div style={{ fontSize: 8, color: "rgba(255,255,255,0.28)", letterSpacing: "0.16em", fontFamily: F }}>ELOGBOOK</div>
@@ -197,12 +197,12 @@ function AppOverviewMockup() {
             <div style={{ fontSize: 10, color: TXT, fontFamily: F, fontWeight: 700, letterSpacing: "0.1em" }}>CAPT. AMIR RASHID</div>
             <div style={{ fontSize: 9, color: DIM, fontFamily: F }}>YOUR AIRLINE</div>
           </div>
-          <div style={{ width: 28, height: 28, borderRadius: "50%", background: `linear-gradient(135deg, #3FE0C5 0%, #3B8DFF 100%)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: "#0a1020", fontFamily: "'Tourney',system-ui,sans-serif" }}>A</div>
+          <div style={{ width: 28, height: 28, borderRadius: "50%", background: "var(--cb-grad)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: "var(--cb-surface-0)", fontFamily: "'Tourney',system-ui,sans-serif" }}>A</div>
         </div>
       </div>
 
       {/* Page header */}
-      <div style={{ background: "#0d1117", borderBottom: `1px solid ${BDR}`, padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+      <div style={{ background: "var(--cb-surface-1)", borderBottom: `1px solid ${BDR}`, padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
         <div>
           <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: "0.04em", fontFamily: "'Tourney',system-ui,sans-serif" }}>
             <span style={{ color: TXT }}>JUNE </span>
@@ -214,8 +214,8 @@ function AppOverviewMockup() {
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <span style={{ fontSize: 9, color: DIM, fontFamily: F, letterSpacing: "0.12em" }}>SELECT PERIOD</span>
-            <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 3, padding: "3px 10px", fontSize: 10, color: TXT, fontFamily: F }}>JUNE ▾</div>
-            <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 3, padding: "3px 10px", fontSize: 10, color: TXT, fontFamily: F }}>2026 ▾</div>
+            <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "3px 10px", fontSize: 10, color: TXT, fontFamily: F }}>JUNE ▾</div>
+            <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "3px 10px", fontSize: 10, color: TXT, fontFamily: F }}>2026 ▾</div>
           </div>
           <div style={{ display: "flex", gap: 6 }}>
             {["↻", "🔍", "⬡", "🧭", "⚙", "⏻"].map(iconBtn)}
@@ -253,22 +253,22 @@ function SearchMockup() {
     { date: "18", mon: "SEP", route: "WBKK → WMKK", detail: "9M-XYZ · Capt. Rashid · B738", tag: "ARRIVAL" },
   ];
   return (
-    <div style={{ background: "#0d1520", border: `1px solid ${BDR}`, borderRadius: 8, margin: "14px 0 20px", overflow: "hidden" }}>
-      <div style={{ padding: "16px 20px 12px", borderBottom: `1px solid ${BDR}`, background: "linear-gradient(180deg, rgba(63,224,197,0.05), transparent)" }}>
-        <div style={{ fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: 18, color: "#e8f4fd" }}>Find a Flight</div>
+    <div style={{ background: "var(--cb-surface-1)", border: `1px solid ${BDR}`, borderRadius: 4, margin: "14px 0 20px", overflow: "hidden" }}>
+      <div style={{ padding: "16px 20px 12px", borderBottom: `1px solid ${BDR}`, background: "linear-gradient(180deg, color-mix(in srgb, var(--cb-accent) 5%, transparent), transparent)" }}>
+        <div style={{ fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: 18, color: "var(--cb-ink)" }}>Find a Flight</div>
       </div>
       <div style={{ padding: "12px 20px", borderBottom: `1px solid ${BDR}` }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, background: BG, border: `1px solid ${BDR}`, borderRadius: 6, padding: "8px 12px", fontSize: 11, color: MUT, fontFamily: F }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "8px 12px", fontSize: 11, color: MUT, fontFamily: F }}>
           <span>🔍</span> Airport, markings, captain, crew, remarks…
         </div>
       </div>
       <div style={{ padding: "8px 12px" }}>
         {results.map(r => (
-          <div key={r.route} style={{ display: "flex", alignItems: "center", gap: 14, padding: "8px 10px", borderRadius: 6 }}>
+          <div key={r.route} style={{ display: "flex", alignItems: "center", gap: 14, padding: "8px 10px", borderRadius: 4 }}>
             <div style={{ width: 60, fontSize: 10, color: MUT, fontFamily: F }}>{r.date} {r.mon}</div>
-            <div style={{ width: 130, fontSize: 12, fontWeight: 700, color: "#e8f4fd", fontFamily: F }}>{r.route}</div>
+            <div style={{ width: 130, fontSize: 12, fontWeight: 700, color: "var(--cb-ink)", fontFamily: F }}>{r.route}</div>
             <div style={{ flex: 1, fontSize: 10, color: MUT, fontFamily: F }}>{r.detail}</div>
-            <span style={{ fontSize: 8, letterSpacing: "0.1em", fontWeight: 700, padding: "3px 7px", borderRadius: 3, background: "rgba(79,195,247,0.12)", color: "#4fc3f7", border: "1px solid rgba(79,195,247,0.3)" }}>{r.tag}</span>
+            <span style={{ fontSize: 8, letterSpacing: "0.1em", fontWeight: 700, padding: "3px 7px", borderRadius: 4, background: "color-mix(in srgb, var(--cb-accent) 12%, transparent)", color: "var(--cb-accent)", border: "1px solid color-mix(in srgb, var(--cb-accent) 30%, transparent)" }}>{r.tag}</span>
           </div>
         ))}
       </div>
@@ -279,63 +279,63 @@ function SearchMockup() {
 // ── Section 4 mockups ─────────────────────────────────────────────────────────
 
 function LogbookTableMockup() {
-  const thS = { background: "#0b1320", color: MUT, fontSize: 9, letterSpacing: "0.12em", fontWeight: 700, padding: "5px 7px", border: "1px solid #111820", fontFamily: F, textAlign: "center", whiteSpace: "nowrap" };
-  const tdS = { padding: "4px 7px", border: "1px solid #111820", fontFamily: F, fontSize: 11, textAlign: "center", whiteSpace: "nowrap" };
+  const thS = { background: "var(--cb-surface-1)", color: MUT, fontSize: 9, letterSpacing: "0.12em", fontWeight: 700, padding: "5px 7px", border: "1px solid var(--cb-surface-0)", fontFamily: F, textAlign: "center", whiteSpace: "nowrap" };
+  const tdS = { padding: "4px 7px", border: "1px solid var(--cb-surface-0)", fontFamily: F, fontSize: 11, textAlign: "center", whiteSpace: "nowrap" };
 
   const capBadge = (label, color, bg, bdr) => (
-    <span style={{ background: bg, border: `1px solid ${bdr}`, color, borderRadius: 3, padding: "2px 6px", fontSize: 9, fontFamily: F, fontWeight: 700 }}>{label} ▾</span>
+    <span style={{ background: bg, border: `1px solid ${bdr}`, color, borderRadius: 4, padding: "2px 6px", fontSize: 9, fontFamily: F, fontWeight: 700 }}>{label} ▾</span>
   );
   const chkYes = (
-    <span style={{ display: "inline-block", width: 13, height: 13, background: "rgba(63,224,197,0.12)", border: `1px solid ${A}`, borderRadius: 2, position: "relative" }}>
+    <span style={{ display: "inline-block", width: 13, height: 13, background: "color-mix(in srgb, var(--cb-accent) 12%, transparent)", border: `1px solid ${A}`, borderRadius: 2, position: "relative" }}>
       <span style={{ position: "absolute", top: -2, left: 1, color: A, fontSize: 10, fontWeight: 700 }}>✓</span>
     </span>
   );
   const chkNo = <span style={{ display: "inline-block", width: 13, height: 13, background: "transparent", border: `1px solid ${BDR}`, borderRadius: 2 }} />;
 
   return (
-    <div style={{ margin: "14px 0 20px", border: `1px solid ${BDR}`, borderRadius: 6, overflow: "hidden" }}>
+    <div style={{ margin: "14px 0 20px", border: `1px solid ${BDR}`, borderRadius: 4, overflow: "hidden" }}>
       <div style={{ overflowX: "auto" }}>
         <table style={{ borderCollapse: "collapse", width: "100%" }}>
           <thead>
             <tr>
               <th rowSpan={2} style={thS}>#</th>
               <th rowSpan={2} style={thS}>DATE</th>
-              <th colSpan={2} style={{ ...thS, color: "#7ab8d4", borderBottom: "1px solid #1a3050" }}>AIRCRAFT</th>
+              <th colSpan={2} style={{ ...thS, color: "var(--cb-ink-dim)", borderBottom: "1px solid var(--cb-line-2)" }}>AIRCRAFT</th>
               <th rowSpan={2} style={thS}>CAPTAIN</th>
               <th rowSpan={2} style={{ ...thS, lineHeight: 1.35 }}>HOLDER<br />OP. CAP.</th>
               <th rowSpan={2} style={thS}>P.F.</th>
-              <th colSpan={2} style={{ ...thS, color: "#7ab8d4", borderBottom: "1px solid #1a3050" }}>SECTORS</th>
+              <th colSpan={2} style={{ ...thS, color: "var(--cb-ink-dim)", borderBottom: "1px solid var(--cb-line-2)" }}>SECTORS</th>
               <th rowSpan={2} style={thS}>STD</th>
               <th rowSpan={2} style={thS}>STA</th>
-              <th colSpan={3} style={{ ...thS, color: "#f5c542", borderBottom: "1px solid #1a3050" }}>☀ DAY</th>
-              <th colSpan={3} style={{ ...thS, color: "#7ab8d4", borderBottom: "1px solid #1a3050" }}>☾ NIGHT</th>
+              <th colSpan={3} style={{ ...thS, color: "var(--cb-warn)", borderBottom: "1px solid var(--cb-line-2)" }}>☀ DAY</th>
+              <th colSpan={3} style={{ ...thS, color: "var(--cb-ink-dim)", borderBottom: "1px solid var(--cb-line-2)" }}>☾ NIGHT</th>
               <th rowSpan={2} style={{ ...thS, color: A }}>TOTAL</th>
             </tr>
             <tr>
               <th style={thS}>TYPE</th><th style={thS}>REG</th>
               <th style={thS}>DEP</th><th style={thS}>ARR</th>
-              <th style={{ ...thS, color: "#22c55e" }}>P1</th>
-              <th style={{ ...thS, color: "#ef4444" }}>P1 U/S</th>
-              <th style={{ ...thS, color: "#eab308" }}>P2</th>
-              <th style={{ ...thS, color: "#4fc3f7" }}>P1</th>
-              <th style={{ ...thS, color: "#ef4444" }}>P1 U/S</th>
-              <th style={{ ...thS, color: "#4fc3f7" }}>P2</th>
+              <th style={{ ...thS, color: "var(--cb-ok)" }}>P1</th>
+              <th style={{ ...thS, color: "var(--cb-danger)" }}>P1 U/S</th>
+              <th style={{ ...thS, color: "var(--cb-warn)" }}>P2</th>
+              <th style={{ ...thS, color: "var(--cb-accent)" }}>P1</th>
+              <th style={{ ...thS, color: "var(--cb-danger)" }}>P1 U/S</th>
+              <th style={{ ...thS, color: "var(--cb-accent)" }}>P2</th>
             </tr>
           </thead>
           <tbody>
-            <tr style={{ background: "#0a0d12" }}>
-              <td style={{ ...tdS, color: "#2a4a6a" }}>1</td>
+            <tr style={{ background: "var(--cb-surface-0)" }}>
+              <td style={{ ...tdS, color: "var(--cb-ink-dim)" }}>1</td>
               <td style={{ ...tdS, color: TXT }}>15</td>
               <td style={{ ...tdS, color: TXT }}>B737-8</td>
               <td style={{ ...tdS, color: TXT }}>9M-XXX</td>
               <td style={{ ...tdS, color: TXT }}>SELF</td>
-              <td style={tdS}>{capBadge("P1", "#22c55e", "rgba(34,197,94,0.12)", "rgba(34,197,94,0.3)")}</td>
+              <td style={tdS}>{capBadge("P1", "var(--cb-ok)", "color-mix(in srgb, var(--cb-ok) 12%, transparent)", "color-mix(in srgb, var(--cb-ok) 30%, transparent)")}</td>
               <td style={tdS}>{chkYes}</td>
               <td style={{ ...tdS, color: TXT }}>WMKK</td>
               <td style={{ ...tdS, color: TXT }}>WBKK</td>
               <td style={{ ...tdS, color: DIM }}>08:30</td>
               <td style={{ ...tdS, color: DIM }}>10:45</td>
-              <td style={{ ...tdS, color: "#22c55e" }}>02:15</td>
+              <td style={{ ...tdS, color: "var(--cb-ok)" }}>02:15</td>
               <td style={{ ...tdS, color: MUT }}>—</td>
               <td style={{ ...tdS, color: MUT }}>—</td>
               <td style={{ ...tdS, color: MUT }}>—</td>
@@ -343,13 +343,13 @@ function LogbookTableMockup() {
               <td style={{ ...tdS, color: MUT }}>—</td>
               <td style={{ ...tdS, color: A, fontWeight: 700 }}>02:15</td>
             </tr>
-            <tr style={{ background: "#0c1018" }}>
-              <td style={{ ...tdS, color: "#2a4a6a" }}>2</td>
+            <tr style={{ background: "var(--cb-surface-1)" }}>
+              <td style={{ ...tdS, color: "var(--cb-ink-dim)" }}>2</td>
               <td style={{ ...tdS, color: TXT }}>18</td>
               <td style={{ ...tdS, color: TXT }}>B737-8</td>
               <td style={{ ...tdS, color: TXT }}>9M-XYZ</td>
               <td style={{ ...tdS, color: TXT }}>TAN J</td>
-              <td style={tdS}>{capBadge("P2", "#eab308", "rgba(234,179,8,0.12)", "rgba(234,179,8,0.3)")}</td>
+              <td style={tdS}>{capBadge("P2", "var(--cb-warn)", "color-mix(in srgb, var(--cb-warn) 12%, transparent)", "color-mix(in srgb, var(--cb-warn) 30%, transparent)")}</td>
               <td style={tdS}>{chkNo}</td>
               <td style={{ ...tdS, color: TXT }}>WBKK</td>
               <td style={{ ...tdS, color: TXT }}>WMKK</td>
@@ -358,7 +358,7 @@ function LogbookTableMockup() {
               <td style={{ ...tdS, color: MUT }}>—</td>
               <td style={{ ...tdS, color: MUT }}>—</td>
               <td style={{ ...tdS, color: MUT }}>—</td>
-              <td style={{ ...tdS, color: "#4fc3f7" }}>01:30</td>
+              <td style={{ ...tdS, color: "var(--cb-accent)" }}>01:30</td>
               <td style={{ ...tdS, color: MUT }}>—</td>
               <td style={{ ...tdS, color: MUT }}>—</td>
               <td style={{ ...tdS, color: A, fontWeight: 700 }}>01:30</td>
@@ -366,8 +366,8 @@ function LogbookTableMockup() {
           </tbody>
         </table>
       </div>
-      <div style={{ padding: "8px 14px", background: "#080b10", borderTop: "1px solid #0f1820" }}>
-        <span style={{ background: "transparent", border: `1px solid ${BDR}`, borderRadius: 3, color: A, fontFamily: F, fontSize: 10, letterSpacing: "0.15em", padding: "5px 14px", fontWeight: 700 }}>✚ ADD SECTOR</span>
+      <div style={{ padding: "8px 14px", background: "var(--cb-surface-1)", borderTop: "1px solid var(--cb-line)" }}>
+        <span style={{ background: "transparent", border: `1px solid ${BDR}`, borderRadius: 4, color: A, fontFamily: F, fontSize: 10, letterSpacing: "0.15em", padding: "5px 14px", fontWeight: 700 }}>✚ ADD SECTOR</span>
       </div>
     </div>
   );
@@ -375,16 +375,16 @@ function LogbookTableMockup() {
 
 function HOCMockup() {
   const opts = [
-    { label: "P1",     desc: "Pilot in Command",                       color: "#22c55e", bg: "rgba(34,197,94,0.12)",  bdr: "rgba(34,197,94,0.3)" },
-    { label: "P2",     desc: "Co-Pilot / Second in Command",           color: "#eab308", bg: "rgba(234,179,8,0.12)",  bdr: "rgba(234,179,8,0.3)" },
-    { label: "P1 U/S", desc: "Pilot in Command Under Supervision",     color: "#ef4444", bg: "rgba(239,68,68,0.12)",  bdr: "rgba(239,68,68,0.3)" },
+    { label: "P1",     desc: "Pilot in Command",                       color: "var(--cb-ok)", bg: "color-mix(in srgb, var(--cb-ok) 12%, transparent)",  bdr: "color-mix(in srgb, var(--cb-ok) 30%, transparent)" },
+    { label: "P2",     desc: "Co-Pilot / Second in Command",           color: "var(--cb-warn)", bg: "color-mix(in srgb, var(--cb-warn) 12%, transparent)",  bdr: "color-mix(in srgb, var(--cb-warn) 30%, transparent)" },
+    { label: "P1 U/S", desc: "Pilot in Command Under Supervision",     color: "var(--cb-danger)", bg: "color-mix(in srgb, var(--cb-danger) 12%, transparent)",  bdr: "color-mix(in srgb, var(--cb-danger) 30%, transparent)" },
   ];
   return (
-    <div style={{ margin: "14px 0 20px", background: BG, border: `1px solid ${BDR}`, borderRadius: 6, padding: "14px 16px" }}>
+    <div style={{ margin: "14px 0 20px", background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "14px 16px" }}>
       <div style={{ fontSize: 9, letterSpacing: "0.16em", color: DIM, fontFamily: F, marginBottom: 12 }}>HOLDER OPERATING CAPACITY — OPTIONS</div>
       {opts.map(o => (
         <div key={o.label} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
-          <span style={{ background: o.bg, border: `1px solid ${o.bdr}`, color: o.color, borderRadius: 3, padding: "3px 8px", fontSize: 10, fontFamily: F, fontWeight: 700, minWidth: 56, textAlign: "center" }}>{o.label}</span>
+          <span style={{ background: o.bg, border: `1px solid ${o.bdr}`, color: o.color, borderRadius: 4, padding: "3px 8px", fontSize: 10, fontFamily: F, fontWeight: 700, minWidth: 56, textAlign: "center" }}>{o.label}</span>
           <span style={{ fontSize: 11, color: TXT, fontFamily: F }}>{o.desc}</span>
         </div>
       ))}
@@ -395,16 +395,16 @@ function HOCMockup() {
 // ── Section 5 mockups — Remarks ──────────────────────────────────────────────
 
 function NumberColumnMockup() {
-  const thS = { background: "#0b1320", color: MUT, fontSize: 9, letterSpacing: "0.12em", fontWeight: 700, padding: "5px 8px", borderBottom: "1px solid #111820", fontFamily: F, textAlign: "center", whiteSpace: "nowrap" };
+  const thS = { background: "var(--cb-surface-1)", color: MUT, fontSize: 9, letterSpacing: "0.12em", fontWeight: 700, padding: "5px 8px", borderBottom: "1px solid var(--cb-surface-0)", fontFamily: F, textAlign: "center", whiteSpace: "nowrap" };
   const tdS = { padding: "4px 8px", fontFamily: F, fontSize: 12, color: TXT, textAlign: "center", whiteSpace: "nowrap" };
   const rows = [
-    { num: 1, color: "#6f93b8", ul: false, date: "12 JUN 26", dep: "DXB", arr: "LHR" },
-    { num: 2, color: "#f5c542", ul: true,  date: "13 JUN 26", dep: "LHR", arr: "DXB" },
+    { num: 1, color: "var(--cb-ink-dim)", ul: false, date: "12 JUN 26", dep: "DXB", arr: "LHR" },
+    { num: 2, color: "var(--cb-warn)", ul: true,  date: "13 JUN 26", dep: "LHR", arr: "DXB" },
     { num: 3, color: "#a855f7", ul: true,  date: "14 JUN 26", dep: "DXB", arr: "SIN" },
     { num: 4, color: "#ec4899", ul: true,  date: "15 JUN 26", dep: "SIN", arr: "DXB" },
   ];
   return (
-    <div style={{ margin: "14px 0 20px", border: `1px solid ${BDR}`, borderRadius: 6, overflow: "hidden" }}>
+    <div style={{ margin: "14px 0 20px", border: `1px solid ${BDR}`, borderRadius: 4, overflow: "hidden" }}>
       <table style={{ borderCollapse: "collapse", width: "100%", fontFamily: F }}>
         <thead>
           <tr>
@@ -417,7 +417,7 @@ function NumberColumnMockup() {
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.num} style={{ background: i % 2 === 0 ? "#0a0d12" : "#0c1018" }}>
+            <tr key={r.num} style={{ background: i % 2 === 0 ? "var(--cb-surface-0)" : "var(--cb-surface-1)" }}>
               <td style={{ ...tdS, padding: 0 }}>
                 <button style={{
                   width: "100%", minHeight: 30, background: "transparent", border: "none",
@@ -434,9 +434,9 @@ function NumberColumnMockup() {
           ))}
         </tbody>
       </table>
-      <div style={{ background: "#080b10", borderTop: "1px solid #0f1820", padding: "8px 14px", display: "flex", gap: 16, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 10, color: "#6f93b8", fontFamily: F }}>● none</span>
-        <span style={{ fontSize: 10, color: "#f5c542", fontFamily: F }}>● remarks</span>
+      <div style={{ background: "var(--cb-surface-1)", borderTop: "1px solid var(--cb-line)", padding: "8px 14px", display: "flex", gap: 16, flexWrap: "wrap" }}>
+        <span style={{ fontSize: 10, color: "var(--cb-ink-dim)", fontFamily: F }}>● none</span>
+        <span style={{ fontSize: 10, color: "var(--cb-warn)", fontFamily: F }}>● remarks</span>
         <span style={{ fontSize: 10, color: "#a855f7", fontFamily: F }}>● autoland</span>
         <span style={{ fontSize: 10, color: "#ec4899", fontFamily: F }}>● remarks + autoland</span>
       </div>
@@ -446,24 +446,24 @@ function NumberColumnMockup() {
 
 function RemarksPanelMockup() {
   return (
-    <div style={{ background: "rgba(0,0,0,0.45)", borderRadius: 6, padding: 20, display: "flex", alignItems: "center", justifyContent: "center", margin: "14px 0 20px", minHeight: 300 }}>
-      <div style={{ background: "#141a2e", border: `1px solid ${BDR}`, borderTop: "2px solid #4fc3f7", borderRadius: 6, padding: "20px 22px 18px", maxWidth: 420, width: "100%", fontFamily: F }}>
+    <div style={{ background: "rgba(0,0,0,0.45)", borderRadius: 4, padding: 20, display: "flex", alignItems: "center", justifyContent: "center", margin: "14px 0 20px", minHeight: 300 }}>
+      <div style={{ background: "var(--cb-surface-1)", border: `1px solid ${BDR}`, borderTop: "2px solid var(--cb-accent)", borderRadius: 4, padding: "20px 22px 18px", maxWidth: 420, width: "100%", fontFamily: F }}>
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
           <div>
-            <div style={{ fontSize: 10, letterSpacing: "0.16em", color: "#4fc3f7", marginBottom: 5 }}>ROW 2 · DATE 13 JUN 26</div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: "#e8ecf5", letterSpacing: "0.07em" }}>REMARKS</div>
+            <div style={{ fontSize: 10, letterSpacing: "0.16em", color: "var(--cb-accent)", marginBottom: 5 }}>ROW 2 · DATE 13 JUN 26</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--cb-ink)", letterSpacing: "0.07em" }}>REMARKS</div>
           </div>
-          <div style={{ background: "transparent", border: `1px solid ${BDR}`, borderRadius: 3, color: "#7c87a3", fontSize: 12, width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>✕</div>
+          <div style={{ background: "transparent", border: `1px solid ${BDR}`, borderRadius: 4, color: "var(--cb-ink-dim)", fontSize: 12, width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>✕</div>
         </div>
         <div style={{ height: 1, background: BDR, marginBottom: 14 }} />
-        <div style={{ background: "#0a1020", border: `1px solid ${BDR}`, borderRadius: 4, color: MUT, fontFamily: F, fontSize: 12, padding: "10px 12px", lineHeight: 1.6, minHeight: 90, boxSizing: "border-box", fontStyle: "italic" }}>Enter remarks for this sector…</div>
+        <div style={{ background: "var(--cb-surface-0)", border: `1px solid ${BDR}`, borderRadius: 4, color: MUT, fontFamily: F, fontSize: 12, padding: "10px 12px", lineHeight: 1.6, minHeight: 90, boxSizing: "border-box", fontStyle: "italic" }}>Enter remarks for this sector…</div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, marginBottom: 6 }}>
           <div style={{ width: 14, height: 14, border: `1px solid ${BDR}`, borderRadius: 2, flexShrink: 0 }} />
-          <span style={{ fontSize: 11, color: "#b8c0d4", letterSpacing: "0.08em" }}>AUTOLAND</span>
+          <span style={{ fontSize: 11, color: "var(--cb-ink-2)", letterSpacing: "0.08em" }}>AUTOLAND</span>
         </div>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
-          <div style={{ background: "transparent", border: `1px solid ${BDR}`, borderRadius: 4, color: "#7c87a3", fontSize: 11, letterSpacing: "0.12em", padding: "6px 16px" }}>CANCEL</div>
-          <div style={{ background: "rgba(79,195,247,0.08)", border: "1px solid #4fc3f7", borderRadius: 4, color: "#4fc3f7", fontSize: 11, letterSpacing: "0.12em", padding: "6px 20px", fontWeight: 700 }}>SAVE REMARKS</div>
+          <div style={{ background: "transparent", border: `1px solid ${BDR}`, borderRadius: 4, color: "var(--cb-ink-dim)", fontSize: 11, letterSpacing: "0.12em", padding: "6px 16px" }}>CANCEL</div>
+          <div style={{ background: "color-mix(in srgb, var(--cb-accent) 8%, transparent)", border: "1px solid var(--cb-accent)", borderRadius: 4, color: "var(--cb-accent)", fontSize: 11, letterSpacing: "0.12em", padding: "6px 20px", fontWeight: 700 }}>SAVE REMARKS</div>
         </div>
       </div>
     </div>
@@ -474,13 +474,13 @@ function RemarksPanelMockup() {
 
 function DayNightSettingMockup() {
   return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 6, padding: "16px 20px", margin: "14px auto 20px", maxWidth: 400 }}>
+    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "16px 20px", margin: "14px auto 20px", maxWidth: 400 }}>
       <div style={{ fontSize: 9, letterSpacing: "0.12em", color: DIM, marginBottom: 12, fontFamily: F }}>SETTINGS → LOGBOOK · DAY/NIGHT METHOD</div>
       {[
         { label: "Fixed bands",  desc: "Night: 11:30 – 23:30 UTC. Simple, consistent.", selected: false },
         { label: "Dynamic",      desc: "Sun below −6° along the great-circle route. Most accurate.", selected: true },
       ].map(opt => (
-        <div key={opt.label} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 12px", background: opt.selected ? "rgba(63,224,197,0.06)" : BG2, border: `1px solid ${opt.selected ? A : BDR}`, borderRadius: 4, marginBottom: 8 }}>
+        <div key={opt.label} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 12px", background: opt.selected ? "color-mix(in srgb, var(--cb-accent) 6%, transparent)" : BG2, border: `1px solid ${opt.selected ? A : BDR}`, borderRadius: 4, marginBottom: 8 }}>
           <div style={{ width: 13, height: 13, borderRadius: "50%", border: `2px solid ${opt.selected ? A : DIM}`, background: opt.selected ? A : "transparent", flexShrink: 0, marginTop: 2 }} />
           <div>
             <div style={{ fontSize: 11, color: opt.selected ? A : TXT, fontFamily: F, letterSpacing: "0.06em", marginBottom: 2 }}>{opt.label}</div>
@@ -496,24 +496,24 @@ function DayNightSplitMockup() {
   const cols = [
     { label: "STD",        value: "23:00", hi: false },
     { label: "STA",        value: "01:30", hi: false },
-    { label: "☀ DAY P1",  value: "00:30", hi: true, color: "#22c55e" },
-    { label: "☾ NIGHT P1",value: "02:00", hi: true, color: "#4fc3f7" },
+    { label: "☀ DAY P1",  value: "00:30", hi: true, color: "var(--cb-ok)" },
+    { label: "☾ NIGHT P1",value: "02:00", hi: true, color: "var(--cb-accent)" },
     { label: "TOTAL",      value: "02:30", hi: true, color: A },
   ];
   return (
-    <div style={{ overflowX: "auto", margin: "14px 0 20px", border: `1px solid ${BDR}`, borderRadius: 6 }}>
+    <div style={{ overflowX: "auto", margin: "14px 0 20px", border: `1px solid ${BDR}`, borderRadius: 4 }}>
       <table style={{ borderCollapse: "collapse", fontFamily: F, fontSize: 11, width: "100%" }}>
         <thead>
           <tr style={{ background: BG }}>
             {cols.map(c => (
-              <th key={c.label} style={{ padding: "6px 10px", color: c.hi ? c.color : DIM, letterSpacing: "0.1em", fontWeight: 700, borderBottom: `2px solid ${c.hi ? c.color : BDR}`, borderRight: "1px solid #0f1e30", whiteSpace: "nowrap", textAlign: "center" }}>{c.label}</th>
+              <th key={c.label} style={{ padding: "6px 10px", color: c.hi ? c.color : DIM, letterSpacing: "0.1em", fontWeight: 700, borderBottom: `2px solid ${c.hi ? c.color : BDR}`, borderRight: "1px solid var(--cb-line)", whiteSpace: "nowrap", textAlign: "center" }}>{c.label}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           <tr style={{ background: BG2 }}>
             {cols.map(c => (
-              <td key={c.label} style={{ padding: "7px 10px", color: c.hi ? c.color : TXT, borderRight: "1px solid #0f1e30", textAlign: "center", whiteSpace: "nowrap", fontWeight: c.hi ? 600 : 400 }}>{c.value}</td>
+              <td key={c.label} style={{ padding: "7px 10px", color: c.hi ? c.color : TXT, borderRight: "1px solid var(--cb-line)", textAlign: "center", whiteSpace: "nowrap", fontWeight: c.hi ? 600 : 400 }}>{c.value}</td>
             ))}
           </tr>
         </tbody>
@@ -526,15 +526,15 @@ function DayNightSplitMockup() {
 
 function SyncStatusMockup() {
   const states = [
-    { label: "✓ SAVED",       color: "#22c55e", desc: "Saved to this device" },
-    { label: "● PENDING",     color: "#f5c542", desc: "Saved here, not uploaded yet" },
-    { label: "SYNCING",       color: "#7c87a3", desc: "Upload in progress" },
-    { label: "✓ UPDATED",     color: "#22c55e", desc: "Cloud and Duty Log both done" },
-    { label: "✗ FAILED",      color: "#ef4444", desc: "Tap to retry" },
-    { label: "✈ OFFLINE",     color: "#f5c542", desc: "No network — local only" },
+    { label: "✓ SAVED",       color: "var(--cb-ok)", desc: "Saved to this device" },
+    { label: "● PENDING",     color: "var(--cb-warn)", desc: "Saved here, not uploaded yet" },
+    { label: "SYNCING",       color: "var(--cb-ink-dim)", desc: "Upload in progress" },
+    { label: "✓ UPDATED",     color: "var(--cb-ok)", desc: "Cloud and Duty Log both done" },
+    { label: "✗ FAILED",      color: "var(--cb-danger)", desc: "Tap to retry" },
+    { label: "✈ OFFLINE",     color: "var(--cb-warn)", desc: "No network — local only" },
   ];
   return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 6, padding: "16px 20px", margin: "14px 0 20px" }}>
+    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "16px 20px", margin: "14px 0 20px" }}>
       <div style={{ fontSize: 9, letterSpacing: "0.14em", color: DIM, fontFamily: F, marginBottom: 12 }}>SYNC STATUS STATES</div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         {states.map(s => (
@@ -553,8 +553,8 @@ function SyncStatusMockup() {
 
 function SyncConflictMockup() {
   return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 6, padding: "18px 20px", margin: "14px auto 20px", maxWidth: 380 }}>
-      <div style={{ fontSize: 10, letterSpacing: "0.14em", color: "#f0a830", fontWeight: 700, marginBottom: 6, fontFamily: F }}>⚠ SYNC CONFLICT DETECTED</div>
+    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "18px 20px", margin: "14px auto 20px", maxWidth: 380 }}>
+      <div style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--cb-warn)", fontWeight: 700, marginBottom: 6, fontFamily: F }}>⚠ SYNC CONFLICT DETECTED</div>
       <div style={{ fontSize: 11, color: MUT, fontFamily: F, marginBottom: 14, lineHeight: 1.6 }}>Your local data and cloud data differ. Choose which version to keep.</div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
         {[
@@ -570,7 +570,7 @@ function SyncConflictMockup() {
         ))}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-        <div style={{ padding: "8px 0", border: `1px solid ${A}`, borderRadius: 4, textAlign: "center", fontSize: 11, color: A, fontFamily: F, fontWeight: 700, background: "rgba(63,224,197,0.08)" }}>KEEP LOCAL</div>
+        <div style={{ padding: "8px 0", border: `1px solid ${A}`, borderRadius: 4, textAlign: "center", fontSize: 11, color: A, fontFamily: F, fontWeight: 700, background: "color-mix(in srgb, var(--cb-accent) 8%, transparent)" }}>KEEP LOCAL</div>
         <div style={{ padding: "8px 0", border: `1px solid ${BDR}`, borderRadius: 4, textAlign: "center", fontSize: 11, color: MUT, fontFamily: F }}>KEEP CLOUD</div>
       </div>
     </div>
@@ -586,7 +586,7 @@ function MockSeg({ options, value }) {
       {options.map((o, i) => (
         <div key={o} style={{
           flex: 1, textAlign: "center", padding: "7px 4px", fontSize: 10, letterSpacing: "0.1em", fontFamily: F,
-          color: o === value ? A : MUT, background: o === value ? "rgba(63,224,197,0.10)" : "transparent",
+          color: o === value ? A : MUT, background: o === value ? "color-mix(in srgb, var(--cb-accent) 10%, transparent)" : "transparent",
           borderLeft: i ? `1px solid ${BDR}` : "none", fontWeight: o === value ? 700 : 400,
         }}>{o}</div>
       ))}
@@ -598,7 +598,7 @@ function ExportModalMockup({ format = "xlsx" }) {
   const pdf = format === "pdf";
   const label = (text) => <div style={{ fontSize: 9, letterSpacing: "0.12em", color: DIM, marginBottom: 4, fontFamily: F }}>{text}</div>;
   return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 6, overflow: "hidden", margin: "14px auto 20px", maxWidth: 380 }}>
+    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, overflow: "hidden", margin: "14px auto 20px", maxWidth: 380 }}>
       <div style={{ background: BG2, borderBottom: `1px solid ${BDR}`, padding: "10px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div>
           <div style={{ fontSize: 8, color: DIM, fontFamily: F, letterSpacing: "0.1em", marginBottom: 2 }}>DATA MANAGEMENT</div>
@@ -643,14 +643,14 @@ function ExportModalMockup({ format = "xlsx" }) {
 function ExcelSheetsMockup() {
   const tabs = ["Profile", "Carry Forward", "Flights", "Summary"];
   return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 6, overflow: "hidden", margin: "14px auto 20px" }}>
-      <div style={{ background: "#1a1a2e", padding: "16px 16px 12px" }}>
-        <div style={{ fontSize: 9, color: "#5a7a6a", fontFamily: F, marginBottom: 8 }}>ClaudeBorne_eLogBook_Export_2026.xlsx</div>
-        <div style={{ height: 28, background: "#0f1525", borderRadius: 2, opacity: 0.5 }} />
+    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, overflow: "hidden", margin: "14px auto 20px" }}>
+      <div style={{ background: "var(--cb-surface-1)", padding: "16px 16px 12px" }}>
+        <div style={{ fontSize: 9, color: "var(--cb-ink-dim)", fontFamily: F, marginBottom: 8 }}>ClaudeBorne_eLogBook_Export_2026.xlsx</div>
+        <div style={{ height: 28, background: "var(--cb-surface-2)", borderRadius: 2, opacity: 0.5 }} />
       </div>
-      <div style={{ display: "flex", borderTop: `2px solid ${BDR}`, background: "#141420" }}>
+      <div style={{ display: "flex", borderTop: `2px solid ${BDR}`, background: "var(--cb-surface-2)" }}>
         {tabs.map((tab, i) => (
-          <div key={tab} style={{ padding: "7px 12px", fontSize: 10, fontFamily: F, letterSpacing: "0.05em", color: i === 2 ? "#0a0d12" : MUT, background: i === 2 ? A : "transparent", borderRight: `1px solid ${BDR}`, whiteSpace: "nowrap" }}>{tab}</div>
+          <div key={tab} style={{ padding: "7px 12px", fontSize: 10, fontFamily: F, letterSpacing: "0.05em", color: i === 2 ? "var(--cb-surface-0)" : MUT, background: i === 2 ? A : "transparent", borderRight: `1px solid ${BDR}`, whiteSpace: "nowrap" }}>{tab}</div>
         ))}
       </div>
     </div>
@@ -661,14 +661,14 @@ function ExcelSheetsMockup() {
 
 function CarryForwardMockup() {
   return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 6, overflow: "hidden", margin: "14px auto 20px", maxWidth: 420 }}>
+    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, overflow: "hidden", margin: "14px auto 20px", maxWidth: 420 }}>
       {/* Settings-style shell */}
       <div style={{ background: BG2, borderBottom: `1px solid ${BDR}`, padding: "10px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div style={{ fontSize: 10, color: A, letterSpacing: "0.14em", fontFamily: F, fontWeight: 700 }}>SETTINGS</div>
         <span style={{ color: DIM, fontSize: 14 }}>✕</span>
       </div>
       {/* 4-tab bar */}
-      <div style={{ display: "flex", borderBottom: `1px solid ${BDR}`, background: "#080f1a" }}>
+      <div style={{ display: "flex", borderBottom: `1px solid ${BDR}`, background: "var(--cb-surface-0)" }}>
         {["PROFILE", "APPEARANCE", "LOGBOOK", "ABOUT"].map((t, i) => (
           <div key={t} style={{ flex: 1, padding: "7px 4px", fontSize: 8, fontFamily: F, letterSpacing: "0.06em", color: i === 2 ? A : DIM, borderBottom: i === 2 ? `2px solid ${A}` : "none", textAlign: "center", fontWeight: i === 2 ? 700 : 400 }}>{t}</div>
         ))}
@@ -704,17 +704,17 @@ function SettingsMockup() {
     { label: "ABOUT",      hint: "help · update · changelog" },
   ];
   return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 6, overflow: "hidden", margin: "14px auto 20px" }}>
+    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, overflow: "hidden", margin: "14px auto 20px" }}>
       <div style={{ background: BG2, borderBottom: `1px solid ${BDR}`, padding: "10px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div style={{ fontSize: 10, color: A, letterSpacing: "0.14em", fontFamily: F, fontWeight: 700 }}>SETTINGS</div>
         <span style={{ color: DIM, fontSize: 14 }}>✕</span>
       </div>
       <div style={{ display: "flex" }}>
-        <div style={{ width: "42%", borderRight: `1px solid ${BDR}`, background: "#080f1a", padding: "6px 0" }}>
+        <div style={{ width: "42%", borderRight: `1px solid ${BDR}`, background: "var(--cb-surface-0)", padding: "6px 0" }}>
           {tabs.map((t, i) => (
             <div key={t.label} style={{ padding: "7px 12px", fontFamily: F, borderLeft: i === 0 ? `2px solid ${A}` : "2px solid transparent", background: i === 0 ? BG2 : "transparent" }}>
               <div style={{ fontSize: 8, letterSpacing: "0.08em", color: i === 0 ? A : DIM, fontWeight: i === 0 ? 700 : 400 }}>{t.label}</div>
-              <div style={{ fontSize: 7, color: i === 0 ? DIM : "#1a3050", marginTop: 2 }}>{t.hint}</div>
+              <div style={{ fontSize: 7, color: i === 0 ? DIM : "var(--cb-line-2)", marginTop: 2 }}>{t.hint}</div>
             </div>
           ))}
         </div>
@@ -728,16 +728,16 @@ function SettingsMockup() {
 
 function DangerZoneMockup() {
   return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 6, overflow: "hidden", margin: "14px auto 20px", maxWidth: 400 }}>
+    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, overflow: "hidden", margin: "14px auto 20px", maxWidth: 400 }}>
       <div style={{ background: "rgba(220,50,50,0.06)", borderBottom: "1px solid rgba(220,50,50,0.2)", padding: "10px 16px", display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ color: "#dc3232" }}>⚠</span>
-        <div style={{ fontSize: 10, color: "#dc3232", letterSpacing: "0.14em", fontFamily: F, fontWeight: 700 }}>DANGER ZONE</div>
+        <span style={{ color: "var(--cb-danger)" }}>⚠</span>
+        <div style={{ fontSize: 10, color: "var(--cb-danger)", letterSpacing: "0.14em", fontFamily: F, fontWeight: 700 }}>DANGER ZONE</div>
       </div>
       <div style={{ padding: "16px 20px" }}>
         <div style={{ fontSize: 11, color: MUT, fontFamily: F, lineHeight: 1.7, marginBottom: 14 }}>
           Delete your account and all its data for good. You can't undo this.
         </div>
-        <div style={{ padding: "9px 0", border: "1px solid rgba(220,50,50,0.4)", borderRadius: 4, textAlign: "center", fontSize: 11, color: "#dc3232", fontFamily: F, fontWeight: 700, letterSpacing: "0.1em", background: "rgba(220,50,50,0.06)" }}>
+        <div style={{ padding: "9px 0", border: "1px solid rgba(220,50,50,0.4)", borderRadius: 4, textAlign: "center", fontSize: 11, color: "var(--cb-danger)", fontFamily: F, fontWeight: 700, letterSpacing: "0.1em", background: "rgba(220,50,50,0.06)" }}>
           DELETE ACCOUNT
         </div>
       </div>
@@ -912,8 +912,8 @@ const SECTIONS = [
         <RemarksPanelMockup />
         <h4>Row number colour states</h4>
         <ul>
-          <li><strong style={{ color: "#6f93b8" }}>Slate</strong> — no remarks, no autoland</li>
-          <li><strong style={{ color: "#f5c542" }}>Gold</strong> — remarks entered, no autoland</li>
+          <li><strong style={{ color: "var(--cb-ink-dim)" }}>Slate</strong> — no remarks, no autoland</li>
+          <li><strong style={{ color: "var(--cb-warn)" }}>Gold</strong> — remarks entered, no autoland</li>
           <li><strong style={{ color: "#a855f7" }}>Purple</strong> — autoland flagged, no remarks text</li>
           <li><strong style={{ color: "#ec4899" }}>Magenta</strong> — both remarks and autoland</li>
         </ul>
@@ -1110,18 +1110,18 @@ export default function HowToGuideModal({ open, onClose, version, animStyle }) {
       style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", backdropFilter: "blur(3px)", zIndex: 2200, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <ChamferFrame className={"elb-pop" + exitCls} face="#0a0d12" style={{ width: "100%", maxWidth: 860, height: "90vh" }}>
+      <ChamferFrame className={"elb-pop" + exitCls} face="var(--cb-surface-0)" style={{ width: "100%", maxWidth: 860, height: "90vh" }}>
 
         {/* Header */}
         <div style={{
           display: "flex", alignItems: "flex-start", justifyContent: "space-between", padding: "14px 20px",
-          borderBottom: `1px solid ${BDR}`, background: "linear-gradient(180deg, rgba(63,224,197,0.04), transparent)", flexShrink: 0,
+          borderBottom: `1px solid ${BDR}`, background: "linear-gradient(180deg, color-mix(in srgb, var(--cb-accent) 4%, transparent), transparent)", flexShrink: 0,
         }}>
           <div>
             <div style={{ fontSize: 10, letterSpacing: "0.2em", color: MINT, marginBottom: 4, fontFamily: F, textTransform: "uppercase" }}>
               // guide{vLabel ? ` · ${vLabel}` : ""}
             </div>
-            <div style={{ fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: 17, letterSpacing: "0.03em", color: "#e2eef5" }}>How-to guide</div>
+            <div style={{ fontFamily: FONT_DISPLAY, fontWeight: 700, fontSize: 17, letterSpacing: "0.03em", color: "var(--cb-ink)" }}>How-to guide</div>
           </div>
           <button
             onClick={onClose}
@@ -1137,7 +1137,7 @@ export default function HowToGuideModal({ open, onClose, version, animStyle }) {
           value={active}
           onChange={setActive}
           aria-label="Chapter"
-          style={{ margin: "10px 16px 0", padding: "8px 10px", background: "rgba(63,224,197,0.07)", border: `1px solid ${A}`, borderRadius: 0, color: A, fontSize: 12, letterSpacing: "0.08em", fontFamily: F }}
+          style={{ margin: "10px 16px 0", padding: "8px 10px", background: "color-mix(in srgb, var(--cb-accent) 7%, transparent)", border: `1px solid ${A}`, borderRadius: 0, color: A, fontSize: 12, letterSpacing: "0.08em", fontFamily: F }}
           options={SECTIONS.map((s, i) => ({ value: i, label: s.title }))}
         />
 
@@ -1153,9 +1153,9 @@ export default function HowToGuideModal({ open, onClose, version, animStyle }) {
                 style={{
                   display: "flex", alignItems: "center", gap: 10,
                   width: "100%", padding: "11px 16px",
-                  background: active === i ? "rgba(63,224,197,0.07)" : "transparent",
+                  background: active === i ? "color-mix(in srgb, var(--cb-accent) 7%, transparent)" : "transparent",
                   borderLeft: `3px solid ${active === i ? A : "transparent"}`,
-                  border: "none", borderBottom: `1px solid #0f1e30`,
+                  border: "none", borderBottom: `1px solid var(--cb-line)`,
                   color: active === i ? A : MUT,
                   cursor: "pointer", textAlign: "left",
                   fontSize: 11, letterSpacing: "0.08em", fontFamily: F,
@@ -1189,18 +1189,18 @@ export default function HowToGuideModal({ open, onClose, version, animStyle }) {
           <span style={{ fontSize: 10, color: DIM, letterSpacing: "0.1em", fontFamily: F }}>{active + 1} / {SECTIONS.length}</span>
           <button
             onClick={() => active === SECTIONS.length - 1 ? onClose() : setActive(p => p + 1)}
-            style={{ background: active === SECTIONS.length - 1 ? "rgba(63,224,197,0.10)" : "transparent", border: `1px solid ${active === SECTIONS.length - 1 ? A : BDR}`, borderRadius: 0, color: active === SECTIONS.length - 1 ? A : DIM, padding: "5px 14px", cursor: "pointer", fontSize: 11, letterSpacing: "0.08em", fontFamily: F }}
+            style={{ background: active === SECTIONS.length - 1 ? "color-mix(in srgb, var(--cb-accent) 10%, transparent)" : "transparent", border: `1px solid ${active === SECTIONS.length - 1 ? A : BDR}`, borderRadius: 0, color: active === SECTIONS.length - 1 ? A : DIM, padding: "5px 14px", cursor: "pointer", fontSize: 11, letterSpacing: "0.08em", fontFamily: F }}
           >{active === SECTIONS.length - 1 ? "FINISH ✓" : "NEXT →"}</button>
         </div>
       </ChamferFrame>
 
       <style>{`
         .htg-content { text-align: left; }
-        .htg-content p { margin: 0 0 14px; line-height: 1.75; font-size: 13px; color: #c8dce8; font-family: 'JetBrains Mono','Courier New',monospace; }
+        .htg-content p { margin: 0 0 14px; line-height: 1.75; font-size: 13px; color: var(--cb-ink); font-family: 'JetBrains Mono','Courier New',monospace; }
         .htg-content h4 { font-size: 10px; letter-spacing: 0.16em; color: var(--elb-accent, #3FE0C5); font-weight: 700; text-transform: uppercase; margin: 22px 0 8px; font-family: 'JetBrains Mono','Courier New',monospace; }
         .htg-content ul { margin: 0 0 10px; padding-left: 20px; }
-        .htg-content li { margin-bottom: 7px; line-height: 1.65; font-size: 13px; color: #c8dce8; font-family: 'JetBrains Mono','Courier New',monospace; }
-        .htg-content strong { color: #e2eef5; font-weight: 600; }
+        .htg-content li { margin-bottom: 7px; line-height: 1.65; font-size: 13px; color: var(--cb-ink); font-family: 'JetBrains Mono','Courier New',monospace; }
+        .htg-content strong { color: var(--cb-ink); font-weight: 600; }
         .htg-select { display: none; }
         @media (max-width: 560px) {
           .htg-side { display: none; }

@@ -6,6 +6,7 @@ import SettingsModal, { DEFAULT_SETTINGS, ACCENT_MIGRATION } from "./SettingsMod
 import ExportImportModal from "./ExportImportModal";
 import SearchModal from "./SearchModal";
 import HowToGuideModal from "./HowToGuideModal";
+import DrawnLoader from "@brand/DrawnLoader";
 import ChamferFrame from "@brand/ChamferFrame";
 import { useScrollLock } from "./useScrollLock";
 import FeedbackModal from "./FeedbackModal";
@@ -23,7 +24,7 @@ import {
   FTL_POPUPS, ANIM_SPEED_MS,
 } from "./logbookConstants";
 import { SyncChip, TabLogbookIcon, TabSummaryIcon, TabLimitsIcon } from "./ELogbookIcons";
-import { makeThemeCss } from "./theme";
+import { makeThemeCss, accentId } from "./theme";
 import { useTransitionAnim } from "./useTransitionAnim";
 import { useExitAnim } from "./useExitAnim";
 import { useEscClose } from "./useEscClose";
@@ -42,7 +43,7 @@ import MainTabs from "./MainTabs";
 import CalendarView from "./CalendarView";
 import { SectorsIcon, CalendarIcon, MapIcon } from "./SubTabIcons";
 import MapView from "./MapView";
-import Select from "./Select";
+import Select from "@brand/Select";
 import LimitsRecencyTab from "./LimitsRecencyTab";
 
 // Single source of truth: the app's displayed version is always the newest
@@ -234,6 +235,9 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     }
     if (docData.settings) {
       const merged = { ...DEFAULT_SETTINGS, ...docData.settings };
+      // One-time move to the brand font (JetBrains Mono). Saves made since carry fontMigrated (it is in
+      // DEFAULT_SETTINGS), so a font picked afterwards, Courier included, is kept.
+      if (!docData.settings.fontMigrated) { merged.fontType = "jetbrains"; merged.fontMigrated = 1; }
       if (!Array.isArray(merged.carryForward) || !merged.carryForward.some(r => r.type)) {
         merged.carryForward = DEFAULT_SETTINGS.carryForward;
       }
@@ -492,14 +496,32 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     saveData(data);
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ── Sync data-theme attribute on <html> for brand.css dark/light tokens ──
-  // Also mirrors to a global localStorage key (not user-scoped) so index.html's
+  // ── Sync data-theme / data-accent / data-reduce-motion on <html> for brand.css and motion.css ──
+  // Follows the live preview while Settings is open. "auto" follows the device's light/dark.
+  // The theme is also mirrored to a global localStorage key (not user-scoped) so index.html's
   // pre-paint script can restore the right theme before settings load.
+  const [systemDark, setSystemDark] = useState(() => !window.matchMedia?.("(prefers-color-scheme: light)").matches);
   useEffect(() => {
-    const theme = settings.theme || "dark";
-    document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem("cb-theme", theme); } catch { /* storage blocked or full — the theme just isn't remembered for the pre-paint script */ }
-  }, [settings.theme]);
+    const mq = window.matchMedia?.("(prefers-color-scheme: light)");
+    if (!mq) return undefined;
+    const onChange = (e) => setSystemDark(!e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  const look = previewSettings || settings;
+  const resolvedTheme = look.theme === "auto" ? (systemDark ? "dark" : "light") : look.theme || "dark";
+  const lookAccent = accentId(look);
+  const lookAnimOff = look.animEnabled === false;
+  useEffect(() => {
+    document.documentElement.dataset.theme = resolvedTheme;
+    try { localStorage.setItem("cb-theme", resolvedTheme); } catch { /* storage blocked or full — the theme just isn't remembered for the pre-paint script */ }
+  }, [resolvedTheme]);
+  useEffect(() => {
+    document.documentElement.dataset.accent = lookAccent;
+  }, [lookAccent]);
+  useEffect(() => {
+    document.documentElement.dataset.reduceMotion = String(lookAnimOff); // the brand kit's off switch (motion.css)
+  }, [lookAnimOff]);
 
   // ── One-time accent migration: legacy hex → preset id ──
   useEffect(() => {
@@ -1213,24 +1235,24 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   const chipRank = { busy: 0, ok: 1, bad: 2 };
   const chipJob = chipJobs.sort((a, b) => chipRank[a.st] - chipRank[b.st])[0] || null;
   const retryChipJob = (j) => { if (j.k === "duty") fetchDutyLog(); else if (j.k === "save") saveData(data); else syncData(); };
-  const GREY = "#7c87a3";
+  const GREY = "var(--cb-ink-dim)";
   const chipLines = [
-    { name: "DEVICE", color: saveSt === "bad" ? "#ef4444" : saveSt === "busy" ? "#f5c542" : "#22c55e",
+    { name: "DEVICE", color: saveSt === "bad" ? "var(--cb-danger)" : saveSt === "busy" ? "var(--cb-warn)" : "var(--cb-ok)",
       text: saveSt === "bad" ? "Could not save" : saveSt === "busy" ? "Saving…" : lastSaveTime ? `Saved ${lastSaveTime}` : "Saved on this device" },
     { name: "CLOUD",
-      ...(syncStatus === "error" ? { color: "#ef4444", text: "Last sync failed. Tap to retry." }
-        : syncStatus === "syncing" ? { color: "#f5c542", text: "Syncing…" }
-        : unsynced ? { color: "#f5c542", text: isOnline ? "Changes waiting to upload" : "Offline · changes waiting" }
+      ...(syncStatus === "error" ? { color: "var(--cb-danger)", text: "Last sync failed. Tap to retry." }
+        : syncStatus === "syncing" ? { color: "var(--cb-warn)", text: "Syncing…" }
+        : unsynced ? { color: "var(--cb-warn)", text: isOnline ? "Changes waiting to upload" : "Offline · changes waiting" }
         : !isOnline ? { color: GREY, text: "Offline" }
-        : lastSyncTime ? { color: "#22c55e", text: `Synced ${lastSyncTime}` }
+        : lastSyncTime ? { color: "var(--cb-ok)", text: `Synced ${lastSyncTime}` }
         : { color: GREY, text: "Not synced yet" }) },
     ...(settings.dutyLogSyncCode ? [{ name: "DUTY LOG",
       ...(!isOnline ? { color: GREY, text: "Offline" }
-        : dutyLogStatus.state === "invalid" ? { color: "#ef4444", text: "Invalid code" }
-        : dutyLogStatus.state === "not-found" ? { color: "#ef4444", text: "No backup found" }
-        : dutyLogStatus.state === "error" ? { color: "#ef4444", text: "Couldn't reach server" }
+        : dutyLogStatus.state === "invalid" ? { color: "var(--cb-danger)", text: "Invalid code" }
+        : dutyLogStatus.state === "not-found" ? { color: "var(--cb-danger)", text: "No backup found" }
+        : dutyLogStatus.state === "error" ? { color: "var(--cb-danger)", text: "Couldn't reach server" }
         : dutyLogStatus.state === "loading" ? { color: "#fb923c", text: "Checking…" }
-        : dutyLogStatus.state === "connected" ? { color: "#22c55e", text: `Linked${dutyLogStatus.count != null ? ` · ${dutyLogStatus.count} log${dutyLogStatus.count === 1 ? "" : "s"}` : ""}${lastDutyLogCheckTime ? ` · ${lastDutyLogCheckTime}` : ""}` }
+        : dutyLogStatus.state === "connected" ? { color: "var(--cb-ok)", text: `Linked${dutyLogStatus.count != null ? ` · ${dutyLogStatus.count} log${dutyLogStatus.count === 1 ? "" : "s"}` : ""}${lastDutyLogCheckTime ? ` · ${lastDutyLogCheckTime}` : ""}` }
         : { color: GREY, text: "Not checked yet" }) }] : []),
   ];
 
@@ -1264,8 +1286,8 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
       title={yearOnly ? "Go to current year" : "Go to today"}
       style={{
         ...iconBtnStyle,
-        color: atNow ? "#3a4a5a" : "#3FE0C5",
-        borderColor: atNow ? "var(--elb-border, #1e3a5f)" : "#1e3a5f",
+        color: atNow ? "var(--cb-ink-dim)" : "var(--cb-accent)",
+        borderColor: atNow ? "var(--elb-border, #1e3a5f)" : "var(--cb-line-2)",
         opacity: atNow ? 0.4 : 1,
         cursor: atNow ? "not-allowed" : "pointer",
       }}
@@ -1278,7 +1300,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
 
   // Offline chip — inline in the icon row on desktop/tablet, below the sync chips on phone
   const offlineChip = !isOnline && (
-    <span style={{ fontSize: 11, color: "#f5c542", letterSpacing: "0.1em", fontWeight: 700, background: "rgba(245,197,66,0.1)", border: "1px solid rgba(245,197,66,0.3)", borderRadius: 3, padding: "2px 8px" }}>
+    <span style={{ fontSize: 11, color: "var(--cb-warn)", letterSpacing: "0.1em", fontWeight: 700, background: "color-mix(in srgb, var(--cb-warn) 10%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-warn) 30%, transparent)", borderRadius: 4, padding: "2px 8px" }}>
       ✈ OFFLINE
     </span>
   );
@@ -1289,7 +1311,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   const iconButtonsRow = (
     <>
       {refreshStatus === "refreshing" && (
-        <span style={{ fontSize: 11, color: "#f5c542", letterSpacing: "0.1em", fontWeight: 700 }}>REFRESHING...</span>
+        <span style={{ fontSize: 11, color: "var(--cb-warn)", letterSpacing: "0.1em", fontWeight: 700 }}>REFRESHING...</span>
       )}
       <span className="elb-offline-inline">{offlineChip}</span>
       {/* SYNC button */}
@@ -1299,8 +1321,8 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         title={!isOnline ? "Offline — connect to sync" : syncStatus === "syncing" ? "Syncing…" : "Sync to cloud"}
         style={{
           ...iconBtnStyle,
-          color: !isOnline ? "#2a4a6a" : syncStatus === "synced" ? "#22c55e" : syncStatus === "error" ? "#ef4444" : syncStatus === "syncing" ? "#f5c542" : "#3FE0C5",
-          borderColor: !isOnline ? "#1e3a5f" : syncStatus === "synced" ? "#22c55e" : syncStatus === "error" ? "#ef4444" : syncStatus === "syncing" ? "#f5c542" : "#1e3a5f",
+          color: !isOnline ? "var(--cb-ink-dim)" : syncStatus === "synced" ? "var(--cb-ok)" : syncStatus === "error" ? "var(--cb-danger)" : syncStatus === "syncing" ? "var(--cb-warn)" : "var(--cb-accent)",
+          borderColor: !isOnline ? "var(--cb-line-2)" : syncStatus === "synced" ? "var(--cb-ok)" : syncStatus === "error" ? "var(--cb-danger)" : syncStatus === "syncing" ? "var(--cb-warn)" : "var(--cb-line-2)",
           opacity: (syncStatus === "syncing" || !isOnline) ? 0.4 : 1,
           cursor: (syncStatus === "syncing" || !isOnline) ? "not-allowed" : "pointer",
         }}
@@ -1337,9 +1359,9 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         title={settingsButtonTitle}
         style={{
           ...iconBtnStyle,
-          color: settingsOpen ? "#4fc3f7" : "#3FE0C5",
-          borderColor: settingsOpen ? "#4fc3f7" : "#1e3a5f",
-          background: settingsOpen ? "rgba(79,195,247,0.1)" : "transparent",
+          color: settingsOpen ? "var(--cb-accent)" : "var(--cb-accent)",
+          borderColor: settingsOpen ? "var(--cb-accent)" : "var(--cb-line-2)",
+          background: settingsOpen ? "color-mix(in srgb, var(--cb-accent) 10%, transparent)" : "transparent",
           position: "relative",
         }}
       >
@@ -1351,7 +1373,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
           <span className="elb-fade" style={{
             position: "absolute", top: -3, left: -3,
             width: 9, height: 9, borderRadius: "50%",
-            background: "#3FE0C5",
+            background: "var(--cb-accent)",
             border: "1px solid var(--elb-bg, #0a0d12)",
           }} />
         )}
@@ -1362,11 +1384,11 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         title="Sign out"
         style={{
           ...iconBtnStyle,
-          color: "#3FE0C5",
+          color: "var(--cb-accent)",
           borderColor: "var(--elb-border, #1e3a5f)",
         }}
-        onMouseEnter={e => { e.currentTarget.style.borderColor = "#ef4444"; e.currentTarget.style.color = "#ef4444"; }}
-        onMouseLeave={e => { e.currentTarget.style.borderColor = "var(--elb-border, #1e3a5f)"; e.currentTarget.style.color = "#3FE0C5"; }}
+        onMouseEnter={e => { e.currentTarget.style.borderColor = "var(--cb-danger)"; e.currentTarget.style.color = "var(--cb-danger)"; }}
+        onMouseLeave={e => { e.currentTarget.style.borderColor = "var(--elb-border, #1e3a5f)"; e.currentTarget.style.color = "var(--cb-accent)"; }}
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
@@ -1379,7 +1401,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   // re-anchor the position:fixed windows inside it (they'd centre on the page, not the screen).
   const shown = previewSettings || settings;
   const brightness = Number(shown.brightness);
-  const dimming = shown.theme === "dark" && brightness > 0 && brightness < 100 ? 1 - brightness / 100 : 0;
+  const dimming = resolvedTheme === "dark" && brightness > 0 && brightness < 100 ? 1 - brightness / 100 : 0;
 
   // ─────────────────────────────────────────────────────────────────────────
   return (
@@ -1401,24 +1423,26 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         @keyframes elb-mig-blink  { 50% { opacity: 0.25; } }
         .elb-mig { width: min(420px, calc(100vw - 32px)); text-align: center; display: flex; flex-direction: column; align-items: center; }
         .elb-mig-logo { display: block; margin: 0 auto 14px; animation: elb-mig-pulse 2.2s ease-in-out infinite; }
+        .elb-mig-art { width: auto; padding: 0; margin-bottom: 10px; background: none; border: 0; box-shadow: none; }
+        .elb-mig-art::after { display: none; }
         .elb-mig-title { font-size: 13px; letter-spacing: 0.18em; margin-bottom: 8px; }
-        .elb-mig-sub { font-size: 11px; letter-spacing: 0.1em; color: #7c87a3; margin-bottom: 22px; }
+        .elb-mig-sub { font-size: 11px; letter-spacing: 0.1em; color: var(--cb-ink-dim); margin-bottom: 22px; }
         .elb-mig-bar { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
         .elb-mig-seg { height: 6px; position: relative; overflow: hidden; background: var(--elb-bg3, #1b2340); border: 1px solid var(--elb-border, rgba(255,255,255,0.12)); }
-        .elb-mig-seg::before { content: ""; position: absolute; inset: 0; width: 0; background-image: var(--cb-grad, linear-gradient(135deg, #3FE0C5, #3B8DFF)); transition: width 0.45s ease; }
+        .elb-mig-seg::before { content: ""; position: absolute; inset: 0; width: 0; background-image: var(--cb-grad, linear-gradient(135deg, var(--cb-accent), #3B8DFF)); transition: width 0.45s ease; }
         .elb-mig-seg.done::before { width: 100%; }
         .elb-mig-seg.on::before {
           width: 100%; background-size: 28px 100%; animation: elb-mig-stripe 0.8s linear infinite;
           background-image: repeating-linear-gradient(115deg, var(--elb-acc, #3FE0C5) 0 10px, color-mix(in srgb, var(--elb-acc, #3FE0C5) 45%, transparent) 10px 20px);
         }
         .elb-mig-steps { width: 100%; list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; text-align: left; }
-        .elb-mig-steps li { display: flex; align-items: center; gap: 10px; font-size: 12px; letter-spacing: 0.06em; color: #7c87a3; }
+        .elb-mig-steps li { display: flex; align-items: center; gap: 10px; font-size: 12px; letter-spacing: 0.06em; color: var(--cb-ink-dim); }
         .elb-mig-steps li.on { color: var(--elb-txt, #e8ecf5); }
         .elb-mig-steps li.done { color: var(--elb-txt-muted, #b8c0d4); }
         .elb-mig-gl { flex: none; width: 16px; height: 16px; display: grid; place-items: center; border: 1px solid var(--elb-border, rgba(255,255,255,0.12)); font-size: 10px; line-height: 1; }
         .on > .elb-mig-gl { border-color: var(--elb-acc, #3FE0C5); }
         .on > .elb-mig-gl::after { content: ""; width: 6px; height: 6px; background: var(--elb-acc, #3FE0C5); animation: elb-mig-blink 1s ease-in-out infinite; }
-        .done > .elb-mig-gl { border-color: var(--elb-acc, #3FE0C5); background: var(--elb-acc, #3FE0C5); color: #0a1020; }
+        .done > .elb-mig-gl { border-color: var(--elb-acc, #3FE0C5); background: var(--elb-acc, #3FE0C5); color: var(--cb-surface-0); }
         .done > .elb-mig-gl::after { content: "✓"; font-weight: 700; }
         .elb-mig-fin { margin-top: 18px; font-size: 12px; letter-spacing: 0.12em; min-height: 18px; }
         @media (prefers-reduced-motion: reduce) { .elb-mig-logo, .elb-mig-seg.on::before, .on > .elb-mig-gl::after { animation: none; } }
@@ -1545,7 +1569,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
             </span>
             {(settings.airline || settings.licenceType || settings.licenceNumber) && (
               <span style={{
-                fontFamily: "'JetBrains Mono','Courier New',monospace",
+                fontFamily: "var(--cb-font-mono)",
                 fontSize: 9, letterSpacing: "0.16em",
                 color: "rgba(255,255,255,0.30)", lineHeight: 1,
               }}>
@@ -1554,13 +1578,13 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
             )}
           </div>
           {user.photoURL ? (
-            <img src={user.photoURL} alt="avatar" style={{ width: 30, height: 30, borderRadius: "50%", border: "1.5px solid #3FE0C5", flexShrink: 0 }} />
+            <img src={user.photoURL} alt="avatar" style={{ width: 30, height: 30, borderRadius: "50%", border: "1.5px solid var(--cb-accent)", flexShrink: 0 }} />
           ) : (
             <div style={{
               width: 30, height: 30, borderRadius: "50%", flexShrink: 0,
-              background: "linear-gradient(135deg,#3FE0C5 0%,#3B8DFF 55%,#5B6BFF 100%)",
+              background: "linear-gradient(135deg,var(--cb-accent) 0%,#3B8DFF 55%,#5B6BFF 100%)",
               display: "flex", alignItems: "center", justifyContent: "center",
-              fontFamily: "'Tourney',system-ui,sans-serif", fontWeight: 700, fontSize: 14, color: "#0a1020",
+              fontFamily: "'Tourney',system-ui,sans-serif", fontWeight: 700, fontSize: 14, color: "var(--cb-surface-0)",
             }}>
               {(settings.fullName || user.displayName || user.email || "?")[0].toUpperCase()}
             </div>
@@ -1581,7 +1605,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         <div className="elb-title-col">
           <div className={titleAnim.className} style={{ display: "flex", alignItems: "baseline", gap: "0.22em", lineHeight: 1, ...titleAnim.style }}>
             {!yearOnly && <span className="elb-title-text" style={{ fontFamily: "'Tourney',system-ui,sans-serif", fontWeight: 700, fontSize: 36, letterSpacing: "0.02em", color: "var(--elb-txt,#e8f4fd)" }}>{MONTHS[selectedMonth]}</span>}
-            <span className="elb-title-text" style={{ fontFamily: "'Tourney',system-ui,sans-serif", fontWeight: 700, fontSize: 36, letterSpacing: "0.02em", background: "linear-gradient(135deg,#3FE0C5 0%,#3B8DFF 55%,#5B6BFF 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>{selectedYear}</span>
+            <span className="elb-title-text" style={{ fontFamily: "'Tourney',system-ui,sans-serif", fontWeight: 700, fontSize: 36, letterSpacing: "0.02em", background: "linear-gradient(135deg,var(--cb-accent) 0%,#3B8DFF 55%,#5B6BFF 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>{selectedYear}</span>
           </div>
           {/* PHONE-ONLY: month/year selects + today sit right under the title (nav arrows dropped for space) */}
           <div className="elb-merged-phone" style={{ alignItems: "center" }}>
@@ -1614,7 +1638,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
               title={yearOnly ? "Previous year" : "Previous month"}
               style={{
                 ...iconBtnStyle,
-                color: isFirstPeriod ? "#3a4a5a" : "#3FE0C5",
+                color: isFirstPeriod ? "var(--cb-ink-dim)" : "var(--cb-accent)",
                 opacity: isFirstPeriod ? 0.4 : 1,
                 cursor: isFirstPeriod ? "not-allowed" : "pointer",
               }}
@@ -1630,7 +1654,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
               title={yearOnly ? "Next year" : "Next month"}
               style={{
                 ...iconBtnStyle,
-                color: isLastPeriod ? "#3a4a5a" : "#3FE0C5",
+                color: isLastPeriod ? "var(--cb-ink-dim)" : "var(--cb-accent)",
                 opacity: isLastPeriod ? 0.4 : 1,
                 cursor: isLastPeriod ? "not-allowed" : "pointer",
               }}
@@ -1700,7 +1724,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
             data={data}
             year={selectedYear}
             monthIdx={selectedMonth}
-            theme={(previewSettings || settings).theme}
+            theme={resolvedTheme}
             legacyFollow={settings.mapFollow}
             animate={settings.animEnabled !== false}
             onOpenSector={handleCalendarSelect}
@@ -1785,12 +1809,12 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
                 <button className="elb-dlgbtn"
                   onClick={() => setActivePopup(null)}
                   style={{
-                    background: "transparent", border: "1px solid var(--cb-line-2, #1e3a5f)", borderRadius: 3,
+                    background: "var(--cb-surface-2)", border: "1px solid var(--cb-line-2, #1e3a5f)", borderRadius: 4,
                     color: "var(--cb-ink-dim, #7c87a3)", fontFamily: "var(--elb-font, 'Courier New', monospace)", fontSize: 12,
                     width: 22, height: 22, cursor: "pointer", flexShrink: 0,
                     display: "flex", alignItems: "center", justifyContent: "center",
                   }}
-                  onMouseEnter={e => { e.currentTarget.style.borderColor = "#ef4444"; e.currentTarget.style.color = "#ef4444"; }}
+                  onMouseEnter={e => { e.currentTarget.style.borderColor = "var(--cb-danger)"; e.currentTarget.style.color = "var(--cb-danger)"; }}
                   onMouseLeave={e => { e.currentTarget.style.borderColor = "var(--cb-line-2, #1e3a5f)"; e.currentTarget.style.color = "var(--cb-ink-dim, #7c87a3)"; }}
                 >✕</button>
               </div>
@@ -1805,9 +1829,9 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
                 <div
                   style={{
                     marginTop: 14, padding: "9px 12px",
-                    background: "rgba(79,195,247,0.06)",
+                    background: "color-mix(in srgb, var(--cb-accent) 6%, transparent)",
                     borderLeft: "2px solid var(--cb-accent, #4fc3f7)",
-                    borderRadius: "0 3px 3px 0",
+                    borderRadius: "0 4px 4px 0",
                     fontSize: "var(--elb-hint-sz)", color: "var(--cb-ink-2, #b8c0d4)", lineHeight: 1.75, letterSpacing: "0.03em", textAlign: "justify",
                   }}
                   dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(p.note) }}
@@ -1831,29 +1855,29 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
             padding: 20,
           }}
         >
-          <ChamferFrame className={"elb-pop" + closingCls(saveErrorExit)} color="#ef4444" pad="20px 22px 18px" style={{
+          <ChamferFrame className={"elb-pop" + closingCls(saveErrorExit)} color="var(--cb-danger)" pad="20px 22px 18px" style={{
             maxWidth: 420, width: "100%",
             fontFamily: "var(--elb-font, 'Courier New', monospace)",
           }}>
             {/* Header */}
             <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
               <div>
-                <div style={{ fontSize: "var(--elb-hint-sz)", letterSpacing: "0.16em", color: "#ef4444", marginBottom: 5 }}>SAVE ERROR</div>
+                <div style={{ fontSize: "var(--elb-hint-sz)", letterSpacing: "0.16em", color: "var(--cb-danger)", marginBottom: 5 }}>SAVE ERROR</div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: "var(--cb-ink, #e8ecf5)", letterSpacing: "0.07em" }}>SAVE FAILED</div>
               </div>
               <button className="elb-dlgbtn"
                 onClick={() => { setSaveStatus("idle"); setSaveError(""); }}
                 style={{
-                  background: "transparent", border: "1px solid var(--cb-line-2, #1e3a5f)", borderRadius: 3,
+                  background: "transparent", border: "1px solid var(--cb-line-2, #1e3a5f)", borderRadius: 4,
                   color: "var(--cb-ink-dim, #7c87a3)", fontFamily: "var(--elb-font, 'Courier New', monospace)", fontSize: 12,
                   width: 22, height: 22, cursor: "pointer", flexShrink: 0,
                   display: "flex", alignItems: "center", justifyContent: "center",
                 }}
-                onMouseEnter={e => { e.currentTarget.style.borderColor = "#ef4444"; e.currentTarget.style.color = "#ef4444"; }}
+                onMouseEnter={e => { e.currentTarget.style.borderColor = "var(--cb-danger)"; e.currentTarget.style.color = "var(--cb-danger)"; }}
                 onMouseLeave={e => { e.currentTarget.style.borderColor = "var(--cb-line-2, #1e3a5f)"; e.currentTarget.style.color = "var(--cb-ink-dim, #7c87a3)"; }}
               >✕</button>
             </div>
-            <div style={{ height: 1, background: "rgba(239,68,68,0.2)", marginBottom: 14 }} />
+            <div style={{ height: 1, background: "color-mix(in srgb, var(--cb-danger) 20%, transparent)", marginBottom: 14 }} />
             {/* Message */}
             <div style={{ fontSize: 13, color: "var(--cb-ink-2, #b8c0d4)", lineHeight: 1.7, marginBottom: 14 }}>
               We couldn't save to the cloud. Your changes are safe on this device. Use Retry to try again.
@@ -1878,13 +1902,13 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
               <button className="elb-dlgbtn"
                 onClick={() => { setSaveStatus("dirty"); saveData(data); }}
                 style={{
-                  background: "rgba(239,68,68,0.10)", border: "1px solid #ef4444", borderRadius: 4,
-                  color: "#ef4444", fontFamily: "var(--elb-font, 'Courier New', monospace)",
+                  background: "color-mix(in srgb, var(--cb-danger) 10%, transparent)", border: "1px solid var(--cb-danger)", borderRadius: 4,
+                  color: "var(--cb-danger)", fontFamily: "var(--elb-font, 'Courier New', monospace)",
                   fontSize: 11, letterSpacing: "0.12em", padding: "6px 20px", cursor: "pointer",
                   fontWeight: 700,
                 }}
-                onMouseEnter={e => e.currentTarget.style.background = "rgba(239,68,68,0.18)"}
-                onMouseLeave={e => e.currentTarget.style.background = "rgba(239,68,68,0.10)"}
+                onMouseEnter={e => e.currentTarget.style.background = "color-mix(in srgb, var(--cb-danger) 18%, transparent)"}
+                onMouseLeave={e => e.currentTarget.style.background = "color-mix(in srgb, var(--cb-danger) 10%, transparent)"}
               >↺ RETRY</button>
             </div>
           </ChamferFrame>
@@ -1938,17 +1962,17 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
               {confirmExit.payload?.body}
             </div>
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-              <button onClick={handleConfirmNo} style={{
-                background: "transparent", border: "1px solid var(--elb-border, #1a3050)",
+              <button className="elb-dlgbtn" onClick={handleConfirmNo} style={{
+                background: "var(--cb-surface-2)", border: "1px solid var(--elb-border, #1a3050)",
                 color: "var(--elb-txt-muted, #b8c0d4)", fontFamily: "inherit",
                 fontSize: "var(--elb-hint-sz)", letterSpacing: "0.1em", padding: "7px 18px",
-                cursor: "pointer", borderRadius: 3,
+                cursor: "pointer", borderRadius: 4,
               }}>CANCEL</button>
-              <button onClick={handleConfirmYes} style={{
-                background: "rgba(63,224,197,0.1)", border: "1px solid var(--elb-acc, #3FE0C5)",
-                color: "var(--elb-acc, #3FE0C5)", fontFamily: "inherit",
+              <button className="elb-dlgbtn" onClick={handleConfirmYes} style={{
+                background: "var(--cb-pri)", border: "1px solid transparent",
+                color: "var(--cb-on-acc)", fontFamily: "inherit",
                 fontSize: "var(--elb-hint-sz)", letterSpacing: "0.1em", padding: "7px 18px",
-                cursor: "pointer", borderRadius: 3, fontWeight: 700,
+                cursor: "pointer", borderRadius: 4, fontWeight: 700,
               }}>CONFIRM</button>
             </div>
           </ChamferFrame>
@@ -2002,17 +2026,17 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
           position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", backdropFilter: "blur(3px)", zIndex: 4000,
           display: "flex", alignItems: "center", justifyContent: "center", padding: 20,
         }}>
-          <ChamferFrame className={"elb-pop" + closingCls(syncConflictExit)} color="#f5c542" pad="18px 18px 16px" style={{
+          <ChamferFrame className={"elb-pop" + closingCls(syncConflictExit)} color="var(--cb-warn)" pad="18px 18px 16px" style={{
             width: "min(360px, 100%)",
           }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
               <span style={{
                 width: 7, height: 7, borderRadius: "50%", flexShrink: 0,
-                background: "#f5c542", boxShadow: "0 0 0 3px rgba(245,197,66,0.2)",
+                background: "var(--cb-warn)", boxShadow: "0 0 0 3px color-mix(in srgb, var(--cb-warn) 20%, transparent)",
               }} />
               <span style={{
                 fontFamily: "var(--elb-font, 'Courier New', monospace)", fontSize: 10,
-                letterSpacing: "0.14em", color: "#f5c542", textTransform: "uppercase",
+                letterSpacing: "0.14em", color: "var(--cb-warn)", textTransform: "uppercase",
               }}>
                 Sync conflict
               </span>
@@ -2024,19 +2048,19 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
               Another device synced after your last sync here. Choose which version to keep. The other one will be overwritten.
             </div>
             <div style={{ display: "flex", gap: 8 }}>
-              <button
+              <button className="elb-dlgbtn"
                 onClick={resolveKeepLocal}
                 style={{
-                  flex: 1, background: "transparent", border: "1px solid var(--cb-line-2, #1e3a5f)", borderRadius: 6,
+                  flex: 1, background: "var(--cb-surface-2)", border: "1px solid var(--cb-line-2, #1e3a5f)", borderRadius: 4,
                   color: "var(--cb-ink-dim, #7c87a3)", fontFamily: "var(--elb-font, 'Courier New', monospace)",
                   fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase",
                   padding: "10px 0", cursor: "pointer", opacity: 0.7,
                 }}
               >Keep local</button>
-              <button
+              <button className="elb-dlgbtn"
                 onClick={resolveKeepCloud}
                 style={{
-                  flex: 1, background: "#f5c542", border: "none", borderRadius: 6,
+                  flex: 1, background: "var(--cb-warn)", border: "none", borderRadius: 4,
                   color: "#241a03", fontFamily: "var(--elb-font, 'Courier New', monospace)",
                   fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase",
                   padding: "10px 0", cursor: "pointer",
@@ -2070,12 +2094,12 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
       {/* Shown once on first load when pulling existing data from Firestore into localStorage */}
       {migratingExit.mounted && (
         <div className={"elb-fade" + closingCls(migratingExit)} style={{
-          position: "fixed", inset: 0, background: "rgba(10,16,32,0.92)", zIndex: 5000,
+          position: "fixed", inset: 0, background: "color-mix(in srgb, var(--cb-surface-0) 94%, transparent)", zIndex: 5000,
           display: "flex", alignItems: "center", justifyContent: "center",
-          fontFamily: "var(--elb-font, 'Courier New', monospace)",
+          fontFamily: "var(--cb-font-mono)",
         }}>
           <div className="elb-mig" style={{ color: "var(--elb-acc, #3FE0C5)" }}>
-            <img className="elb-mig-logo" src="/brand/icons/icon-72.png" alt="ClaudeBorne" width="40" height="40" />
+            <DrawnLoader art="sync" className="elb-mig-art" />
             <div className="elb-mig-title">MIGRATING YOUR DATA</div>
             <div className="elb-mig-sub">One-time setup · Your logbook is moving to local storage</div>
             <div className="elb-mig-bar">
@@ -2099,9 +2123,9 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
       {/* ── FOOTER ── */}
       <div style={{
         padding: "10px 24px",
-        borderTop: "1px solid #111820",
+        borderTop: "1px solid var(--cb-surface-0)",
         fontSize: 11,
-        color: "#2a4a6a",
+        color: "var(--cb-ink-dim)",
         letterSpacing: "0.12em",
         display: "flex",
         justifyContent: "space-between",
@@ -2119,10 +2143,11 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
 }
 
 const iconBtnStyle = {
-  background: "transparent",
+  background: "var(--cb-surface-2)",
+  boxShadow: "var(--elb-key)", // keycap edge, sinks when pressed (oxygen.css)
   border: "1px solid var(--elb-border, #1e3a5f)",
   borderRadius: 4,
-  color: "#3FE0C5",
+  color: "var(--cb-accent)",
   cursor: "pointer",
   padding: "5px 7px",
   display: "flex",
@@ -2137,7 +2162,7 @@ const selectStyle = {
   borderRadius: 4,
   color: "var(--elb-acc, #4fc3f7)",
   fontSize: 15,
-  fontFamily: "'Courier New', monospace",
+  fontFamily: "var(--cb-font-mono)",
   fontWeight: 700,
   padding: "4px 10px", lineHeight: "16px",
   letterSpacing: "0.08em",

@@ -25,7 +25,7 @@ const WORDS = {
   duty:  { busy: "CHECKING", ok: "LINKED",  bad: "FAILED" },
   both:  { busy: "WORKING",  ok: "UPDATED", bad: "FAILED" },
 };
-const RED = "#ef4444", GREEN = "#22c55e", AMBER = "#f5c542", ORANGE = "#fb923c";
+const RED = "var(--cb-danger)", GREEN = "var(--cb-ok)", AMBER = "var(--cb-warn)", ORANGE = "#fb923c";
 
 function iconsOf(job) {
   if (job.k !== "both") return ICON[job.k];
@@ -54,7 +54,7 @@ export function SyncChip({ job, rest, lines, onRetry }) {
   }, [open]);
 
   const bad = job?.st === "bad";
-  const color = !job ? "#3a6a8a" : bad ? RED : job.st === "ok" ? GREEN : job.k === "duty" ? ORANGE : "#7c87a3";
+  const color = !job ? "var(--cb-ink-dim)" : bad ? RED : job.st === "ok" ? GREEN : job.k === "duty" ? ORANGE : "var(--cb-ink-2)";
   const mark = job?.st === "ok" ? "✓ " : bad ? "✗ " : "";
   const cls = !job ? "" : job.st === "ok" ? "elb-chip-pop" : job.st === "busy" ? (job.k === "both" ? "elb-sc-spin" : "elb-sc-pulse") : "";
   const label = job ? `${mark}${WORDS[job.k][job.st]}` : rest.pending ? "PENDING" : rest.time;
@@ -83,12 +83,12 @@ export function SyncChip({ job, rest, lines, onRetry }) {
       {card.mounted && (
         <div className={card.closing ? "elb-fade elb-closing" : "elb-fade"} role="status" style={{
           position: "absolute", [side]: 0, top: "calc(100% + 6px)", zIndex: 40, minWidth: 250, display: "flex", flexDirection: "column", gap: 8,
-          background: "var(--elb-bg2, #0d1520)", border: "1px solid var(--elb-border, #1e3a5f)", borderRadius: 10, padding: "10px 12px",
-          boxShadow: "var(--oxy-sh2)", fontSize: 11, letterSpacing: "0.04em", color: "var(--elb-txt, #9bbcd4)", whiteSpace: "nowrap",
+          background: "var(--cb-surface-2)", border: "1px solid var(--cb-line-2)", borderRadius: "var(--cb-radius-sm)", padding: "10px 12px",
+          boxShadow: "var(--cb-sh2)", fontSize: 11, letterSpacing: "0.04em", color: "var(--cb-ink-2)", whiteSpace: "nowrap",
         }}>
           {lines.map(l => (
             <div key={l.name} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ minWidth: 66, color: "var(--elb-txt-muted, #4a6a8a)", letterSpacing: "0.1em" }}>{l.name}</span>
+              <span style={{ minWidth: 66, color: "var(--cb-ink-dim)", letterSpacing: "0.1em" }}>{l.name}</span>
               <i aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", flex: "none", background: l.color }} />
               {l.text}
             </div>

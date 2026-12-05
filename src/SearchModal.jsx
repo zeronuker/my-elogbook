@@ -254,7 +254,7 @@ const searchModalCss = `
     padding:calc(18px * var(--fs)) calc(22px * var(--fs)) calc(14px * var(--fs));
     border-bottom:1px solid var(--elb-border, #1e3a5f);
     display:flex;justify-content:space-between;align-items:flex-start;flex-shrink:0;
-    background:linear-gradient(180deg, rgba(63,224,197,0.05), transparent);
+    background:linear-gradient(180deg, color-mix(in srgb, var(--cb-accent) 5%, transparent), transparent);
   }
   .srch-title{
     font-family:'Tourney',system-ui,sans-serif;font-weight:700;font-size:calc(22px * var(--fs));
@@ -293,7 +293,7 @@ const searchModalCss = `
     display:flex;align-items:center;gap:14px;padding:calc(10px * var(--fs)) calc(12px * var(--fs));
     border-radius:6px;cursor:pointer;border:1px solid transparent;
   }
-  .srch-result.focus{background:rgba(79,195,247,0.08);border-color:rgba(79,195,247,0.3);}
+  .srch-result.focus{background:color-mix(in srgb, var(--cb-accent) 8%, transparent);border-color:color-mix(in srgb, var(--cb-accent) 30%, transparent);}
   .srch-date{width:78px;flex-shrink:0;font-size:calc(11px * var(--fs));color:var(--elb-txt-muted, #5a7a9a);letter-spacing:0.04em;}
   .srch-date b{display:block;color:var(--elb-txt, #e8f4fd);font-size:calc(13px * var(--fs));font-weight:700;}
   .srch-route{
@@ -303,11 +303,11 @@ const searchModalCss = `
   .srch-arw{color:var(--elb-txt-muted, #4a6a8a);font-weight:400;}
   .srch-detail{flex:1;min-width:0;font-size:calc(11px * var(--fs));color:var(--elb-txt-muted, #5a7a9a);letter-spacing:0.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .srch-detail-hit{color:var(--elb-acc, #4fc3f7);}
-  .srch-hit{color:var(--elb-acc, #4fc3f7);text-decoration:underline;text-decoration-color:rgba(79,195,247,0.4);text-underline-offset:2px;}
+  .srch-hit{color:var(--elb-acc, #4fc3f7);text-decoration:underline;text-decoration-color:color-mix(in srgb, var(--cb-accent) 40%, transparent);text-underline-offset:2px;}
   .srch-tag{
     flex-shrink:0;font-size:calc(9px * var(--fs));letter-spacing:0.12em;text-transform:uppercase;font-weight:700;
-    padding:3px 8px;border-radius:3px;background:rgba(79,195,247,0.12);color:var(--elb-acc, #4fc3f7);
-    border:1px solid rgba(79,195,247,0.3);
+    padding:3px 8px;border-radius:3px;background:color-mix(in srgb, var(--cb-accent) 12%, transparent);color:var(--elb-acc, #4fc3f7);
+    border:1px solid color-mix(in srgb, var(--cb-accent) 30%, transparent);
   }
 
   .srch-pager{

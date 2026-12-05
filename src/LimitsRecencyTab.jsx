@@ -177,11 +177,11 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
   const autolandExpiry = lastAutolandDate ? new Date(lastAutolandDate) : null;
   if (autolandExpiry) autolandExpiry.setDate(autolandExpiry.getDate() + AUTOLAND_WINDOW_DAYS);
   const autolandCells = lastAutolandDate ? [
-    { label: "LAST AUTOLAND", value: daysSinceAutoland, unit: "DAYS AGO", color: "#4fc3f7" },
-    { label: "LOGGED · 6 MONTHS", value: autoland6m, unit: "AUTOLANDS", color: "#4fc3f7" },
+    { label: "LAST AUTOLAND", value: daysSinceAutoland, unit: "DAYS AGO", color: "var(--cb-accent)" },
+    { label: "LOGGED · 6 MONTHS", value: autoland6m, unit: "AUTOLANDS", color: "var(--cb-accent)" },
     autolandDaysLeft >= 0
-      ? { label: `EXPIRES · ${fmtRecencyDate(autolandExpiry)}`, value: autolandDaysLeft, unit: "DAYS LEFT", color: autolandDaysLeft <= 30 ? "#eab308" : "#4fc3f7" }
-      : { label: `EXPIRED · ${fmtRecencyDate(autolandExpiry)}`, value: "EXPIRED", unit: `${-autolandDaysLeft} DAYS AGO`, color: "#ef4444", small: true },
+      ? { label: `EXPIRES · ${fmtRecencyDate(autolandExpiry)}`, value: autolandDaysLeft, unit: "DAYS LEFT", color: autolandDaysLeft <= 30 ? "var(--cb-warn)" : "var(--cb-accent)" }
+      : { label: `EXPIRED · ${fmtRecencyDate(autolandExpiry)}`, value: "EXPIRED", unit: `${-autolandDaysLeft} DAYS AGO`, color: "var(--cb-danger)", small: true },
   ] : [];
 
   // ── Render helper: FTL/Duty limit card ────────────────────────────────────
@@ -216,7 +216,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
         </div>
         {/* Numbers */}
         <div style={{ display: "flex", alignItems: "baseline", gap: 4, marginBottom: 8 }}>
-          <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1, color: c, fontFamily: "'Courier New',monospace" }}>
+          <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1, color: c, fontFamily: "var(--cb-font-mono)" }}>
             {toHHMM(l.used) || "00:00"}
           </div>
           <div style={{ fontSize: 15, color: "var(--elb-txt-muted, #4a6a8a)" }}>&nbsp;/&nbsp;</div>
@@ -238,8 +238,8 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
               style={{
                 width: 16, height: 16, borderRadius: "50%",
                 background: "transparent",
-                border: "1px solid #1e3a55",
-                color: "#2d5070",
+                border: "1px solid var(--cb-line-2)",
+                color: "var(--cb-line-2)",
                 fontFamily: "Georgia,serif",
                 fontStyle: "italic", fontWeight: 700,
                 fontSize: 12,
@@ -248,8 +248,8 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
                 padding: 0, lineHeight: 1,
                 transition: "border-color 0.15s, color 0.15s",
               }}
-              onMouseEnter={e => { e.currentTarget.style.borderColor = "#4fc3f7"; e.currentTarget.style.color = "#4fc3f7"; }}
-              onMouseLeave={e => { e.currentTarget.style.borderColor = "#1e3a55"; e.currentTarget.style.color = "#2d5070"; }}
+              onMouseEnter={e => { e.currentTarget.style.borderColor = "var(--cb-accent)"; e.currentTarget.style.color = "var(--cb-accent)"; }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor = "var(--cb-line-2)"; e.currentTarget.style.color = "var(--cb-line-2)"; }}
             >i</button>
           </div>
         </div>
@@ -351,10 +351,10 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
 
       {/* Explanation note */}
       <div style={{
-        fontSize: "var(--elb-hint-sz)", color: "#3a5a7a", lineHeight: 1.7, letterSpacing: "0.03em",
-        marginBottom: 16, borderLeft: "2px solid #1a3050", paddingLeft: 8, textAlign: "justify",
+        fontSize: "var(--elb-hint-sz)", color: "var(--cb-ink-dim)", lineHeight: 1.7, letterSpacing: "0.03em",
+        marginBottom: 16, borderLeft: "2px solid var(--cb-line-2)", paddingLeft: 8, textAlign: "justify",
       }}>
-        Each sector with <span style={{ color: "#4fc3f7" }}>PILOT FLYING ✓</span> counts as 1 takeoff and 1 landing.
+        Each sector with <span style={{ color: "var(--cb-accent)" }}>PILOT FLYING ✓</span> counts as 1 takeoff and 1 landing.
       </div>
 
       {/* Recency grid for all aircraft types */}
@@ -371,8 +371,8 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
           {aircraftTypes.map(type => {
             const recency = allRecencyByType[type];
             const anyRed = recency.dayTakeoffs90 < 3 || recency.dayLandings90 < 3 || recency.nightTakeoffs90 < 3 || recency.nightLandings90 < 3;
-            const borderCol = anyRed ? "#ef4444" : "#22c55e";
-            const dotCol = anyRed ? "#ef4444" : "#22c55e";
+            const borderCol = anyRed ? "var(--cb-danger)" : "var(--cb-ok)";
+            const dotCol = anyRed ? "var(--cb-danger)" : "var(--cb-ok)";
 
             const recencyCards = [
               { label: "☀ DAY TAKEOFFS",   count: recency.dayTakeoffs90,   expiry: recency.dayTOExpiry   },
@@ -392,7 +392,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
                     <div style={{
                       display: "inline-block", fontSize: "var(--elb-hint-sz)", letterSpacing: "0.12em",
                       padding: "2px 8px", borderRadius: 2, marginBottom: 6, fontWeight: 700,
-                      background: "rgba(79,195,247,0.12)", border: "1px solid rgba(79,195,247,0.3)", color: "#4fc3f7",
+                      background: "color-mix(in srgb, var(--cb-accent) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-accent) 30%, transparent)", color: "var(--cb-accent)",
                     }}>{type}</div>
                     <div style={{ fontSize: "var(--elb-desc-sz)", color: "var(--elb-txt-muted, #4a6a8a)", letterSpacing: "0.08em" }}>
                       TAKEOFF &amp; LANDING RECENCY · LAST 90 DAYS · MINIMUM 3 EACH
@@ -409,7 +409,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
                   {recencyCards.map(({ label, count, expiry }) => {
                     const ok = count >= 3;
-                    const c  = ok ? "#22c55e" : "#ef4444";
+                    const c  = ok ? "var(--cb-ok)" : "var(--cb-danger)";
                     const expiryStr = fmtRecencyDate(expiry);
                     const daysLeft = expiry
                       ? Math.ceil((expiry - new Date()) / (1000 * 60 * 60 * 24))
@@ -417,33 +417,33 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
                     return (
                       <div key={label} style={{
                         textAlign: "center", background: "var(--elb-bg3, #080b10)",
-                        border: `1px solid ${ok ? "rgba(34,197,94,0.2)" : "rgba(239,68,68,0.2)"}`,
+                        border: `1px solid ${ok ? "color-mix(in srgb, var(--cb-ok) 20%, transparent)" : "color-mix(in srgb, var(--cb-danger) 20%, transparent)"}`,
                         borderTop: `2px solid ${c}`,
-                        borderRadius: 3, padding: "10px 6px",
+                        borderRadius: 4, padding: "10px 6px",
                       }}>
                         <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--elb-txt-muted, #4a6a8a)", letterSpacing: "0.1em", marginBottom: 4 }}>{label}</div>
-                        <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1, color: c, fontFamily: "'Courier New',monospace" }}>
+                        <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1, color: c, fontFamily: "var(--cb-font-mono)" }}>
                           {count}
                         </div>
-                        <div style={{ fontSize: "var(--elb-hint-sz)", color: "#2a4a6a", marginTop: 3 }}>REQ: 3 IN 90 DAYS</div>
+                        <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--cb-ink-dim)", marginTop: 3 }}>REQ: 3 IN 90 DAYS</div>
                         <div style={{ fontSize: "var(--elb-hint-sz)", fontWeight: 700, letterSpacing: "0.08em", color: c, marginTop: 5 }}>
                           {ok ? "✓ CURRENT" : "✗ NOT CURRENT"}
                         </div>
                         {ok && expiryStr && (
-                          <div style={{ fontSize: "var(--elb-hint-sz)", color: daysLeft !== null && daysLeft <= 14 ? "#eab308" : "#3a5a7a", marginTop: 3 }}>
+                          <div style={{ fontSize: "var(--elb-hint-sz)", color: daysLeft !== null && daysLeft <= 14 ? "var(--cb-warn)" : "var(--cb-ink-dim)", marginTop: 3 }}>
                             EXP: {expiryStr}
                             {daysLeft !== null && daysLeft <= 14 && (
-                              <span style={{ color: "#eab308" }}> ({daysLeft}d)</span>
+                              <span style={{ color: "var(--cb-warn)" }}> ({daysLeft}d)</span>
                             )}
                           </div>
                         )}
                         {!ok && count > 0 && (
-                          <div style={{ fontSize: "var(--elb-hint-sz)", color: "#ef4444", marginTop: 3 }}>
+                          <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--cb-danger)", marginTop: 3 }}>
                             NEED {3 - count} MORE
                           </div>
                         )}
                         {!ok && count === 0 && (
-                          <div style={{ fontSize: "var(--elb-hint-sz)", color: "#3a5a7a", marginTop: 3 }}>
+                          <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--cb-ink-dim)", marginTop: 3 }}>
                             NO DATA
                           </div>
                         )}
@@ -481,10 +481,10 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
               {autolandCells.map(c => (
                 <div key={c.label} style={{
                   background: "var(--elb-bg3, #080b10)", border: "1px solid var(--cb-line, rgba(255,255,255,0.07))",
-                  borderRadius: 3, padding: "12px 10px", textAlign: "center", display: "grid", gap: 6, alignContent: "start",
+                  borderRadius: 4, padding: "12px 10px", textAlign: "center", display: "grid", gap: 6, alignContent: "start",
                 }}>
                   <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--elb-txt-muted, #4a6a8a)", letterSpacing: "0.1em", display: "grid", alignItems: "center", minHeight: "2.6em" }}>{c.label}</div>
-                  <div style={{ fontSize: c.small ? 24 : 30, fontWeight: 700, lineHeight: 1, color: c.color, fontFamily: "'Courier New',monospace", padding: c.small ? "3px 0" : 0 }}>{c.value}</div>
+                  <div style={{ fontSize: c.small ? 24 : 30, fontWeight: 700, lineHeight: 1, color: c.color, fontFamily: "var(--cb-font-mono)", padding: c.small ? "3px 0" : 0 }}>{c.value}</div>
                   <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--elb-txt-muted, #4a6a8a)", letterSpacing: "0.08em" }}>{c.unit}</div>
                 </div>
               ))}
@@ -496,11 +496,11 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
                   {autolandsIn6m.map((e, i) => (
                     <span key={i} style={{
                       display: "inline-flex", gap: 8, alignItems: "baseline", padding: "4px 9px", borderRadius: 2,
-                      border: "1px solid rgba(79,195,247,0.28)", background: "rgba(79,195,247,0.06)",
-                      fontSize: "var(--elb-desc-sz)", color: "#4fc3f7",
+                      border: "1px solid color-mix(in srgb, var(--cb-accent) 28%, transparent)", background: "color-mix(in srgb, var(--cb-accent) 6%, transparent)",
+                      fontSize: "var(--elb-desc-sz)", color: "var(--cb-accent)",
                     }}>
                       {fmtRecencyDate(e.d)}
-                      {e.airport && <b style={{ color: "#3FE0C5", letterSpacing: "0.06em" }}>{e.airport}</b>}
+                      {e.airport && <b style={{ color: "var(--cb-accent)", letterSpacing: "0.06em" }}>{e.airport}</b>}
                     </span>
                   ))}
                 </>
@@ -511,15 +511,15 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
           </>
         ) : (
           <div style={{
-            background: "rgba(234,179,8,0.06)", border: "1px solid rgba(234,179,8,0.2)",
-            borderLeft: "3px solid rgba(234,179,8,0.5)", borderRadius: "0 4px 4px 0",
+            background: "color-mix(in srgb, var(--cb-warn) 6%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-warn) 20%, transparent)",
+            borderLeft: "3px solid color-mix(in srgb, var(--cb-warn) 50%, transparent)", borderRadius: "0 4px 4px 0",
             padding: "12px 16px",
           }}>
-            <div style={{ fontSize: "var(--elb-desc-sz)", color: "#eab308", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 6 }}>
+            <div style={{ fontSize: "var(--elb-desc-sz)", color: "var(--cb-warn)", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 6 }}>
               ⏳ NO AUTOLAND ENTRIES FOUND
             </div>
             <div style={{ fontSize: "var(--elb-desc-sz)", color: "var(--elb-txt-muted, #4a6a8a)", lineHeight: 1.8, letterSpacing: "0.03em" }}>
-              Check the <span style={{ color: "#4fc3f7" }}>AUTOLAND checkbox</span> in the remarks window when logging autoland landings.
+              Check the <span style={{ color: "var(--cb-accent)" }}>AUTOLAND checkbox</span> in the remarks window when logging autoland landings.
             </div>
           </div>
         )}
@@ -530,16 +530,16 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
 
       {/* ── DISCLAIMER ── */}
       <div style={{
-        background: "rgba(79,195,247,0.04)", border: "1px solid rgba(79,195,247,0.1)",
+        background: "color-mix(in srgb, var(--cb-accent) 4%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-accent) 10%, transparent)",
         borderRadius: 4, padding: "10px 14px", marginTop: 20,
         fontSize: "var(--elb-hint-sz)", color: "var(--elb-txt-muted, #4a6a8a)", letterSpacing: "0.04em", lineHeight: 1.7,
         textAlign: "justify",
       }}>
-        <span style={{ color: "#4fc3f7" }}>⚠ DISCLAIMER:</span> The information displayed is for{" "}
-        <span style={{ color: "#4fc3f7" }}>references only</span> and is solely based on logbook data.
-        Compliance with <span style={{ color: "#4fc3f7" }}>CAD 1901</span>,{" "}
-        <span style={{ color: "#4fc3f7" }}>CAD 6 Part 1</span> and{" "}
-        <span style={{ color: "#4fc3f7" }}>MCAR 2016 Regulations 69 &amp; 74</span> remains the users responsibility.
+        <span style={{ color: "var(--cb-accent)" }}>⚠ DISCLAIMER:</span> The information displayed is for{" "}
+        <span style={{ color: "var(--cb-accent)" }}>references only</span> and is solely based on logbook data.
+        Compliance with <span style={{ color: "var(--cb-accent)" }}>CAD 1901</span>,{" "}
+        <span style={{ color: "var(--cb-accent)" }}>CAD 6 Part 1</span> and{" "}
+        <span style={{ color: "var(--cb-accent)" }}>MCAR 2016 Regulations 69 &amp; 74</span> remains the users responsibility.
       </div>
 
     </div>

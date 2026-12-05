@@ -4,8 +4,11 @@ import { CHANGELOG } from "./changelog";
 import Changelog, { currentVersion } from "@brand/Changelog";
 import SettingsWindow, { SettingsSection, SettingsRow, Seg, Switch, Reveal } from "@brand/SettingsWindow";
 import { useExitAnim } from "./useExitAnim";
-import Select from "./Select";
-import DatePicker from "./DatePicker";
+import Select from "@brand/Select";
+import AccentSwatches from "@brand/AccentSwatches";
+import FontPicker from "@brand/FontPicker";
+import SizeSlider from "@brand/SizeSlider";
+import DatePicker from "@brand/DatePicker";
 import { useEscClose } from "./useEscClose";
 import { useScrollLock } from "./useScrollLock";
 import { ANIM_SPEED_MS } from "./logbookConstants";
@@ -15,14 +18,6 @@ import { ANIM_SPEED_MS } from "./logbookConstants";
 // ════════════════════════════════════════════════════════════════════
 
 // ── Exports ─────────────────────────────────────────────────────────
-
-export const ACCENT_PRESETS = [
-  { id: "gradient", name: "ClaudeBorne", colors: ["#3FE0C5", "#3B8DFF", "#5B6BFF"], single: "#3FE0C5" },
-  { id: "emerald",  name: "Emerald",     colors: ["#10d983"],                        single: "#10d983" },
-  { id: "gold",     name: "Gold",        colors: ["#eab308"],                        single: "#eab308" },
-  { id: "rose",     name: "Rose",        colors: ["#f43f5e"],                        single: "#f43f5e" },
-  { id: "violet",   name: "Violet",      colors: ["#a855f7"],                        single: "#a855f7" },
-];
 
 export const ACCENT_MIGRATION = {
   "#4fc3f7": "gradient",
@@ -34,14 +29,6 @@ export const ACCENT_MIGRATION = {
   "#ef4444": "rose",
   "#2dd4bf": "gradient",
 };
-
-export const FONT_CHOICES = [
-  { id: "jetbrains", name: "JetBrains Mono", sample: "0123 ABab", css: "'JetBrains Mono', monospace" },
-  { id: "ibmplex",   name: "IBM Plex Mono",  sample: "0123 ABab", css: "'IBM Plex Mono', monospace" },
-  { id: "roboto",    name: "Roboto Mono",    sample: "0123 ABab", css: "'Roboto Mono', monospace" },
-  { id: "space",     name: "Space Mono",     sample: "0123 ABab", css: "'Space Mono', monospace" },
-  { id: "courier",   name: "Courier New",    sample: "0123 ABab", css: "'Courier Prime', 'Courier New', monospace" },
-];
 
 export const DEFAULT_SETTINGS = {
   // Profile
@@ -64,7 +51,8 @@ export const DEFAULT_SETTINGS = {
   theme: "dark",
   fontSize: 14,
   tableDensity: "compact",
-  fontType: "courier",
+  fontType: "jetbrains",
+  fontMigrated: 1, // saves without this flag get the one-time move to JetBrains Mono (ELogbook.jsx applyDocData)
   brightness: 100,
   accentPreset: "gradient",
   columnDensity: "narrow",
@@ -123,7 +111,7 @@ const TAB_DEFAULTS = {
     tableDensity: "compact",
     columnDensity: "narrow",
     autoHideEmptyCols: true,
-    fontType: "courier",
+    fontType: "jetbrains",
     brightness: 100,
     accentPreset: "gradient",
     panelExpandAnimation: true,
@@ -391,7 +379,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
           <div className="sm-delete-warn">⚠ Confirm your identity</div>
           <div className="sm-delete-body">
             Confirm with Google to delete your account and all your logbook data for good.
-            {deleteLoading && <span style={{ display: 'block', marginTop: 8, color: '#f5c542' }}>Deleting…</span>}
+            {deleteLoading && <span style={{ display: 'block', marginTop: 8, color: 'var(--cb-warn)' }}>Deleting…</span>}
           </div>
           <div style={{ marginTop: 12, display: 'flex', justifyContent: 'center' }}>
             <GoogleSignInButton
@@ -476,9 +464,9 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
       {deleteError && (
         <div className="elb-fade" style={{
           marginTop: 10, padding: "8px 12px",
-          background: "rgba(239,68,68,0.10)", border: "1px solid rgba(239,68,68,0.35)",
+          background: "color-mix(in srgb, var(--cb-danger) 10%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-danger) 35%, transparent)",
           borderRadius: 4, fontSize: "calc(11px * var(--fs))",
-          color: "#ef4444", letterSpacing: "0.04em", lineHeight: 1.5,
+          color: "var(--cb-danger)", letterSpacing: "0.04em", lineHeight: 1.5,
         }}>
           ⚠ {deleteError}
         </div>
@@ -497,7 +485,7 @@ function AppearanceTab({ d, upd }) {
   const theme      = d.theme        || "dark";
   const fontSize   = Math.min(18, Math.max(12, Number(d.fontSize) || 14));
   const density    = d.tableDensity === "relaxed" ? "relaxed" : "compact";
-  const fontType   = d.fontType     || "courier";
+  const fontType   = d.fontType     || "jetbrains";
   const brightness = Number(d.brightness) || 100;
   const accentPreset = d.accentPreset || "gradient";
   const animOn = d.animEnabled !== false;
@@ -505,53 +493,26 @@ function AppearanceTab({ d, upd }) {
   return (
     <>
       <SettingsSection title="Theme">
-        <SettingsRow label="Mode">
+        <SettingsRow label="Mode" wide>
           <Seg label="Theme" value={theme} onChange={(v) => upd({ theme: v })}
-            options={[{ value: "dark", label: "Dark" }, { value: "light", label: "Light" }]} />
+            options={[{ value: "auto", label: "Auto" }, { value: "dark", label: "Dark" }, { value: "light", label: "Light" }]} />
         </SettingsRow>
-        <Reveal open={theme === "dark"}>
-          <SettingsRow label="Brightness" hint="Dark theme only" full>
-            <SmSlider min={60} max={100} step={1} value={brightness} onChange={(v) => upd({ brightness: v })}
-              ticks={["60", "70", "80", "90", "100"]} unit="%" />
+        <Reveal open={theme !== "light"}>
+          <SettingsRow label="Brightness" hint="Dark theme only (Auto: while your device is dark)" wide>
+            <SizeSlider min={60} max={100} step={1} value={brightness} onChange={(v) => upd({ brightness: v })} format={(v) => `${v}%`} label="Brightness" />
           </SettingsRow>
         </Reveal>
         <SettingsRow label="Accent" full>
-          <div className="sm-accent-grid">
-            {ACCENT_PRESETS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className={`sm-accent${accentPreset === p.id ? " on" : ""}`}
-                onClick={() => upd({ accentPreset: p.id })}
-                aria-label={p.name}
-                aria-pressed={accentPreset === p.id}
-              >
-                <span
-                  className="sm-accent-swatch"
-                  style={{ background: p.colors.length > 1 ? `linear-gradient(135deg, ${p.colors.join(", ")})` : p.single }}
-                />
-                <span className="sm-accent-name">{p.name}</span>
-              </button>
-            ))}
-          </div>
+          <AccentSwatches value={accentPreset} onChange={(id) => upd({ accentPreset: id })} />
         </SettingsRow>
       </SettingsSection>
 
       <SettingsSection title="Text">
-        <SettingsRow label="Font family" full>
-          <div className="sm-font-grid">
-            {FONT_CHOICES.map((f) => (
-              <button key={f.id} type="button" className={`sm-font${fontType === f.id ? " on" : ""}`}
-                aria-pressed={fontType === f.id} onClick={() => upd({ fontType: f.id })}>
-                <span className="sm-font-sample" style={{ fontFamily: f.css }}>{f.sample}</span>
-                <span className="sm-font-name">{f.name}</span>
-              </button>
-            ))}
-          </div>
+        <SettingsRow label="Font family" wide>
+          <FontPicker value={fontType} onChange={(id) => upd({ fontType: id })} />
         </SettingsRow>
-        <SettingsRow label="Text size" full>
-          <SmSlider min={12} max={18} step={0.1} value={fontSize} onChange={(v) => upd({ fontSize: v })}
-            ticks={["12", "13", "14", "15", "16", "17", "18"]} unit="px" />
+        <SettingsRow label="Text size" wide>
+          <SizeSlider min={12} max={18} step={0.1} value={fontSize} onChange={(v) => upd({ fontSize: v })} format={(v) => `${Math.round(v * 10) / 10}px`} />
         </SettingsRow>
       </SettingsSection>
 
@@ -601,10 +562,10 @@ function LogbookTab({ d, upd, dutyLogStatus }) {
   const dlStatus = dutyLogStatus || { state: "idle" };
   const dlStatusText = {
     loading:   { text: "Checking…", color: "var(--elb-txt-muted, #7c87a3)" },
-    connected: { text: `✓ Connected — ${dlStatus.count ?? 0} log${dlStatus.count === 1 ? "" : "s"} found`, color: "#3FE0C5" },
-    invalid:   { text: "That code isn't valid. Check it's in the format Duty Log gives you.", color: "#ef4444" },
-    "not-found": { text: "No backup found for this code", color: "#ef4444" },
-    error:     { text: "Couldn't reach Duty Log — check your connection", color: "#ef4444" },
+    connected: { text: `✓ Connected — ${dlStatus.count ?? 0} log${dlStatus.count === 1 ? "" : "s"} found`, color: "var(--cb-accent)" },
+    invalid:   { text: "That code isn't valid. Check it's in the format Duty Log gives you.", color: "var(--cb-danger)" },
+    "not-found": { text: "No backup found for this code", color: "var(--cb-danger)" },
+    error:     { text: "Couldn't reach Duty Log — check your connection", color: "var(--cb-danger)" },
   }[dlStatus.state];
 
   return (
@@ -834,26 +795,6 @@ function Picker({ value, options, labels, onChange, disabled }) {
   );
 }
 
-function SmSlider({ min, max, step, value, onChange, ticks = [], unit = "" }) {
-  return (
-    <div className="sm-slider-wrap">
-      <input
-        type="range"
-        className="sm-slider"
-        min={min} max={max} step={step}
-        value={value}
-        onChange={(e) => onChange && onChange(Number(e.target.value))}
-      />
-      {ticks.length > 0 && (
-        <div className="sm-slider-ticks">
-          {ticks.map((t) => <span key={t}>{t}</span>)}
-        </div>
-      )}
-      <div className="sm-slider-value">{Math.round(value * 10) / 10}{unit}</div>
-    </div>
-  );
-}
-
 function SmHint({ children }) {
   return <div className="sm-hint">{children}</div>;
 }
@@ -872,87 +813,6 @@ const settingsCss = `
 
   @keyframes sm-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
-  /* ── Accent grid ────────────────────────────────────────────────── */
-  .sm-accent-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-  .sm-accent {
-    background: var(--cb-surface-0);
-    border: 1px solid var(--cb-line-2);
-    cursor: pointer;
-    padding: 12px;
-    display: flex; flex-direction: column; align-items: center; gap: 8px;
-    transition: all 140ms;
-  }
-  .sm-accent:hover { border-color: var(--cb-ink-2); }
-  .sm-accent.on { border-color: var(--cb-mint); box-shadow: inset 0 0 0 1px var(--cb-mint); }
-  .sm-accent-swatch { width: 28px; height: 28px; border: 1px solid var(--cb-line); }
-  .sm-accent-name {
-    font-family: var(--cb-font-mono);
-    font-size: calc(10px * var(--fs));
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--cb-ink-2);
-  }
-  .sm-accent.on .sm-accent-name { color: var(--cb-mint); }
-
-  /* ── Font grid ──────────────────────────────────────────────────── */
-  .sm-font-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-  .sm-font {
-    background: var(--cb-surface-0);
-    border: 1px solid var(--cb-line-2);
-    cursor: pointer;
-    padding: 14px 10px;
-    display: flex; flex-direction: column; align-items: center; gap: 6px;
-    transition: all 140ms;
-  }
-  .sm-font:hover { border-color: var(--cb-ink-2); }
-  .sm-font.on { border-color: var(--cb-mint); box-shadow: inset 0 0 0 1px var(--cb-mint); }
-  .sm-font-sample { font-size: calc(18px * var(--fs)); color: var(--cb-ink); letter-spacing: 0.04em; }
-  .sm-font-name {
-    font-family: var(--cb-font-mono);
-    font-size: calc(9px * var(--fs));
-    letter-spacing: 0.14em;
-    color: var(--cb-ink-dim);
-    text-transform: uppercase;
-    text-align: center;
-  }
-  .sm-font.on .sm-font-name { color: var(--cb-mint); }
-
-  /* ── Slider ─────────────────────────────────────────────────────── */
-  .sm-slider-wrap { display: flex; flex-direction: column; gap: 6px; max-width: 480px; width: 100%; }
-  .sm-slider {
-    -webkit-appearance: none; appearance: none;
-    width: 100%; height: 4px;
-    background: var(--cb-surface-0);
-    border: 1px solid var(--cb-line-2);
-    cursor: pointer;
-    outline: none;
-  }
-  .sm-slider::-webkit-slider-thumb {
-    -webkit-appearance: none; appearance: none;
-    width: 16px; height: 16px;
-    background-image: var(--cb-grad);
-    cursor: pointer; border: 0;
-  }
-  .sm-slider::-moz-range-thumb {
-    width: 16px; height: 16px;
-    background-image: var(--cb-grad);
-    cursor: pointer; border: 0;
-  }
-  .sm-slider-ticks {
-    display: flex; justify-content: space-between;
-    font-family: var(--cb-font-mono);
-    font-size: calc(9px * var(--fs));
-    color: var(--cb-ink-dim);
-    letter-spacing: 0.1em;
-  }
-  .sm-slider-value {
-    font-family: var(--cb-font-mono);
-    font-size: calc(11px * var(--fs));
-    color: var(--cb-mint);
-    letter-spacing: 0.14em;
-    text-align: right;
-  }
-
   /* ── Hint block ─────────────────────────────────────────────────── */
   .sm-hint {
     background: var(--cb-surface-0);
@@ -966,7 +826,7 @@ const settingsCss = `
     letter-spacing: 0.04em;
     text-align: justify;
   }
-  .sm-hint b { color: var(--cb-mint); font-weight: 500; }
+  .sm-hint b { color: var(--cb-accent); font-weight: 500; }
 
   /* ── Carry-forward table ────────────────────────────────────────── */
   .sm-cf-table { width: 100%; border-collapse: collapse; font-size: calc(12px * var(--fs)); margin-top: 8px; min-width: 560px; }
@@ -990,11 +850,11 @@ const settingsCss = `
     font-family: var(--cb-font-mono); font-size: calc(12px * var(--fs));
     text-align: center; padding: 5px 4px; min-width: 52px;
   }
-  .sm-cf-input:focus { background: rgba(63,224,197,0.04); }
+  .sm-cf-input:focus { background: color-mix(in srgb, var(--cb-accent) 4%, transparent); }
   .sm-cf-input::placeholder { color: var(--cb-line-2); }
   .sm-cf-input-type { text-align: left; padding-left: 2px; min-width: 72px; }
   .sm-cf-total-cell {
-    text-align: center; color: var(--cb-mint); font-weight: 700;
+    text-align: center; color: var(--cb-accent); font-weight: 700;
     font-family: var(--cb-font-mono); font-size: calc(12px * var(--fs));
     white-space: nowrap; padding: 4px 8px;
   }
@@ -1004,7 +864,7 @@ const settingsCss = `
     cursor: pointer; font-size: 0.85em; padding: 3px 5px;
     transition: color 120ms;
   }
-  .sm-cf-remove:hover { color: #ef4444; }
+  .sm-cf-remove:hover { color: var(--cb-danger); }
   .sm-cf-add {
     background: transparent;
     border: 1px dashed var(--cb-line-2);
@@ -1014,33 +874,33 @@ const settingsCss = `
     padding: 8px 16px; cursor: pointer;
     transition: all 140ms;
   }
-  .sm-cf-add:hover { border-color: var(--cb-mint); color: var(--cb-mint); }
-  .sm-cf-add-danger { color: rgba(239,68,68,0.7); border-color: rgba(239,68,68,0.3); }
-  .sm-cf-add-danger:hover { border-color: #ef4444; color: #ef4444; }
+  .sm-cf-add:hover { border-color: var(--cb-accent); color: var(--cb-accent); }
+  .sm-cf-add-danger { color: color-mix(in srgb, var(--cb-danger) 70%, transparent); border-color: color-mix(in srgb, var(--cb-danger) 30%, transparent); }
+  .sm-cf-add-danger:hover { border-color: var(--cb-danger); color: var(--cb-danger); }
 
   /* ── Delete account section ─────────────────────────────────────── */
   .sm-delete-trigger {
     display: flex; flex-direction: column; gap: 4px;
     width: 100%; padding: 12px 14px; text-align: left;
-    background: rgba(239,68,68,0.04);
-    border: 1px solid rgba(239,68,68,0.2);
+    background: color-mix(in srgb, var(--cb-danger) 4%, transparent);
+    border: 1px solid color-mix(in srgb, var(--cb-danger) 20%, transparent);
     cursor: pointer; transition: background 140ms, border-color 140ms;
     font-family: inherit;
   }
-  .sm-delete-trigger:hover { background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.4); }
-  .sm-delete-trigger-label { font-size: calc(13px * var(--fs)); color: #ef4444; font-weight: 600; }
+  .sm-delete-trigger:hover { background: color-mix(in srgb, var(--cb-danger) 8%, transparent); border-color: color-mix(in srgb, var(--cb-danger) 40%, transparent); }
+  .sm-delete-trigger-label { font-size: calc(13px * var(--fs)); color: var(--cb-danger); font-weight: 600; }
   .sm-delete-trigger-hint { font-size: calc(11px * var(--fs)); color: var(--cb-ink-dim); }
 
   .sm-delete-confirm {
-    background: rgba(239,68,68,0.05);
-    border: 1px solid rgba(239,68,68,0.25);
-    border-left: 3px solid #ef4444;
+    background: color-mix(in srgb, var(--cb-danger) 5%, transparent);
+    border: 1px solid color-mix(in srgb, var(--cb-danger) 25%, transparent);
+    border-left: 3px solid var(--cb-danger);
     padding: 14px 16px;
   }
   .sm-delete-warn {
     font-size: calc(12px * var(--fs));
     font-weight: 700; letter-spacing: 0.15em;
-    color: #ef4444; margin-bottom: 8px;
+    color: var(--cb-danger); margin-bottom: 8px;
     font-family: var(--cb-font-mono);
     text-transform: uppercase;
   }
@@ -1059,23 +919,16 @@ const settingsCss = `
     padding: 8px 14px; cursor: pointer;
     transition: color 120ms, border-color 120ms;
   }
-  .cb-btn-ghost:hover { color: var(--cb-mint); border-color: var(--cb-mint); }
+  .cb-btn-ghost:hover { color: var(--cb-accent); border-color: var(--cb-accent); }
   .cb-btn-danger {
-    background: rgba(239,68,68,0.12);
-    border: 1px solid #ef4444;
-    color: #ef4444;
+    background: color-mix(in srgb, var(--cb-danger) 12%, transparent);
+    border: 1px solid var(--cb-danger);
+    color: var(--cb-danger);
     font-family: var(--cb-font-mono);
     font-size: calc(10px * var(--fs));
     letter-spacing: 0.18em; text-transform: uppercase;
     padding: 8px 14px; cursor: pointer;
     transition: background 120ms;
   }
-  .cb-btn-danger:hover { background: rgba(239,68,68,0.22); }
-  @media (max-width: 640px) {
-    /* As many columns as fit (the side menu leaves ~185px at 320px wide); a fixed 3 pushed the last button off-screen. */
-    .sm-accent-grid, .sm-font-grid { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
-    .sm-accent { padding: 12px 6px; }
-    .sm-font { padding: 14px 6px; }
-    .sm-accent-name, .sm-font-name { letter-spacing: 0.06em; overflow-wrap: anywhere; text-align: center; }
-  }
+  .cb-btn-danger:hover { background: color-mix(in srgb, var(--cb-danger) 22%, transparent); }
 `;

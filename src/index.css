@@ -1,15 +1,11 @@
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  /* Vite-starter names, now on brand tokens (the onboarding screens and a few base rules read them) */
+  --text: var(--cb-ink-2);
+  --text-h: var(--cb-ink);
+  --bg: var(--cb-surface-0);
+  --border: var(--cb-line);
+  --code-bg: var(--cb-surface-2);
+  --accent: var(--cb-accent);
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -30,29 +26,13 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
-
 body {
   margin: 0;
 }
+
+/* A single-colour accent (Settings → Accent, <html data-accent> set in ELogbook.jsx) replaces the
+   brand gradient on the app's bars, frames and highlights. Banner and splash keep the brand colours. */
+:root[data-accent]:not([data-accent="gradient"]) { --cb-grad: var(--cb-accent); }
 
 #root {
   width: var(--logbook-root-w, 1126px);
@@ -69,13 +49,13 @@ body {
 /* ── Transition animations (tabs, settings sub-tabs). Duration comes from
    --elb-dur in theme.js; 0ms when animations are off. ── */
 @media (prefers-reduced-motion: no-preference) {
-  .elb-anim-slide   { animation: var(--elb-sn, elb-slide) var(--elb-dur, 260ms) cubic-bezier(.4,0,.6,1) both; }
-  .elb-anim-rise    { animation: var(--elb-rn, elb-rise) var(--elb-dur, 260ms) cubic-bezier(.4,0,.6,1) both; }
+  .elb-anim-slide   { animation: var(--elb-sn, elb-slide) var(--elb-dur, 260ms) var(--cb-ease) both; }
+  .elb-anim-rise    { animation: var(--elb-rn, elb-rise) var(--elb-dur, 260ms) var(--cb-ease) both; }
   /* Cascade targets each tab's top-level sections (nth-child) and logbook table rows (inline --i).
      Delay caps at the 24th item so a long month still finishes quickly. */
   .elb-anim-stagger > * > :not(table), .elb-anim-stagger tbody > tr {
     --i: 10;
-    animation: var(--elb-rn, elb-rise) var(--elb-dur, 260ms) cubic-bezier(.4,0,.6,1) both;
+    animation: var(--elb-rn, elb-rise) var(--elb-dur, 260ms) var(--cb-ease) both;
     animation-delay: calc(min(var(--i), 24) * var(--elb-stagger, 45ms));
   }
   .elb-anim-stagger > * > :nth-child(1):not(table) { --i: 0; }
@@ -123,24 +103,19 @@ body {
 /* ── Dialog open/close (soft zoom + backdrop fade) ──
    .elb-pop on the panel, .elb-fade on the backdrop. Add .elb-closing to play the
    exit; useExitAnim keeps the dialog mounted for --elb-dur (0ms = animations off).
-   Individual scale/translate props compose with each dialog's own centering transform. */
-@keyframes elb-pop-in   { from { opacity: 0; scale: 0.96; translate: 0 6px; } }
-@keyframes elb-pop-out  { to   { opacity: 0; scale: 0.96; translate: 0 6px; } }
-@keyframes elb-fade-in  { from { opacity: 0; } }
-@keyframes elb-fade-out { to   { opacity: 0; } }
-@media (prefers-reduced-motion: no-preference) {
-  .elb-pop  { animation: elb-pop-in  var(--elb-dur, 150ms) ease; }
-  .elb-fade { animation: elb-fade-in var(--elb-dur, 150ms) ease; }
-  .elb-pop.elb-closing  { animation: elb-pop-out  var(--elb-dur, 150ms) ease forwards; }
-  .elb-fade.elb-closing { animation: elb-fade-out var(--elb-dur, 150ms) ease forwards; }
-}
+   The brand keyframes (motion.css) use the individual scale/translate props, so they compose
+   with each dialog's own centering transform. Timing for .elb-pop: oxygen.css. */
+.elb-pop  { animation: cb-pop-in  var(--elb-dur, 260ms) var(--cb-ease); }
+.elb-fade { animation: cb-fade-in var(--elb-dur, 260ms) var(--cb-ease); }
+.elb-pop.elb-closing  { animation: cb-pop-out  var(--elb-dur, 260ms) var(--cb-ease-in) forwards; }
+.elb-fade.elb-closing { animation: cb-fade-out var(--elb-dur, 260ms) var(--cb-ease-in) forwards; }
 .elb-closing { pointer-events: none; }
 
 /* ── Logbook row enter (after "add sector") / exit (before delete) ── */
 @keyframes elb-row-out { to { opacity: 0; transform: translateX(-24px); } }
 @media (prefers-reduced-motion: no-preference) {
-  tr.elb-row-in  { animation: elb-rise var(--elb-dur, 260ms) cubic-bezier(.4,0,.6,1) both; }
-  tr.elb-row-out { animation: elb-row-out var(--elb-dur, 260ms) ease forwards; pointer-events: none; }
+  tr.elb-row-in  { animation: elb-rise var(--elb-dur, 260ms) var(--cb-ease) both; }
+  tr.elb-row-out { animation: elb-row-out var(--elb-dur, 260ms) var(--cb-ease-in) forwards; pointer-events: none; }
 }
 
 h1,
@@ -216,11 +191,11 @@ code {
 .elb-subtabs {
   display: flex; gap: 8px; margin-bottom: 20px; padding: 3px;
   background: var(--elb-bg2, #0b1320);
-  border: 1px solid var(--elb-bdr, #1e3a5f); border-radius: 12px;
+  border: 1px solid var(--elb-bdr, #1e3a5f); border-radius: var(--cb-radius-sm);
 }
 .elb-subtab {
   flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer;
+  background: transparent; border: 1px solid transparent; border-radius: var(--cb-radius-sm); cursor: pointer;
   color: var(--elb-txt-muted, #4a6a8a);
   font-family: var(--elb-font, 'Courier New', monospace); font-size: 13px; font-weight: 700; letter-spacing: 0.1em;
   padding: 3px 10px; text-align: center;
@@ -238,8 +213,8 @@ code {
 }
 
 /* A smaller copy of the same strip for a sub-sub-tab (the map's MONTH / YEAR): text only, centred on its row, hugging its content. */
-.elb-subtabs-sm { display: inline-flex; gap: 4px; padding: 3px; margin-bottom: 0; border-radius: 8px; }
-.elb-subtabs-sm .elb-subtab { flex: none; flex-direction: row; gap: 0; font-size: 12px; line-height: 15px; letter-spacing: 0.1em; padding: 2px 16px 0; border-radius: 6px; }   /* caps have no descenders, so the extra top pad centres them */
+.elb-subtabs-sm { display: inline-flex; gap: 4px; padding: 3px; margin-bottom: 0; border-radius: var(--cb-radius-sm); }
+.elb-subtabs-sm .elb-subtab { flex: none; flex-direction: row; gap: 0; font-size: 12px; line-height: 15px; letter-spacing: 0.1em; padding: 2px 16px 0; border-radius: var(--cb-radius-sm); }   /* caps have no descenders, so the extra top pad centres them */
 
 /* ── Compliance > Recency autoland card: three stat cells, one column on phones ── */
 .elb-autoland-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -274,28 +249,4 @@ html[data-kb] .onb-container {
 }
 html[data-kb] .fb-modal { max-height: calc(var(--kb-h) - 40px); }
 
-/* ── Checkbox: drawn by the app, not the browser. Set --cbchk on the input to change its colour. ── */
-.cbchk {
-  -webkit-appearance: none; appearance: none; flex: none; width: 16px; height: 16px; margin: 0;
-  display: inline-grid; place-content: center; vertical-align: middle; cursor: pointer;
-  background: var(--elb-bg, #0a1020); border: 1px solid var(--elb-border, rgba(255, 255, 255, 0.12));
-  transition: border-color 0.15s, background-color 0.15s;
-}
-.cbchk::after {
-  content: ""; width: 4px; height: 8px; border: solid #0a1020; border-width: 0 2px 2px 0;
-  transform: translate(0, -1px) rotate(45deg) scale(0); transition: transform 0.15s ease;
-}
-.cbchk:checked { background: var(--cbchk, var(--elb-acc, #3FE0C5)); border-color: var(--cbchk, var(--elb-acc, #3FE0C5)); }
-.cbchk:checked::after { transform: translate(0, -1px) rotate(45deg) scale(1); }
-.cbchk:hover:not(:disabled) { border-color: var(--cbchk, var(--elb-acc, #3FE0C5)); }
-.cbchk:focus-visible { outline: 1px solid var(--cbchk, var(--elb-acc, #3FE0C5)); outline-offset: 2px; }
-.cbchk:disabled { opacity: 0.4; cursor: not-allowed; }
-
-/* ── Scrollbars: one thin style everywhere (the -webkit rules are the fallback for browsers without scrollbar-width) ── */
-* { scrollbar-width: thin; scrollbar-color: var(--elb-border, rgba(255, 255, 255, 0.12)) transparent; }
-@supports not (scrollbar-width: thin) {
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: var(--elb-border, rgba(255, 255, 255, 0.12)); border-radius: 3px; }
-  ::-webkit-scrollbar-thumb:hover { background: var(--elb-acc, #3FE0C5); }
-}
+/* Tick boxes (.cbchk) and scroll bars come from brand.css. */

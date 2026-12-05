@@ -36,7 +36,7 @@ export default function MainTabs({ tabs, active, onChange }) {
               background: "transparent",
               border: "1px solid " + (on ? "transparent" : "var(--elb-border, #1e3a5f)"),
               borderBottom: "1px solid " + (on ? "transparent" : "var(--elb-border, #1e3a5f)"),
-              borderRadius: "5px 5px 0 0",
+              borderRadius: "4px 4px 0 0",
               color: on ? "var(--elb-acc, #4fc3f7)" : "var(--elb-txt-muted, #5a7a9a)",
               padding: "7px 18px",
               fontSize: 13,

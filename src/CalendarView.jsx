@@ -173,15 +173,15 @@ export default function CalendarView({ data, settings, selectedMonth, selectedYe
         onClick={starts ? () => onSelectDay(dutyOf(day).map(x => x.row), selectedMonth, selectedYear) : undefined}
         style={{
           minHeight: narrow ? 44 : 110, padding: narrow ? 4 : "2px 0 5px", boxSizing: "border-box",
-          background: isToday ? "color-mix(in srgb, #3FE0C5 10%, var(--elb-bg2, #0d1520))" : "var(--elb-bg2, #0d1520)",
-          boxShadow: isToday ? "inset 0 0 0 2px #3FE0C5" : "none",
-          borderRadius: isToday ? 3 : 0,
+          background: isToday ? "color-mix(in srgb, var(--cb-accent) 10%, var(--elb-bg2, #0d1520))" : "var(--elb-bg2, #0d1520)",
+          boxShadow: isToday ? "inset 0 0 0 2px var(--cb-accent)" : "none",
+          borderRadius: isToday ? 4 : 0,
           display: "flex", flexDirection: "column", gap: 3, minWidth: 0,
           cursor: starts ? "pointer" : "default",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", height: HEADER_H, fontSize: 11, padding: narrow ? 0 : "0 5px" }}>
-          <span style={{ color: isToday ? "#3FE0C5" : "var(--elb-txt-muted, #3a6a8a)", fontWeight: isToday ? 700 : 400 }}>{day}</span>
+          <span style={{ color: isToday ? "var(--cb-accent)" : "var(--elb-txt-muted, #3a6a8a)", fontWeight: isToday ? 700 : 400 }}>{day}</span>
           {!narrow && total > 0 && <span style={{ color: "var(--elb-txt, #e8f4fd)", fontSize: 10 }}>{toHHMM(total)}</span>}
         </div>
         {narrow ? (
@@ -219,7 +219,7 @@ export default function CalendarView({ data, settings, selectedMonth, selectedYe
       </div>
 
       {undated > 0 && (
-        <div style={{ marginTop: 10, fontSize: 11, color: "#eab308" }}>
+        <div style={{ marginTop: 10, fontSize: 11, color: "var(--cb-warn)" }}>
           {undated} sector{undated > 1 ? "s" : ""} without a valid date not shown — add the date in Sectors.
         </div>
       )}

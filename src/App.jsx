@@ -21,6 +21,7 @@ import { doc, setDoc, getDoc, deleteDoc, collection, addDoc, query, where, getDo
 import ELogbook2026 from './ELogbook'
 import OnboardingFlow from './OnboardingFlow'
 import LoadingOverlay from './LoadingOverlay'
+import DrawnLoader from '@brand/DrawnLoader'
 import SplashScreen from '@brand/SplashScreen'
 import { useExitAnim } from './useExitAnim'
 
@@ -678,7 +679,9 @@ function App() {
     return (
       <>
         {splash}
-        <div style={{ background: '#0a0d12', height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontFamily: 'Courier New' }}>Loading...</div>
+        <div className="elb-fade" style={{ background: 'var(--cb-surface-0)', height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, boxSizing: 'border-box' }}>
+          <DrawnLoader art="book" message="Loading your logbook" steps={['SIGN IN', 'FLIGHTS', 'TOTALS', 'READY']} />
+        </div>
       </>
     )
   }
@@ -718,7 +721,7 @@ function App() {
           position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9999,
           background: '#7c2d12', color: '#fef2f2',
           padding: '10px 16px', fontSize: 13,
-          fontFamily: "'Courier New', monospace",
+          fontFamily: "var(--cb-font-mono)",
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           borderBottom: '1px solid #991b1b',
         }}>
