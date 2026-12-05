@@ -2,6 +2,22 @@
 
 ## CRITICAL REQUIREMENTS
 
+### Design language (mandatory)
+
+Every UI change (new screen, feature, fix, dialog, toast, animation) follows `brand-kit/DESIGN.md`:
+
+- Use brand tokens (`--cb-*`, or this app's `--elb-*` aliases) and the kit components (`@brand/Select`,
+  `@brand/DatePicker`, `AccentSwatches`, `FontPicker`, `SizeSlider`, `DrawnLoader`, `SettingsWindow`,
+  `ChamferFrame`, `motion.js`). No hard-coded colours or font names, 4px corners, no browser-native controls.
+- Buttons are keycaps: `box-shadow: var(--elb-key)` (inline `boxShadow: "var(--elb-key)"`).
+- Anything that appears gets a matching enter and exit animation (`motion.css`); every close runs at exactly 1x;
+  it still works with animations off.
+- Check phone, iPad and desktop, portrait and landscape, dark and light (DESIGN.md section 9) before calling it
+  done.
+- Never rename or remove a class, id, `data-*` or `aria-*` attribute. Exports (`logbookPdf.js`, `routeMap*`, `MapExportModal` THEME, `mapBase.js`) never follow the theme.
+- Something the kit lacks goes into the kit (`C:\Users\Amir Rashid\my-brandkit`), not only here (DESIGN.md
+  section 11). Never run `npm run brand:sync` while the kit has unpushed commits.
+
 ### Changelog — Major Changes Only
 **Only add a changelog entry for major fixes or feature implementations.** Small tweaks, minor fixes, copy changes, etc. don't need one.
 
@@ -37,8 +53,8 @@
 ## Project Standards
 
 **Tech Stack:** React 19, Vite, Firebase, ExcelJS (Excel export/import), jsPDF (PDF export)  
-**Theme:** Dark Cockpit (fixed, non-customizable)  
-**Font:** Courier New, 14px  
+**Theme:** ClaudeBorne brand: Auto / Dark / Light, 5 accents (see `brand-kit/DESIGN.md`)  
+**Font:** user pick, default JetBrains Mono; text size 12 to 18px (Settings → Appearance)  
 **Deployment:** Git push → Vercel auto-deploy (no local test wait)
 
 **Key files:**
