@@ -239,7 +239,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
                 width: 16, height: 16, borderRadius: "50%",
                 background: "transparent",
                 border: "1px solid var(--cb-line-2)",
-                color: "var(--cb-line-2)",
+                color: "var(--cb-ink-dim)",
                 fontFamily: "Georgia,serif",
                 fontStyle: "italic", fontWeight: 700,
                 fontSize: 12,

@@ -798,7 +798,7 @@ function OnboardingFlow({
       width: 100%;
       background: var(--raised);
       border: 1px solid var(--border);
-      border-radius: 3px;
+      border-radius: 4px;
       color: var(--text);
       font-family: var(--mono);
       font-size: 16px;
@@ -828,7 +828,7 @@ function OnboardingFlow({
       letter-spacing: 0.18em;
       padding: 14px;
       cursor: pointer;
-      border-radius: 3px;
+      border-radius: 4px;
       transition: all 0.15s;
       margin-top: 10px;
       border: none;
@@ -953,7 +953,7 @@ function OnboardingFlow({
       font-size: 13px;
       letter-spacing: 0.1em;
       padding: 5px 11px;
-      border-radius: 2px;
+      border-radius: 4px;
       font-weight: 700;
     }
 

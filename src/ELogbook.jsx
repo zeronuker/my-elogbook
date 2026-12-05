@@ -236,8 +236,14 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     if (docData.settings) {
       const merged = { ...DEFAULT_SETTINGS, ...docData.settings };
       // One-time move to the brand font (JetBrains Mono). Saves made since carry fontMigrated (it is in
-      // DEFAULT_SETTINGS), so a font picked afterwards, Courier included, is kept.
-      if (!docData.settings.fontMigrated) { merged.fontType = "jetbrains"; merged.fontMigrated = 1; }
+      // DEFAULT_SETTINGS), so a font picked afterwards, Courier included, is kept. The device remembers it too,
+      // so a save from an older copy of the app (no fontMigrated) can't undo a font picked here.
+      let moved = false
+      try { moved = localStorage.getItem("elb_font_migrated") === "1" } catch { /* storage unavailable */ }
+      if (!docData.settings.fontMigrated && !moved) {
+        merged.fontType = "jetbrains"; merged.fontMigrated = 1;
+        try { localStorage.setItem("elb_font_migrated", "1") } catch { /* storage unavailable */ }
+      }
       if (!Array.isArray(merged.carryForward) || !merged.carryForward.some(r => r.type)) {
         merged.carryForward = DEFAULT_SETTINGS.carryForward;
       }

@@ -1196,10 +1196,10 @@ export default function HowToGuideModal({ open, onClose, version, animStyle }) {
 
       <style>{`
         .htg-content { text-align: left; }
-        .htg-content p { margin: 0 0 14px; line-height: 1.75; font-size: 13px; color: var(--cb-ink); font-family: 'JetBrains Mono','Courier New',monospace; }
-        .htg-content h4 { font-size: 10px; letter-spacing: 0.16em; color: var(--elb-accent, #3FE0C5); font-weight: 700; text-transform: uppercase; margin: 22px 0 8px; font-family: 'JetBrains Mono','Courier New',monospace; }
+        .htg-content p { margin: 0 0 14px; line-height: 1.75; font-size: 13px; color: var(--cb-ink); font-family: var(--cb-font-mono); }
+        .htg-content h4 { font-size: 10px; letter-spacing: 0.16em; color: var(--elb-accent, #3FE0C5); font-weight: 700; text-transform: uppercase; margin: 22px 0 8px; font-family: var(--cb-font-mono); }
         .htg-content ul { margin: 0 0 10px; padding-left: 20px; }
-        .htg-content li { margin-bottom: 7px; line-height: 1.65; font-size: 13px; color: var(--cb-ink); font-family: 'JetBrains Mono','Courier New',monospace; }
+        .htg-content li { margin-bottom: 7px; line-height: 1.65; font-size: 13px; color: var(--cb-ink); font-family: var(--cb-font-mono); }
         .htg-content strong { color: var(--cb-ink); font-weight: 600; }
         .htg-select { display: none; }
         @media (max-width: 560px) {
