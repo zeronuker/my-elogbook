@@ -1,7 +1,7 @@
 // Checks the Logbook MAP view's sector order, return legs, routes and projection (the parts a typo would silently break).
 // Run: npm run check:mapview
 import assert from "node:assert/strict";
-import { collectSectors, periodRange, rowDate, buildScene, posOn, heading, countUpTo, toUnit, fromUnit, povSlotMs, povCamera, povBlend, povOverview, povViewer, povSkyTime, povSkyLight } from "../src/mapViewData.js";
+import { collectSectors, periodRange, rowDate, buildScene, posOn, heading, countUpTo, toUnit, fromUnit, povSlotMs, povCamera, povBlend, povOverview, povViewer, povSkyTime, povSkyLight, povSkyMix } from "../src/mapViewData.js";
 
 let passed = 0;
 const check = (name, fn) => {
@@ -221,6 +221,18 @@ check("POV sky: day, dusk and stars follow the sun", () => {
   assert.ok(noon.day === 1 && noon.stars === 0 && noon.dusk === 0);
   assert.ok(night.day === 0 && night.stars === 1 && night.dusk === 0);
   assert.ok(povSkyLight(-2).dusk === 1 && dusk.dusk > 0.5 && dusk.day > 0 && dusk.day < 1 && dusk.stars > 0 && dusk.stars < 1);
+});
+
+check("POV sky: between sectors day crossfades to night through dusk, and the sun fades out as the moon fades in", () => {
+  const day = { light: povSkyLight(40), sun: { az: 1, alt: 0.5 }, moon: null }, night = { light: povSkyLight(-40), sun: null, moon: { az: 2, alt: 0.3, phase: 0.5 } };
+  assert.equal(povSkyMix(day, night, 0), day);
+  assert.equal(povSkyMix(day, night, 1), night);
+  assert.equal(povSkyMix(day, null, 0.5), day);
+  const mid = povSkyMix(day, night, 0.5), q = povSkyMix(day, night, 0.25), q3 = povSkyMix(day, night, 0.75);
+  assert.ok(Math.abs(mid.light.day - 0.5) < 1e-9 && mid.light.dusk > 0.7, "half way: half light, a dusk glow");
+  assert.ok(q.sun.alpha === 0.5 && !q.moon && q3.moon.alpha === 0.5 && !q3.sun);
+  let prev = povSkyMix(day, night, 0).light.day;
+  for (let i = 1; i <= 20; i++) { const d = povSkyMix(day, night, i / 20).light.day; assert.ok(d <= prev + 1e-12); prev = d; }
 });
 
 console.log(`\n${passed} checks passed`);

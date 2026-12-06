@@ -154,10 +154,10 @@ export function drawSky(ctx, w, h, cam, sky, now, animate, st) {
   if (sun) {
     const r = 0.022 * h;
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.9;
+    ctx.globalAlpha = 0.9 * (sky.sun.alpha ?? 1);
     ctx.drawImage(glow(K.sun), sun[0] - r * 9, sun[1] - r * 9, r * 18, r * 18);
     ctx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = sky.sun.alpha ?? 1;
     ctx.fillStyle = rgb(K.sun);
     ctx.beginPath();
     ctx.arc(sun[0], sun[1], r, 0, TAU);
@@ -165,7 +165,7 @@ export function drawSky(ctx, w, h, cam, sky, now, animate, st) {
   }
   const moon = sky.moon && sky.moon.alt > -3 * RAD && P(dirOf(sky.moon.az, sky.moon.alt));
   if (moon) {   // lit from the right while waxing, from the left while waning (as seen from the north)
-    const r = 0.017 * h, k = Math.cos(sky.moon.phase * TAU), a = 0.45 + 0.55 * (1 - L.day);
+    const r = 0.017 * h, k = Math.cos(sky.moon.phase * TAU), a = (0.45 + 0.55 * (1 - L.day)) * (sky.moon.alpha ?? 1);
     ctx.save();
     ctx.translate(moon[0], moon[1]);
     if (sky.moon.phase > 0.5) ctx.scale(-1, 1);

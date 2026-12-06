@@ -230,3 +230,15 @@ export function povSkyTime(s, rp) {
 // How the sky looks with the sun this high (degrees): day 0 (night) to 1, dusk the warm glow round sunrise and sunset,
 // stars how much of the starfield shows.
 export const povSkyLight = alt => ({ day: smooth(-10, 4, alt), dusk: Math.max(0, 1 - Math.abs(alt + 2) / 9), stars: 1 - smooth(-12, -2, alt) });
+// Between two sectors (the turn on the spot, or the glide between airports) the sky crossfades from the landing sky a
+// to the next departure's sky b, k 0 to 1. Day to night passes through a dusk glow. The sun and moon fade out where
+// they were and in where they will be, so they never slide across the sky.
+export function povSkyMix(a, b, k) {
+  if (!b || k <= 0) return a;
+  if (k >= 1) return b;
+  const light = {};
+  for (const n in a.light) light[n] = a.light[n] + (b.light[n] - a.light[n]) * k;
+  light.dusk = Math.min(1, light.dusk + 4 * k * (1 - k) * Math.abs(b.light.day - a.light.day) * 0.8);
+  const fade = (o, f) => o && { ...o, alpha: f };
+  return { light, sun: k < 0.5 ? fade(a.sun, 1 - 2 * k) : fade(b.sun, 2 * k - 1), moon: k < 0.5 ? fade(a.moon, 1 - 2 * k) : fade(b.moon, 2 * k - 1) };
+}
