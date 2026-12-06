@@ -6,9 +6,14 @@ import landTopology from "world-atlas/land-110m.json";
 // Map-area colors the CSS variables can't reach (vector basemap, canvas, markers).
 export const MAP_COLORS = {
   dark:  { ocean: "#060a10", landFill: "#16263b", landStroke: "#2a4a6a", dotRing: "#3FE0C5",
-    sky: "#16243a", horizon: "#080d17", hillShadow: "#000000", hillLight: "#2a4a6a" },
+    horizon: "#080d17", hillShadow: "#000000", hillLight: "#2a4a6a" },
   light: { ocean: "#d6dde3", landFill: "#f3f4f6", landStroke: "#b9c3cf", dotRing: "#0b6b5d",
-    sky: "#d8e0e5", horizon: "#e9e4d9", hillShadow: "#7d8a99", hillLight: "#ffffff" },
+    horizon: "#e9e4d9", hillShadow: "#7d8a99", hillLight: "#ffffff" },
+};
+// The POV sky (src/povSky.js), the same in both themes: it follows the time of day. [r, g, b]
+export const SKY_COLORS = {
+  dayTop: [38, 98, 178], dayLow: [150, 196, 232], nightTop: [2, 4, 12], nightLow: [12, 22, 42], dusk: [236, 138, 82],
+  star: [235, 240, 255], milky: [180, 190, 230], sun: [255, 236, 190], moon: [232, 234, 240],
 };
 export const ROUTE_COLOR_DEP = [236, 72, 153];  // #ec4899 magenta — departure end
 export const ROUTE_COLOR_ARR = { dark: [250, 204, 21], light: [245, 158, 11] };  // yellow / amber (yellow washes out on light maps)
@@ -67,7 +72,6 @@ const DEM = { type: "raster-dem", tiles: ["https://tiles.mapterhorn.com/{z}/{x}/
 export async function mountPovMap(container, isLight) {
   const maplibre = await loadMaplibre();
   const c = MAP_COLORS[isLight ? "light" : "dark"];
-  container.style.background = c.sky;   // space around the globe is see-through: the sky, not the flat map below
   const map = new maplibre.Map({
     container, style: POV_STYLE[isLight ? "light" : "dark"], interactive: false, attributionControl: false,
     center: [0, 20], zoom: 1, maxPitch: 70, fadeDuration: 0,
@@ -88,8 +92,9 @@ export async function mountPovMap(container, isLight) {
   // cities: national capitals and the biggest (those CARTO already names at world zoom levels)
   map.setFilter("place_city_dot_r4", ["all", ["==", ["get", "kind"], "locality"],
     ["any", ["<=", ["coalesce", ["get", "min_zoom"], 0], 4], ["in", ["get", "capital"], ["literal", ["yes", "2"]]]]]);
-  // the glow around the earth shows when zoomed out and fades as the camera comes down
-  map.setSky({ "sky-color": c.sky, "horizon-color": c.horizon, "fog-color": c.horizon, "sky-horizon-blend": 0.5, "horizon-fog-blend": 0.4, "fog-ground-blend": 0.9,
+  // the glow around the earth shows when zoomed out and fades as the camera comes down. Above the horizon the map is
+  // see-through: the sky canvas under it (src/povSky.js) shows there.
+  map.setSky({ "sky-color": "transparent", "horizon-color": "transparent", "fog-color": c.horizon, "sky-horizon-blend": 0.5, "horizon-fog-blend": 0.4, "fog-ground-blend": 0.9,
     "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 5, 1, 7, 0] });
   // shortcut: MapLibre 6.9 throws "Out of range source coordinates for DEM data" when it samples the ground at zoom 0 on
   // the globe, from inside jumpTo and its render loop, which freezes the camera. Read 0 there instead. Recheck when

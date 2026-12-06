@@ -215,3 +215,18 @@ export function povViewer(pose, h) {
     return pc > 1 && (p[0] - C[0]) * V[0] + (p[1] - C[1]) * V[1] + (p[2] - C[2]) * V[2] > 0;
   };
 }
+
+// ── POV sky: the time at the plane and how light it is ──
+// The UTC time (ms) part rp of the way from STD to STA. A sector's date is the UTC day it left, and STA at or before
+// STD lands the next day. Null without both times.
+const hhmm = t => { const m = /^(\d{1,2}):?(\d{2})$/.exec(String(t || "").trim()); return m ? +m[1] * 60 + +m[2] : NaN; };
+export function povSkyTime(s, rp) {
+  const a = hhmm(s.row.std);
+  let b = hhmm(s.row.sta);
+  if (Number.isNaN(a) || Number.isNaN(b)) return null;
+  if (b <= a) b += 1440;
+  return Date.parse(`${s.date}T00:00:00Z`) + (a + (b - a) * rp) * 60000;
+}
+// How the sky looks with the sun this high (degrees): day 0 (night) to 1, dusk the warm glow round sunrise and sunset,
+// stars how much of the starfield shows.
+export const povSkyLight = alt => ({ day: smooth(-10, 4, alt), dusk: Math.max(0, 1 - Math.abs(alt + 2) / 9), stars: 1 - smooth(-12, -2, alt) });

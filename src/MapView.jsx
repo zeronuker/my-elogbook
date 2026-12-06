@@ -5,6 +5,7 @@ import "./mapView.css";
 import { getCoords } from "./airportCoords";
 import { MONTHS } from "./logbookCalculations";
 import { MAP_COLORS, ROUTE_COLOR_ARR, defaultBasemap, createBasePanes, mountBasemap, lerpColor, mountPovMap } from "./mapBase";
+import { drawSky, skyAt } from "./povSky";
 import {
   collectSectors, periodRange, buildScene, posOn, heading, countUpTo, ease, routeWidth, fromUnit, toUnit,
   smoothstep, povSlotMs, povCamera, povBlend, povOverview, povAltitude, povViewer, POV_GAP_MS, POV_ENGAGE_MS,
@@ -169,6 +170,13 @@ function povShow(E, on) {
   E.glEl.classList.toggle("on", on);
   E.glEl.parentNode.classList.toggle("mv-pov", on);   // the flat map takes no touch and its buttons fade while POV is up
 }
+function paintSky(E, pose, view, s, rp, lat, lng, now) {
+  const c = E.skyEl, d = E.dpr, W = Math.round(view.w * d), H = Math.round(view.h * d);
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  E.skyCtx.setTransform(d, 0, 0, d, 0, 0);
+  drawSky(E.skyCtx, view.w, view.h, { bearing: pose.bearing, pitch: pose.pitch, zoom: pose.zoom, lat, pad: pose.pad * view.h, globe: 1 - E.pv.proj },
+    skyAt(s, rp, lat, lng, E.isLight), now, E.animate, E.skySt);
+}
 function povStep(E, now) {
   const dt = Math.min(64, now - (E.pvLast || now) || 16);
   E.pvLast = now;
@@ -191,8 +199,11 @@ function povStep(E, now) {
   }
   pv.mix = Math.max(0, Math.min(1, pv.mix + dir * dt * E.speed / POV_ENGAGE_MS));
   const G = E.pl && E.pl.gap;
+  let skyS = F && F.s, skyRp = F ? Math.max(0, Math.min(1, (now - F.t0) / F.dur)) : 0;   // whose time of day the sky shows
   if (G) {
     const prev = E.sectors[G.i - 2], next = E.sectors[G.i - 1], g = (now - G.t0) / G.dur;
+    skyS = prev;
+    skyRp = 1;
     const A = povCamera(prev.route, prev.rev, 1, view), B = povCamera(next.route, next.rev, 0, view);
     const M = povOverview(posOn(prev.route, prev.rev, 1), posOn(next.route, next.rev, 0), view);
     pv.chase = g < 0.5 ? povBlend(A, M, smoothstep(0, 0.5, g)) : povBlend(M, B, smoothstep(0.5, 1, g));
@@ -207,7 +218,12 @@ function povStep(E, now) {
   const k = smoothstep(0, 1, pv.mix);
   const pose = povBlend(pv.flat, pv.chase || pv.flat, k, 1 - (1 - k) ** 2);
   pv.pose = pose;
+  // the globe unrolls flat as the camera pulls out to the flat view (and rolls up going in), so the hand-over to the
+  // flat map is flat to flat and can't be seen
+  const flat = Math.round((1 - k) * 100) / 100;
+  if (flat !== pv.proj) { pv.proj = flat; gl.setProjection({ type: flat ? ["vertical-perspective", "mercator", flat] : "globe" }); }
   const [lat, lng] = fromUnit(pose.u, pose.v);
+  paintSky(E, pose, view, skyS, skyRp, lat, lng, now);
   gl.jumpTo({ center: [lng, lat], zoom: pose.zoom, pitch: pose.pitch, bearing: pose.bearing, padding: { top: pose.pad * view.h, bottom: 0, left: 0, right: 0 } });
   gl.redraw();   // now, so the ground and the canvas drawn over it show the same frame
   if (!pv.mix) {   // back on the flat overview: Leaflet takes over on the same view
@@ -320,7 +336,7 @@ function draw(E, now) {
   if (pov) {
     const gl = E.gl, b = gl.getBounds(), [u0, v1] = toUnit(b.getSouth(), b.getWest()), [u1, v0] = toUnit(b.getNorth(), b.getEast());
     // a point behind the camera or round the back of the globe would still project onto the screen: it gets null instead
-    const sees = povViewer(E.pv.pose, h);
+    const sees = E.pv.proj < 0.5 ? povViewer(E.pv.pose, h) : () => true;   // the far side only hides while it is mostly a globe
     P = (u, v) => {
       if (!sees(u, v)) return null;
       const [lat, lng] = fromUnit(u, v), q = gl.project([lng, lat]);
@@ -548,7 +564,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   const [playing, setPlaying] = useState(false);
   const [selected, setSelected] = useState(null);
   const [online, setOnline] = useState(() => navigator.onLine);
-  const mapEl = useRef(null), glEl = useRef(null), canvasEl = useRef(null), tipEl = useRef(null);
+  const mapEl = useRef(null), glEl = useRef(null), skyEl = useRef(null), canvasEl = useRef(null), tipEl = useRef(null);
 
   const earliest = useMemo(() => collectSectors(data, "0000-01-01", "9999-12-31", getCoords).sectors[0]?.date, [data]);
   const [from, to] = scope === "range"
@@ -613,6 +629,9 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
     new Fit({ position: "topright" }).addTo(map);
     E.map = map;
     E.glEl = glEl.current;
+    E.skyEl = skyEl.current;
+    E.skyCtx = E.skyEl.getContext("2d");
+    E.skySt = {};
     E.canvas = canvasEl.current;
     E.ctx = E.canvas.getContext("2d");
     E.dpr = window.devicePixelRatio || 1;
@@ -700,6 +719,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
     return () => {
       dead = true;
       if (E.pv.mix) { E.pv.mix = 0; E.pv.dir = 0; povShow(E, false); }
+      E.pv.proj = null;   // a new map starts as a globe
       E.gl?.remove();
       E.gl = null;
     };
@@ -745,7 +765,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
       </div>
       <div className="mv-box" style={{ background: colors.ocean }}>
         <div ref={mapEl} className="mv-map" />
-        <div ref={glEl} className="mv-gl" />
+        <div ref={glEl} className="mv-gl"><canvas ref={skyEl} className="mv-sky" /></div>
         <canvas ref={canvasEl} className="mv-canvas" />
         <div ref={tipEl} className="mv-tip" />
         {!sectors.length && (

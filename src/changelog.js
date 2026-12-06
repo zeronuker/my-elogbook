@@ -414,7 +414,7 @@ export const CHANGELOG = [
     v: "v4.9", date: "December 2026", current: true,
     title: "POV camera",
     notes: [
-      "NEW: POV camera on the map: follow the aircraft from behind over a 3D globe with terrain, from take-off to landing.",
+      "NEW: POV camera on the map: follow the aircraft from behind over a 3D globe with terrain, from take-off to landing, under the real sky for the time of the flight: stars, the Milky Way and the moon by night, the sun by day.",
     ],
   },
 ]

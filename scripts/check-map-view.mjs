@@ -1,7 +1,7 @@
 // Checks the Logbook MAP view's sector order, return legs, routes and projection (the parts a typo would silently break).
 // Run: npm run check:mapview
 import assert from "node:assert/strict";
-import { collectSectors, periodRange, rowDate, buildScene, posOn, heading, countUpTo, toUnit, fromUnit, povSlotMs, povCamera, povBlend, povOverview, povViewer } from "../src/mapViewData.js";
+import { collectSectors, periodRange, rowDate, buildScene, posOn, heading, countUpTo, toUnit, fromUnit, povSlotMs, povCamera, povBlend, povOverview, povViewer, povSkyTime, povSkyLight } from "../src/mapViewData.js";
 
 let passed = 0;
 const check = (name, fn) => {
@@ -204,6 +204,23 @@ check("POV globe: the camera sees what is ahead, not the far side of the earth o
   const far = povViewer({ u, v, zoom: 2, pitch: 0, bearing: 0 }, 600);   // zoomed out, looking straight down
   assert.ok(far(...at(25.25, 55.36)) && far(...at(35.6, 139.8)), "Dubai and Tokyo on the near side");
   assert.ok(!far(...at(33.94, -118.41)), "Los Angeles round the back");
+});
+
+check("POV sky: the time runs from STD to STA in UTC, into the next day when STA is earlier", () => {
+  const s = (std, sta) => ({ date: "2025-12-03", row: { std, sta } });
+  assert.equal(new Date(povSkyTime(s("06:00", "13:00"), 0)).toISOString(), "2025-12-03T06:00:00.000Z");
+  assert.equal(new Date(povSkyTime(s("06:00", "13:00"), 0.5)).toISOString(), "2025-12-03T09:30:00.000Z");
+  assert.equal(new Date(povSkyTime(s("22:00", "02:00"), 1)).toISOString(), "2025-12-04T02:00:00.000Z");
+  assert.equal(new Date(povSkyTime(s("2300", "0100"), 0.5)).toISOString(), "2025-12-04T00:00:00.000Z");
+  assert.equal(povSkyTime(s("06:00", ""), 0.5), null);
+  assert.equal(povSkyTime(s("", ""), 0), null);
+});
+
+check("POV sky: day, dusk and stars follow the sun", () => {
+  const noon = povSkyLight(60), dusk = povSkyLight(-6), night = povSkyLight(-30);
+  assert.ok(noon.day === 1 && noon.stars === 0 && noon.dusk === 0);
+  assert.ok(night.day === 0 && night.stars === 1 && night.dusk === 0);
+  assert.ok(povSkyLight(-2).dusk === 1 && dusk.dusk > 0.5 && dusk.day > 0 && dusk.day < 1 && dusk.stars > 0 && dusk.stars < 1);
 });
 
 console.log(`\n${passed} checks passed`);

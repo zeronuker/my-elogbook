@@ -38,6 +38,7 @@
 .mv-box .mv-gl { position: absolute; inset: 0; z-index: 420; pointer-events: none; opacity: 0; visibility: hidden;
   transition: opacity calc(var(--elb-dur, 150ms) * 2) ease, visibility 0s linear calc(var(--elb-dur, 150ms) * 2); }
 .mv-box .mv-gl.on { opacity: 1; visibility: visible; transition-delay: 0s; }
+.mv-box .mv-gl .mv-sky { position: absolute; inset: 0; width: 100%; height: 100%; }   /* under the tilted map: it shows where the map is see-through */
 .mv-box .leaflet-top { transition: opacity var(--elb-dur, 150ms) ease; }
 .mv-pov .mv-map { pointer-events: none; }
 .mv-pov .leaflet-top { opacity: 0; pointer-events: none; }
