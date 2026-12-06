@@ -196,3 +196,22 @@ export function povOverview(a, b, { w, h }) {
   const zg = Math.log2(w / 512) + 6;
   return { u: (a[0] + bu) / 2, v: (a[1] + b[1]) / 2, zoom: Math.min(zg - 1, povFitZoom(Math.abs(bu - a[0]), Math.abs(b[1] - a[1]), w, h)), pitch: 0, bearing: 0, pad: 0 };
 }
+
+// Which points the POV camera can see on the globe: in front of the camera and on the near side of the earth. The
+// camera stands 1.5 screen heights (h px; MapLibre's field of view) from the point it looks at, tilted back by the
+// pitch; MapLibre's globe has a radius of 512 * 2^zoom / (2π cos lat) px at that point. Works in earth radii.
+export function povViewer(pose, h) {
+  const r = Math.PI / 180, xyz = (lat, lon) => [Math.cos(lat * r) * Math.cos(lon * r), Math.cos(lat * r) * Math.sin(lon * r), Math.sin(lat * r)];
+  const [lat, lon] = fromUnit(pose.u, pose.v), T = xyz(lat, lon);
+  const sl = Math.sin(lat * r), cl = Math.cos(lat * r), so = Math.sin(lon * r), co = Math.cos(lon * r);
+  const E = [-so, co, 0], N = [-sl * co, -sl * so, cl];
+  const sb = Math.sin(pose.bearing * r), cb = Math.cos(pose.bearing * r), sp = Math.sin(pose.pitch * r), cp = Math.cos(pose.pitch * r);
+  const F = [0, 1, 2].map(i => N[i] * cb + E[i] * sb);
+  const d = 1.5 * h * 2 * Math.PI * cl / (512 * 2 ** pose.zoom);
+  const C = [0, 1, 2].map(i => T[i] + d * (T[i] * cp - F[i] * sp)), V = [0, 1, 2].map(i => F[i] * sp - T[i] * cp);
+  return (u, v) => {
+    const p = xyz(...fromUnit(u, v));
+    const pc = p[0] * C[0] + p[1] * C[1] + p[2] * C[2];
+    return pc > 1 && (p[0] - C[0]) * V[0] + (p[1] - C[1]) * V[1] + (p[2] - C[2]) * V[2] > 0;
+  };
+}

@@ -1,7 +1,7 @@
 // Checks the Logbook MAP view's sector order, return legs, routes and projection (the parts a typo would silently break).
 // Run: npm run check:mapview
 import assert from "node:assert/strict";
-import { collectSectors, periodRange, rowDate, buildScene, posOn, heading, countUpTo, toUnit, fromUnit, povSlotMs, povCamera, povBlend, povOverview } from "../src/mapViewData.js";
+import { collectSectors, periodRange, rowDate, buildScene, posOn, heading, countUpTo, toUnit, fromUnit, povSlotMs, povCamera, povBlend, povOverview, povViewer } from "../src/mapViewData.js";
 
 let passed = 0;
 const check = (name, fn) => {
@@ -191,6 +191,19 @@ check("POV: heading stays continuous across the antimeridian", () => {
     assert.ok(angle(c.bearing, prev.bearing) < 3 && Math.abs(c.u - prev.u) < 0.05, `step ${i}`);
     prev = c;
   }
+});
+
+check("POV globe: the camera sees what is ahead, not the far side of the earth or what is behind it", () => {
+  const at = (lat, lon) => toUnit(lat, lon);
+  const [u, v] = at(2.75, 101.71);   // looking at KUL, heading north-west, low
+  const see = povViewer({ u, v, zoom: 6.5, pitch: 60, bearing: 300 }, 600);
+  assert.ok(see(...at(5.3, 100.28)), "Penang, ahead");
+  assert.ok(see(...at(2.75, 101.71)), "the point it looks at");
+  assert.ok(!see(...at(-2.75, -78.29)), "the far side of the earth");
+  assert.ok(!see(...at(-5, 110)), "well behind the camera");
+  const far = povViewer({ u, v, zoom: 2, pitch: 0, bearing: 0 }, 600);   // zoomed out, looking straight down
+  assert.ok(far(...at(25.25, 55.36)) && far(...at(35.6, 139.8)), "Dubai and Tokyo on the near side");
+  assert.ok(!far(...at(33.94, -118.41)), "Los Angeles round the back");
 });
 
 console.log(`\n${passed} checks passed`);

@@ -56,27 +56,50 @@ export function loadMaplibre() {
   return maplibrePromise;
 }
 // The POV camera's tilted map: CARTO's vector style for the theme over 3D terrain from Mapterhorn (free, no key), with
-// a faint hillshade so the hills read. Resolves once the style has loaded. Nothing on it takes touch: the camera drives it.
+// a faint hillshade so the hills read, drawn as a globe. Only country, capital and big-city, ocean and sea names stay, at
+// every zoom. Resolves once the style has loaded. Nothing on it takes touch: the camera drives it.
 const POV_STYLE = {
   dark: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
   light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
 };
+const POV_LABELS = ["place_country_1", "place_country_2", "place_city_dot_r4", "watername_ocean", "watername_sea"];
 const DEM = { type: "raster-dem", tiles: ["https://tiles.mapterhorn.com/{z}/{x}/{y}.webp"], encoding: "terrarium", tileSize: 512, maxzoom: 12 };
 export async function mountPovMap(container, isLight) {
   const maplibre = await loadMaplibre();
   const c = MAP_COLORS[isLight ? "light" : "dark"];
+  container.style.background = c.sky;   // space around the globe is see-through: the sky, not the flat map below
   const map = new maplibre.Map({
     container, style: POV_STYLE[isLight ? "light" : "dark"], interactive: false, attributionControl: false,
     center: [0, 20], zoom: 1, maxPitch: 70, fadeDuration: 0,
   });
   await new Promise(res => map.once("load", res));
+  map.setProjection({ type: "globe" });
   map.addSource("pov-dem", DEM);
   map.setTerrain({ source: "pov-dem", exaggeration: 1.45 });
   map.addSource("pov-hill", DEM);   // its own source: MapLibre advises against sharing one with the terrain
   const label = map.getStyle().layers.find(l => l.type === "symbol");
   map.addLayer({ id: "pov-hill", type: "hillshade", source: "pov-hill",
     paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": c.hillShadow, "hillshade-highlight-color": c.hillLight, "hillshade-accent-color": c.hillShadow } }, label?.id);
-  map.setSky({ "sky-color": c.sky, "horizon-color": c.horizon, "fog-color": c.horizon, "sky-horizon-blend": 0.5, "horizon-fog-blend": 0.4, "fog-ground-blend": 0.9, "atmosphere-blend": 0 });
+  map.getStyle().layers.forEach(l => {
+    if (l.type !== "symbol") return;
+    if (POV_LABELS.includes(l.id)) map.setLayerZoomRange(l.id, 0, 24);
+    else map.removeLayer(l.id);
+  });
+  // cities: national capitals and the biggest (those CARTO already names at world zoom levels)
+  map.setFilter("place_city_dot_r4", ["all", ["==", ["get", "kind"], "locality"],
+    ["any", ["<=", ["coalesce", ["get", "min_zoom"], 0], 4], ["in", ["get", "capital"], ["literal", ["yes", "2"]]]]]);
+  // the glow around the earth shows when zoomed out and fades as the camera comes down
+  map.setSky({ "sky-color": c.sky, "horizon-color": c.horizon, "fog-color": c.horizon, "sky-horizon-blend": 0.5, "horizon-fog-blend": 0.4, "fog-ground-blend": 0.9,
+    "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 5, 1, 7, 0] });
+  // shortcut: MapLibre 6.9 throws "Out of range source coordinates for DEM data" when it samples the ground at zoom 0 on
+  // the globe, from inside jumpTo and its render loop, which freezes the camera. Read 0 there instead. Recheck when
+  // maplibre-gl is upgraded. Patched on the class, since the terrain reads it at once.
+  const proto = map.terrain && Object.getPrototypeOf(map.terrain);
+  if (proto && !proto.povGuarded) {
+    const read = proto.getElevationForLngLat;
+    proto.getElevationForLngLat = function (...a) { try { return read.apply(this, a); } catch { return 0; } };
+    proto.povGuarded = true;
+  }
   return map;
 }
 

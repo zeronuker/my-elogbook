@@ -7,7 +7,7 @@ import { MONTHS } from "./logbookCalculations";
 import { MAP_COLORS, ROUTE_COLOR_ARR, defaultBasemap, createBasePanes, mountBasemap, lerpColor, mountPovMap } from "./mapBase";
 import {
   collectSectors, periodRange, buildScene, posOn, heading, countUpTo, ease, routeWidth, fromUnit, toUnit,
-  smoothstep, povSlotMs, povCamera, povBlend, povOverview, povAltitude, POV_GAP_MS, POV_ENGAGE_MS,
+  smoothstep, povSlotMs, povCamera, povBlend, povOverview, povAltitude, povViewer, POV_GAP_MS, POV_ENGAGE_MS,
 } from "./mapViewData";
 import MapTimeline, { SPEED_MIN, SPEED_MAX } from "./MapTimeline";
 import MapExportModal from "./MapExportModal";
@@ -319,13 +319,10 @@ function draw(E, now) {
   let P, vis, cu;
   if (pov) {
     const gl = E.gl, b = gl.getBounds(), [u0, v1] = toUnit(b.getSouth(), b.getWest()), [u1, v0] = toUnit(b.getNorth(), b.getEast());
-    // a point behind the camera would project back onto the screen: it gets null instead. The camera is 1.5 screen
-    // heights (MapLibre's field of view) from the point it looks at, so a ground point d ahead of that point along the
-    // view is in front of it when d * sin(pitch) > -1.5 heights.
-    const o = E.pv.pose, br = o.bearing * Math.PI / 180, fu = Math.sin(br), fv = -Math.cos(br);
-    const sp = Math.sin(o.pitch * Math.PI / 180), dist = 1.5 * h / (512 * 2 ** o.zoom);
+    // a point behind the camera or round the back of the globe would still project onto the screen: it gets null instead
+    const sees = povViewer(E.pv.pose, h);
     P = (u, v) => {
-      if (((u - o.u) * fu + (v - o.v) * fv) * sp <= -dist * 0.98) return null;
+      if (!sees(u, v)) return null;
       const [lat, lng] = fromUnit(u, v), q = gl.project([lng, lat]);
       return [q.x, q.y];
     };
@@ -417,7 +414,7 @@ function draw(E, now) {
     const at = t => { const p = posOn(F.r, F.rev, t); return P(p[0] + k, p[1]); };
     ctx.globalAlpha = ramp * (moving ? 1 : 1 - (age - F.dur) / (F.life - F.dur));
     ctx.strokeStyle = E.flyColor;
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 2;
     ctx.beginPath();
     trace(ctx, 29, i => at(s * i / 28));
     ctx.stroke();
