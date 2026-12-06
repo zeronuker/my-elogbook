@@ -8,11 +8,13 @@ import { MAP_COLORS, ROUTE_COLOR_ARR, defaultBasemap, createBasePanes, mountBase
 import { drawSky, skyAt } from "./povSky";
 import {
   collectSectors, periodRange, buildScene, posOn, heading, countUpTo, ease, routeWidth, fromUnit, toUnit,
-  smoothstep, povSkyMix, povSlotMs, povCamera, povBlend, povOverview, povAltitude, povViewer, POV_GAP_MS, POV_ENGAGE_MS,
+  smoothstep, povSkyMix, povSectorPoses, povSlotMs, povCamera, povBlend, povOverview, povAltitude, povViewer, POV_GAP_MS, POV_ENGAGE_MS,
 } from "./mapViewData";
 import MapTimeline, { SPEED_MIN, SPEED_MAX } from "./MapTimeline";
 import MapExportModal from "./MapExportModal";
 import DatePicker from "@brand/DatePicker";
+import DrawnLoader from "@brand/DrawnLoader";
+import { povTiles, fetchTiles } from "./povPrefetch";
 import { useExitAnim } from "./useExitAnim";
 
 // Logbook MAP view: where you flew in a month, a year or a range of dates. Leaflet draws the basemap; one canvas on top draws the routes,
@@ -59,12 +61,20 @@ function setCut(E, n) {
   request(E);
 }
 function clearFlyers(E) { E.flyers = []; E.pending.clear(); }
-function stopPlay(E) { E.pl = null; E.ui.setPlaying(false); }
+function stopPlay(E) {
+  E.pl = null;
+  E.ui.setPlaying(false);
+  E.pf?.ctl.abort();
+  E.pf = null;
+  E.ui.setLoading(false);
+}
 function startPlay(E) {
   if (!E.sectors.length) return;
   if (E.cut >= E.sectors.length) setCut(E, 0);
-  E.pl = { next: E.cut + 1, end: 0, flown: false, gap: null };
+  const hold = povOn(E) && !!E.gl;   // POV waits for the first tiles before take-off
+  E.pl = { next: E.cut + 1, end: 0, flown: false, gap: null, hold: hold ? performance.now() : 0 };
   E.ui.setPlaying(true);
+  E.ui.setLoading(hold);
   request(E);
 }
 
@@ -177,6 +187,22 @@ function paintSky(E, pose, view, s, rp, sNext, k, lat, lng, now) {
   drawSky(E.skyCtx, view.w, view.h, { bearing: pose.bearing, pitch: pose.pitch, zoom: pose.zoom, lat, pad: pose.pad * view.h, globe: 1 - E.pv.proj },
     povSkyMix(skyAt(s, rp, lat, lng, E.isLight), sNext && skyAt(sNext, 0, lat, lng, E.isLight), k), now, E.animate, E.skySt);
 }
+// POV loads the map ahead of the plane: before take-off the first two sectors' tiles (10 s at most), then while it
+// flies it keeps the next three sectors loading, one sector at a time.
+const POV_AHEAD = 3, POV_HOLD_MS = 10000;
+function povFeed(E, now) {
+  const pl = E.pl;
+  if (!pl || !E.gl || !povOn(E)) { if (pl?.hold) { pl.hold = 0; E.ui.setLoading(false); } return; }
+  const n = E.sectors.length;
+  if (!E.pf) { const i = Math.max(0, pl.next - (pl.flown ? 2 : 1)); E.pf = { ctl: new AbortController(), next: i, first: i, busy: false }; }
+  const pf = E.pf;
+  if (pl.hold && (pf.next >= Math.min(n, pf.first + 2) || now - pl.hold > POV_HOLD_MS)) { pl.hold = 0; E.ui.setLoading(false); }
+  if (pf.busy || pf.next >= n || pf.next > pl.next - 2 + POV_AHEAD) return;
+  pf.busy = true;
+  if (!E.pv.mix && E.pv.proj !== 0) { E.gl.setProjection({ type: "globe" }); E.pv.proj = 0; }   // the tiles the chase view needs, as a globe
+  fetchTiles(povTiles(E.gl, povSectorPoses(E.sectors, pf.next, E.view), E.view), pf.ctl.signal)
+    .then(() => { if (E.pf === pf) { pf.next++; pf.busy = false; request(E); } });
+}
 function povStep(E, now) {
   const dt = Math.min(64, now - (E.pvLast || now) || 16);
   E.pvLast = now;
@@ -184,7 +210,7 @@ function povStep(E, now) {
   let F = null;
   E.flyers.forEach(f => { if (now >= f.t0 && (!F || f.t0 > F.t0)) F = f; });
   const inAir = !!F && now - F.t0 < F.dur + F.turn;
-  const want = !!gl && povOn(E) && (!!E.pl || inAir);
+  const want = !!gl && povOn(E) && ((!!E.pl && !E.pl.hold) || inAir);
   if (!want && !pv.mix) return false;
   const dir = want ? 1 : -1;
   if (dir !== pv.dir) {
@@ -490,7 +516,8 @@ function frame(E, now) {
   E.inFrame = true;
   E.camMoved = false;
   // the next sector leaves when the previous one has landed
-  if (E.pl && now >= E.pl.end) {
+  povFeed(E, now);
+  if (E.pl && !E.pl.hold && now >= E.pl.end) {
     if (E.pl.next > E.sectors.length) stopPlay(E);
     else {
       const i = E.pl.next, pov = povOn(E) && !!E.gl;
@@ -567,6 +594,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   const [followMode, setFollowMode] = useState(() => { const m = store.get("elb_map_follow", ""); return m === "close" || m === "cruise" || m === "pov" ? m : legacyFollow === "zoom" ? "close" : "cruise"; });
   const [follow, setFollow] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [mapLoading, setMapLoading] = useState(false);   // POV: the first tiles are loading before take-off
   const [selected, setSelected] = useState(null);
   const [online, setOnline] = useState(() => navigator.onLine);
   const mapEl = useRef(null), glEl = useRef(null), skyEl = useRef(null), canvasEl = useRef(null), tipEl = useRef(null);
@@ -600,7 +628,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
     E.sectors = sectors; E.lenMax = lenMax; E.scene = scene; E.cut = cut; E.speed = speed; E.follow = follow; E.followStyle = followMode;
     E.sel = selected; E.colors = colors; E.isLight = isLight; E.animate = animate; E.online = online;
     E.arrColor = ROUTE_COLOR_ARR[isLight ? "light" : "dark"]; E.flyColor = isLight ? "#f59e0b" : "#ffe27a";
-    E.ui = { setCut: setCutState, setPlaying };
+    E.ui = { setCut: setCutState, setPlaying, setLoading: setMapLoading };
   }, [sectors, lenMax, scene, cut, speed, follow, followMode, selected, colors, isLight, animate, online]);
 
   // The map, once.
@@ -740,6 +768,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   const selExit = useExitAnim(!!selData, selData); // keeps the panel (and its last content) mounted while it fades out
   const sp = selExit.payload;
 
+  const mapLoad = useExitAnim(mapLoading);
   const rangeBar = useExitAnim(scope === "range");   // keeps the FROM/TO bar on screen while it slides out
   const changeScope = s => { setScope(s); store.set("elb_map_scope", s); };
   const pov = follow && followMode === "pov" && online;
@@ -777,6 +806,11 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
           <div className="mv-empty elb-fade">
             <b>NO FLIGHTS</b>
             <span>{skipped ? `${skipped} sector${skipped === 1 ? "" : "s"} in ${period_} can't be drawn because an airport isn't in the list.` : `Nothing logged for ${period_}.`}</span>
+          </div>
+        )}
+        {mapLoad.mounted && (
+          <div className={"mv-load elb-fade" + (mapLoad.closing ? " elb-closing" : "")}>
+            <DrawnLoader art="sync" message="Loading the map" />
           </div>
         )}
         {selExit.mounted && (

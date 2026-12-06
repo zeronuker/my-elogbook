@@ -1,7 +1,8 @@
 // Checks the Logbook MAP view's sector order, return legs, routes and projection (the parts a typo would silently break).
 // Run: npm run check:mapview
 import assert from "node:assert/strict";
-import { collectSectors, periodRange, rowDate, buildScene, posOn, heading, countUpTo, toUnit, fromUnit, povSlotMs, povCamera, povBlend, povOverview, povViewer, povSkyTime, povSkyLight, povSkyMix } from "../src/mapViewData.js";
+import { collectSectors, periodRange, rowDate, buildScene, posOn, heading, countUpTo, toUnit, fromUnit, povSlotMs, povCamera, povBlend, povOverview, povViewer, povSkyTime, povSkyLight, povSkyMix, povSectorPoses } from "../src/mapViewData.js";
+import { tileUrl } from "../src/povPrefetch.js";
 
 let passed = 0;
 const check = (name, fn) => {
@@ -233,6 +234,17 @@ check("POV sky: between sectors day crossfades to night through dusk, and the su
   assert.ok(q.sun.alpha === 0.5 && !q.moon && q3.moon.alpha === 0.5 && !q3.sun);
   let prev = povSkyMix(day, night, 0).light.day;
   for (let i = 1; i <= 20; i++) { const d = povSkyMix(day, night, i / 20).light.day; assert.ok(d <= prev + 1e-12); prev = d; }
+});
+
+check("POV tiles: each sector lists its poses, with the glide first when it leaves from another airport", () => {
+  const { sectors } = collect({ "0-2026": [row(1, "1", "OPKC", "OERK", "02:00"), row(2, "1", "OERK", "OPKC", "09:00"), row(3, "2", "OMDB", "OPKC", "03:00")] }, 2026, 0, getCoords);
+  buildScene(sectors);
+  assert.equal(povSectorPoses(sectors, 0, VIEW).length, 21);
+  assert.equal(povSectorPoses(sectors, 1, VIEW).length, 24, "a turnaround swings round instead of gliding");
+  const g = povSectorPoses(sectors, 2, VIEW);
+  assert.equal(g.length, 24);
+  assert.ok(g[1].pitch === 0 && g.every(p => Number.isFinite(p.u) && Number.isFinite(p.zoom)));
+  assert.equal(tileUrl("https://t.example/{z}/{x}/{y}.mvt", { z: 6, x: 50, y: 31 }), "https://t.example/6/50/31.mvt");
 });
 
 console.log(`\n${passed} checks passed`);

@@ -242,3 +242,18 @@ export function povSkyMix(a, b, k) {
   const fade = (o, f) => o && { ...o, alpha: f };
   return { light, sun: k < 0.5 ? fade(a.sun, 1 - 2 * k) : fade(b.sun, 2 * k - 1), moon: k < 0.5 ? fade(a.moon, 1 - 2 * k) : fade(b.moon, 2 * k - 1) };
 }
+// The camera poses POV passes through for sector i (0-based): take-off, climb, cruise, descent and landing, and before
+// it, when it leaves from another airport than the last one landed at, the glide over between them. Used to load the
+// tiles ahead of the plane.
+export function povSectorPoses(sectors, i, view) {
+  const s = sectors[i], prev = sectors[i - 1];
+  const poses = Array.from({ length: 21 }, (_, k) => povCamera(s.route, s.rev, k / 20, view));
+  if (prev && s.dep !== prev.arr) {
+    const A = povCamera(prev.route, prev.rev, 1, view), B = poses[0], M = povOverview(posOn(prev.route, prev.rev, 1), posOn(s.route, s.rev, 0), view);
+    poses.unshift(povBlend(A, M, 0.5), M, povBlend(M, B, 0.5));
+  } else if (prev) {   // turning on the spot: the camera swings round with it
+    const from = heading(prev.route, prev.rev, 1), d = Math.atan2(Math.sin(heading(s.route, s.rev, 0) - from), Math.cos(heading(s.route, s.rev, 0) - from));
+    poses.unshift(...[0.25, 0.5, 0.75].map(k => povCamera(prev.route, prev.rev, 1, view, from + d * k, k)));
+  }
+  return poses;
+}

@@ -48,6 +48,8 @@
 .mv-tip b { color: var(--mv-acc); }
 .mv-empty { position: absolute; z-index: 600; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
   background: var(--elb-bg2, #141a2e); border: 1px solid var(--elb-border, rgba(255,255,255,0.12)); padding: 14px 20px; max-width: min(320px, calc(100% - 32px)); }
+.mv-load { position: absolute; z-index: 600; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  background: color-mix(in srgb, var(--elb-bg2, #141a2e) 55%, transparent); }   /* POV: first tiles loading before take-off */
 .mv-empty b { display: block; letter-spacing: 0.14em; font-size: 12px; margin-bottom: 6px; }
 .mv-empty span { color: var(--elb-txt-muted, #7c87a3); font-size: 12px; line-height: 1.5; }
 
