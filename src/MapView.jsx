@@ -4,8 +4,11 @@ import "leaflet/dist/leaflet.css";
 import "./mapView.css";
 import { getCoords } from "./airportCoords";
 import { MONTHS } from "./logbookCalculations";
-import { MAP_COLORS, ROUTE_COLOR_ARR, defaultBasemap, createBasePanes, mountBasemap, lerpColor } from "./mapBase";
-import { collectSectors, periodRange, buildScene, posOn, heading, countUpTo, ease, routeWidth, fromUnit } from "./mapViewData";
+import { MAP_COLORS, ROUTE_COLOR_ARR, defaultBasemap, createBasePanes, mountBasemap, lerpColor, mountPovMap } from "./mapBase";
+import {
+  collectSectors, periodRange, buildScene, posOn, heading, countUpTo, ease, routeWidth, fromUnit, toUnit,
+  smoothstep, povSlotMs, povCamera, povBlend, povOverview, povAltitude, POV_GAP_MS, POV_ENGAGE_MS,
+} from "./mapViewData";
 import MapTimeline, { SPEED_MIN, SPEED_MAX } from "./MapTimeline";
 import MapExportModal from "./MapExportModal";
 import DatePicker from "@brand/DatePicker";
@@ -30,12 +33,21 @@ const store = {
 // ── engine ──────────────────────────────────────────────────────────────────
 
 const request = E => { if (!E.raf) E.raf = requestAnimationFrame(t => frame(E, t)); };
-// How long sector s plays at the current speed: longer routes get longer slots (the same curve the map export uses)
-const slotMs = (lenMax, speed, s) => (450 + 1550 * Math.sqrt(s.route.len / lenMax)) / speed;
-// Time left from sector index `from`: the unfinished part of the sector in the air (tail) plus every slot after it
-const remainMs = (sectors, speed, lenMax, from, tail = 0) => {
+// POV: the chase view on the tilted map, while following with the POV camera picked (it needs the map tiles online).
+const povOn = E => E.follow && E.followStyle === "pov" && E.online;
+// How long sector s plays at the current speed: longer routes get longer slots (the same curve the map export uses).
+// In POV each sector plays longer, by its own distance.
+const slotMs = (lenMax, speed, s, pov) => pov ? povSlotMs(s.km, speed) : (450 + 1550 * Math.sqrt(s.route.len / lenMax)) / speed;
+// In POV the next take-off waits while the camera glides over when sector i (0-based) leaves from somewhere else
+const povGap = (sectors, i) => i > 0 && sectors[i].dep !== sectors[i - 1].arr;
+// Time left from sector index `from`: the unfinished part of the sector in the air (tail) plus every slot after it,
+// and in POV the glides between them (the one before `from` too, unless it is under way or nothing has flown yet)
+const remainMs = (sectors, speed, lenMax, from, tail = 0, pov = false, gapDone = true) => {
   let t = tail;
-  for (let i = from; i < sectors.length; i++) t += slotMs(lenMax, speed, sectors[i]);
+  for (let i = from; i < sectors.length; i++) {
+    t += slotMs(lenMax, speed, sectors[i], pov);
+    if (pov && povGap(sectors, i) && (i > from || !gapDone)) t += POV_GAP_MS / speed;
+  }
   return t;
 };
 
@@ -50,7 +62,7 @@ function stopPlay(E) { E.pl = null; E.ui.setPlaying(false); }
 function startPlay(E) {
   if (!E.sectors.length) return;
   if (E.cut >= E.sectors.length) setCut(E, 0);
-  E.pl = { next: E.cut + 1, end: 0 };
+  E.pl = { next: E.cut + 1, end: 0, flown: false, gap: null };
   E.ui.setPlaying(true);
   request(E);
 }
@@ -116,7 +128,7 @@ function flyTo(E, to, animate) {
 function followCam(E, now) {
   const dt = Math.min(64, now - (E.lastCam || now) || 16);
   E.lastCam = now;
-  if (!E.follow || now < E.idleUntil) return;
+  if (!E.follow || now < E.idleUntil || (E.followStyle === "pov" && E.gl)) return;
   let F = null;
   E.flyers.forEach(f => { if (now >= f.t0 && (!F || f.t0 > F.t0)) F = f; });
   if (!F || !E.view) return;
@@ -148,6 +160,65 @@ function followCam(E, now) {
   camTo(E, cu + (tu - cu) * al, cv + (tv - cv) * al, z + (tz - z) * al);
 }
 
+// POV: a MapLibre map over the Leaflet one, tilted behind the aircraft. It blends in from the flat view when a flight
+// starts and back out to the flat overview after the last landing (or when Follow goes off), then hands back to Leaflet
+// on that same view, so the swap can't be seen. A break in the chain pulls out flat, glides over and dives back in.
+// Returns true while it holds the camera.
+const flatPose = (u, v, zoom) => ({ u, v, zoom, pitch: 0, bearing: 0, pad: 0 });
+function povShow(E, on) {
+  E.glEl.classList.toggle("on", on);
+  E.glEl.parentNode.classList.toggle("mv-pov", on);   // the flat map takes no touch and its buttons fade while POV is up
+}
+function povStep(E, now) {
+  const dt = Math.min(64, now - (E.pvLast || now) || 16);
+  E.pvLast = now;
+  const gl = E.gl, pv = E.pv, view = E.view || { w: 800, h: 500 };
+  let F = null;
+  E.flyers.forEach(f => { if (now >= f.t0 && (!F || f.t0 > F.t0)) F = f; });
+  const inAir = !!F && now - F.t0 < F.dur + F.turn;
+  const want = !!gl && povOn(E) && (!!E.pl || inAir);
+  if (!want && !pv.mix) return false;
+  const dir = want ? 1 : -1;
+  if (dir !== pv.dir) {
+    pv.dir = dir;
+    if (dir > 0 && !pv.mix) {   // in from wherever the flat map is
+      const map = E.map, z = map.getZoom(), S = 256 * 2 ** z, c = map.project(map.getCenter(), z);
+      pv.flat = flatPose(c.x / S, c.y / S, z - 1);
+      if (E.tip) E.tip.style.display = "none";
+      povShow(E, true);
+    }
+    if (dir < 0) { const f = fitView(E); pv.flat = flatPose(f.u, f.v, f.z - 1); }   // out to everything in the period
+  }
+  pv.mix = Math.max(0, Math.min(1, pv.mix + dir * dt * E.speed / POV_ENGAGE_MS));
+  const G = E.pl && E.pl.gap;
+  if (G) {
+    const prev = E.sectors[G.i - 2], next = E.sectors[G.i - 1], g = (now - G.t0) / G.dur;
+    const A = povCamera(prev.route, prev.rev, 1, view), B = povCamera(next.route, next.rev, 0, view);
+    const M = povOverview(posOn(prev.route, prev.rev, 1), posOn(next.route, next.rev, 0), view);
+    pv.chase = g < 0.5 ? povBlend(A, M, smoothstep(0, 0.5, g)) : povBlend(M, B, smoothstep(0.5, 1, g));
+  } else if (F) {
+    const age = now - F.t0, u = age / F.dur;
+    if (u < 1) pv.chase = povCamera(F.r, F.rev, ease(Math.max(0, u)), view);
+    else if (F.turn > 0 && age < F.dur + F.turn) {   // turning on the spot: the camera swings round with it
+      const k = ease((age - F.dur) / F.turn), d = Math.atan2(Math.sin(F.to - F.from), Math.cos(F.to - F.from));
+      pv.chase = povCamera(F.r, F.rev, 1, view, F.from + d * k, k);
+    } else pv.chase = povCamera(F.r, F.rev, 1, view);
+  }
+  const k = smoothstep(0, 1, pv.mix);
+  const pose = povBlend(pv.flat, pv.chase || pv.flat, k, 1 - (1 - k) ** 2);
+  pv.pose = pose;
+  const [lat, lng] = fromUnit(pose.u, pose.v);
+  gl.jumpTo({ center: [lng, lat], zoom: pose.zoom, pitch: pose.pitch, bearing: pose.bearing, padding: { top: pose.pad * view.h, bottom: 0, left: 0, right: 0 } });
+  gl.redraw();   // now, so the ground and the canvas drawn over it show the same frame
+  if (!pv.mix) {   // back on the flat overview: Leaflet takes over on the same view
+    pv.dir = 0;
+    pv.chase = null;
+    E.map.setView([lat, lng], pose.zoom + 1, { animate: false });
+    povShow(E, false);
+  }
+  return true;
+}
+
 // ── labels: greedy, most-flown first. Each name tries 16 spots around its dot and takes the first that clears every
 //    other name, every airport dot, every visible route line and the zoom buttons.
 const SPOTS = [0, 180, -90, 90, -45, 45, -135, 135].flatMap(a => [[a, 7], [a, 15]]);
@@ -166,9 +237,11 @@ function segHit(a, b, c, d, x0, y0, x1, y1) {
   return true;
 }
 const copies = (E, u, v, pad = 10) => {
-  const { S, ox, oy, w, h } = E.view, out = [];
+  const { P, w, h } = E.view, out = [];
   for (let k = -2; k <= 2; k++) {
-    const x = (u + k) * S - ox, y = v * S - oy;
+    const q = P(u + k, v);
+    if (!q) continue;
+    const [x, y] = q;
     if (x > -pad && x < w + pad && y > -pad && y < h + pad) out.push([x, y]);
   }
   return out;
@@ -178,7 +251,7 @@ function layoutLabels(E) {
   E.lastLayout = performance.now();
   E.labels = new Map();
   if (!E.view) return;
-  const { S, ox, oy, w, h } = E.view, ctx = E.ctx;
+  const { P, w, h } = E.view, ctx = E.ctx;
   ctx.font = '11px "Courier New", monospace';
   const aps = [...E.scene.airports.values()].map(a => ({ a, n: countUpTo(a.flights, E.cut) })).filter(x => x.n > 0).sort((x, y) => y.n - x.n);
   const dots = [];
@@ -189,7 +262,8 @@ function layoutLabels(E) {
     for (let k = -2; k <= 2; k++) {
       for (let i = 0; i < r.u.length - 1; i += 6) {
         const j = Math.min(i + 6, r.u.length - 1);
-        segs.push([(r.u[i] + k) * S - ox, r.v[i] * S - oy, (r.u[j] + k) * S - ox, r.v[j] * S - oy]);
+        const a = P(r.u[i] + k, r.v[i]), b = P(r.u[j] + k, r.v[j]);
+        if (a && b) segs.push([...a, ...b]);
       }
     }
   });
@@ -218,6 +292,16 @@ function layoutLabels(E) {
 }
 
 // ── drawing ──
+// A line through n points; a point that is off the map (behind the POV camera) breaks it.
+function trace(ctx, n, pt) {
+  let pen = false;
+  for (let i = 0; i < n; i++) {
+    const q = pt(i);
+    if (!q) { pen = false; continue; }
+    if (pen) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]);
+    pen = true;
+  }
+}
 function draw(E, now) {
   const { map, ctx, canvas } = E;
   const size = map.getSize(), d = E.dpr;
@@ -229,7 +313,31 @@ function draw(E, now) {
   ctx.clearRect(0, 0, size.x, size.y);
   const z = map.getZoom(), S = 256 * 2 ** z, c = map.project(map.getCenter(), z);
   const ox = c.x - size.x / 2, oy = c.y - size.y / 2, w = size.x, h = size.y;
-  E.view = { S, ox, oy, w, h };
+  // P: unit space to screen. Flat, it is Leaflet's Mercator; in POV, the tilted map's own projection (over the terrain).
+  // vis: whether a box in unit space can be on screen.
+  const pov = E.pv.mix > 0;
+  let P, vis, cu;
+  if (pov) {
+    const gl = E.gl, b = gl.getBounds(), [u0, v1] = toUnit(b.getSouth(), b.getWest()), [u1, v0] = toUnit(b.getNorth(), b.getEast());
+    // a point behind the camera would project back onto the screen: it gets null instead. The camera is 1.5 screen
+    // heights (MapLibre's field of view) from the point it looks at, so a ground point d ahead of that point along the
+    // view is in front of it when d * sin(pitch) > -1.5 heights.
+    const o = E.pv.pose, br = o.bearing * Math.PI / 180, fu = Math.sin(br), fv = -Math.cos(br);
+    const sp = Math.sin(o.pitch * Math.PI / 180), dist = 1.5 * h / (512 * 2 ** o.zoom);
+    P = (u, v) => {
+      if (((u - o.u) * fu + (v - o.v) * fv) * sp <= -dist * 0.98) return null;
+      const [lat, lng] = fromUnit(u, v), q = gl.project([lng, lat]);
+      return [q.x, q.y];
+    };
+    vis = (x0, x1, y0, y1) => x1 >= u0 && x0 <= u1 && y1 >= v0 && y0 <= v1;
+    const g = gl.getCenter();
+    cu = toUnit(g.lat, g.lng)[0];
+  } else {
+    P = (u, v) => [u * S - ox, v * S - oy];
+    vis = (x0, x1, y0, y1) => !(x1 * S - ox < -10 || x0 * S - ox > w + 10 || y1 * S - oy < -10 || y0 * S - oy > h + 10);
+    cu = (ox + w / 2) / S;
+  }
+  E.view = { S, ox, oy, w, h, P };
   const { colors, scene, cut } = E;
   const ramp = E.animate ? Math.min(1, (now - E.rampT0) / 600) : 1;
   const sel = E.sel;
@@ -247,10 +355,10 @@ function draw(E, now) {
     ctx.lineWidth = routeWidth(n) + (hasSel && on && sel.t === "r" ? 1 : 0);
     ctx.globalAlpha = ramp * fade * (on ? 0.92 : 0.12);
     for (let k = -2; k <= 2; k++) {
-      const x0 = (b[0] + k) * S - ox, x1 = (b[1] + k) * S - ox, y0 = b[2] * S - oy, y1 = b[3] * S - oy;
-      if (x1 < -10 || x0 > w + 10 || y1 < -10 || y0 > h + 10) continue;
-      const ax = (r.u[0] + k) * S - ox, ay = r.v[0] * S - oy, bx = (r.u[r.u.length - 1] + k) * S - ox, by = r.v[r.v.length - 1] * S - oy;
-      if (Math.hypot(bx - ax, by - ay) < 1) ctx.strokeStyle = lerpColor(0.5, E.arrColor);
+      if (!vis(b[0] + k, b[1] + k, b[2], b[3])) continue;
+      const A = P(r.u[0] + k, r.v[0]), B = P(r.u[r.u.length - 1] + k, r.v[r.v.length - 1]);
+      const [ax, ay] = A || [0, 0], [bx, by] = B || [0, 0];
+      if (!A || !B || Math.hypot(bx - ax, by - ay) < 1) ctx.strokeStyle = lerpColor(0.5, E.arrColor);
       else {
         const g = ctx.createLinearGradient(ax, ay, bx, by);
         g.addColorStop(0, lerpColor(0, E.arrColor));
@@ -258,10 +366,7 @@ function draw(E, now) {
         ctx.strokeStyle = g;
       }
       ctx.beginPath();
-      for (let i = 0; i < r.u.length; i++) {
-        const x = (r.u[i] + k) * S - ox, y = r.v[i] * S - oy;
-        if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-      }
+      trace(ctx, r.u.length, i => P(r.u[i] + k, r.v[i]));
       ctx.stroke();
     }
   });
@@ -308,35 +413,51 @@ function draw(E, now) {
     const moving = u < 1;
     if (!moving) landed(E, F, now);
     const s = ease(Math.min(1, u));
-    const k = Math.round((ox + w / 2) / S - posOn(F.r, F.rev, s)[0]);   // the copy of the world on screen
-    const at = t => { const p = posOn(F.r, F.rev, t); return [(p[0] + k) * S - ox, p[1] * S - oy]; };
+    const k = Math.round(cu - posOn(F.r, F.rev, s)[0]);   // the copy of the world on screen
+    const at = t => { const p = posOn(F.r, F.rev, t); return P(p[0] + k, p[1]); };
     ctx.globalAlpha = ramp * (moving ? 1 : 1 - (age - F.dur) / (F.life - F.dur));
     ctx.strokeStyle = E.flyColor;
     ctx.lineWidth = 3.2;
     ctx.beginPath();
-    for (let i = 0; i <= 28; i++) { const q = at(s * i / 28); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }
+    trace(ctx, 29, i => at(s * i / 28));
     ctx.stroke();
     // the aircraft: in flight, or turning at the destination toward its next take-off
     const turning = !moving && F.turn > 0 && age < F.dur + F.turn;
-    if (moving || turning) {
-      const p = at(s);
+    const p = (moving || turning) && at(s);
+    if (p) {
+      const scr = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);   // the angle on screen from a to b
       let ang;
       if (moving) {
-        const q = s >= 0.99 ? at(s - 0.01) : at(Math.min(1, s + 0.01));
-        ang = Math.atan2(s >= 0.99 ? p[1] - q[1] : q[1] - p[1], s >= 0.99 ? p[0] - q[0] : q[0] - p[0]);
+        ang = s >= 0.99 ? scr(at(s - 0.01), p) : scr(p, at(Math.min(1, s + 0.01)));
       } else {
         const d = Math.atan2(Math.sin(F.to - F.from), Math.cos(F.to - F.from));   // the short way round
-        ang = F.from + d * ease((age - F.dur) / F.turn);
+        const a = F.from + d * ease((age - F.dur) / F.turn), q = posOn(F.r, F.rev, 1);
+        ang = scr(p, P(q[0] + k + Math.cos(a) * 1e-4, q[1] + Math.sin(a) * 1e-4));   // that unit-space angle as seen on screen
+      }
+      // POV fakes the height (after MapMyFlight): the aircraft grows a little, its shadow drifts off and softens, and the
+      // wings narrow as it banks
+      let sc = 0.85, wing = 1, shadow = null;
+      if (pov) {
+        const alt = moving ? povAltitude(s) : 0, size = 15 * (1 + alt * 0.22), off = size * (0.28 + alt * 1.7);
+        sc *= 1 + alt * 0.22;
+        if (moving && s > 0.016 && s < 0.984) {
+          const turn = scr(at(s), at(s + 0.016)) - scr(at(s - 0.016), at(s));
+          const bank = Math.max(-26, Math.min(26, Math.atan2(Math.sin(turn), Math.cos(turn)) * 180 / Math.PI * 1.4)) * alt;
+          wing = Math.max(0.78, Math.cos(bank * Math.PI / 180));
+        }
+        shadow = [`rgba(0, 0, 0, ${0.55 - alt * 0.22})`, size * (0.12 + alt * 0.55) * d, off * 0.5 * d, off * d];   // offsets and blur are in device pixels
       }
       ctx.globalAlpha = 1;
       ctx.save();
+      if (shadow) [ctx.shadowColor, ctx.shadowBlur, ctx.shadowOffsetX, ctx.shadowOffsetY] = shadow;
       ctx.translate(p[0], p[1]);
       ctx.rotate(ang);
-      ctx.scale(0.85, 0.85);
+      ctx.scale(sc, sc * wing);
       ctx.fillStyle = "#fff";
       ctx.strokeStyle = E.isLight ? "#0a1020" : colors.ocean;
       ctx.lineWidth = 0.9;
       ctx.fill(PLANE);
+      ctx.shadowColor = "transparent";
       ctx.stroke(PLANE);
       ctx.restore();
     }
@@ -354,23 +475,33 @@ function frame(E, now) {
   if (E.pl && now >= E.pl.end) {
     if (E.pl.next > E.sectors.length) stopPlay(E);
     else {
-      const i = E.pl.next++, dur = slotMs(E.lenMax, E.speed, E.sectors[i - 1]);
-      E.pl.end = now + dur;
-      fire(E, E.sectors[i - 1], now, dur);
-      setCut(E, i);
+      const i = E.pl.next, pov = povOn(E) && !!E.gl;
+      if (pov && E.pl.flown && !E.pl.gap && povGap(E.sectors, i - 1)) {
+        E.pl.gap = { i, t0: now, dur: POV_GAP_MS / E.speed };   // the chain breaks: the camera glides over first
+        E.pl.end = now + E.pl.gap.dur;
+      } else {
+        E.pl.next++;
+        E.pl.gap = null;
+        E.pl.flown = true;
+        const dur = slotMs(E.lenMax, E.speed, E.sectors[i - 1], pov);
+        E.pl.end = now + dur;
+        fire(E, E.sectors[i - 1], now, dur);
+        setCut(E, i);
+      }
     }
   }
+  const pov = povStep(E, now);
   if (E.tween) {
     const T = E.tween, u = Math.min(1, (now - T.t0) / T.dur), e = ease(u);
     camTo(E, T.u0 + (T.u - T.u0) * e, T.v0 + (T.v - T.v0) * e, T.z0 + (T.z - T.z0) * e);
     if (u >= 1) E.tween = null;
-  } else followCam(E, now);
-  if (E.camMoved && now - E.lastLayout > 600) E.labelDirty = true;
+  } else if (!pov) followCam(E, now);
+  if ((E.camMoved || pov) && now - E.lastLayout > 600) E.labelDirty = true;
   draw(E, now);
   if (!E.camMoved && E.camBusy) { E.camBusy = false; E.map.fire("viewreset"); E.map._moveEnd(true); }   // viewreset: tiles settle on the final view and stale ones go
   E.inFrame = false;
   const ramping = E.animate && now - E.rampT0 < 600;
-  if (E.pl || E.flyers.length || E.tween || E.camMoved || ramping || E.labelDirty) request(E);
+  if (E.pl || E.flyers.length || E.tween || E.camMoved || ramping || E.labelDirty || E.pv.mix > 0) request(E);
 }
 
 // ── hit testing: the airport or route under the pointer ──
@@ -415,12 +546,12 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   const [exportOpen, setExportOpen] = useState(false);
   const [speed, setSpeed] = useState(() => { const s = Number(store.get("elb_map_speed", "1")); return s >= SPEED_MIN && s <= SPEED_MAX ? s : 1; });
   // "cruise" (Cinematic) or "close" (Chase). Before it lived here it was a Settings choice (legacyFollow): "zoom" was Close, the rest become Cruise.
-  const [followMode, setFollowMode] = useState(() => { const m = store.get("elb_map_follow", ""); return m === "close" || m === "cruise" ? m : legacyFollow === "zoom" ? "close" : "cruise"; });
+  const [followMode, setFollowMode] = useState(() => { const m = store.get("elb_map_follow", ""); return m === "close" || m === "cruise" || m === "pov" ? m : legacyFollow === "zoom" ? "close" : "cruise"; });
   const [follow, setFollow] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [selected, setSelected] = useState(null);
   const [online, setOnline] = useState(() => navigator.onLine);
-  const mapEl = useRef(null), canvasEl = useRef(null), tipEl = useRef(null);
+  const mapEl = useRef(null), glEl = useRef(null), canvasEl = useRef(null), tipEl = useRef(null);
 
   const earliest = useMemo(() => collectSectors(data, "0000-01-01", "9999-12-31", getCoords).sectors[0]?.date, [data]);
   const [from, to] = scope === "range"
@@ -442,17 +573,17 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   const R = useRef({
     map: null, ctx: null, canvas: null, view: null, dpr: 1, raf: 0, flyers: [], pending: new Set(), pl: null, tween: null,
     labels: new Map(), labelDirty: true, lastLayout: 0, idleUntil: 0, lastCam: 0, camBusy: false, camMoved: false, inFrame: false,
-    rampT0: 0, fitted: false, ui: {},
+    rampT0: 0, fitted: false, ui: {}, gl: null, pv: { mix: 0, dir: 0, flat: null, chase: null },
   });
 
   // What the engine reads: always the latest props and state.
   useLayoutEffect(() => {
     const E = R.current;
     E.sectors = sectors; E.lenMax = lenMax; E.scene = scene; E.cut = cut; E.speed = speed; E.follow = follow; E.followStyle = followMode;
-    E.sel = selected; E.colors = colors; E.isLight = isLight; E.animate = animate;
+    E.sel = selected; E.colors = colors; E.isLight = isLight; E.animate = animate; E.online = online;
     E.arrColor = ROUTE_COLOR_ARR[isLight ? "light" : "dark"]; E.flyColor = isLight ? "#f59e0b" : "#ffe27a";
     E.ui = { setCut: setCutState, setPlaying };
-  }, [sectors, lenMax, scene, cut, speed, follow, followMode, selected, colors, isLight, animate]);
+  }, [sectors, lenMax, scene, cut, speed, follow, followMode, selected, colors, isLight, animate, online]);
 
   // The map, once.
   useEffect(() => {
@@ -484,6 +615,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
     });
     new Fit({ position: "topright" }).addTo(map);
     E.map = map;
+    E.glEl = glEl.current;
     E.canvas = canvasEl.current;
     E.ctx = E.canvas.getContext("2d");
     E.dpr = window.devicePixelRatio || 1;
@@ -501,6 +633,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
     document.addEventListener("pointercancel", release);
     // hover tooltip and click to select
     const tip = tipEl.current;
+    E.tip = tip;
     map.on("mousemove", e => {
       const hit = pick(E, e.containerPoint.x, e.containerPoint.y);
       box.style.cursor = hit ? "pointer" : "";
@@ -516,7 +649,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
     });
     map.on("mouseout", () => { tip.style.display = "none"; });
     map.on("click", e => { const hit = pick(E, e.containerPoint.x, e.containerPoint.y); setSelected(hit ? { t: hit.t, k: hit.k } : null); });
-    const ro = new ResizeObserver(() => map.invalidateSize());
+    const ro = new ResizeObserver(() => { map.invalidateSize(); E.gl?.resize(); });
     ro.observe(mapEl.current);
     request(E);
     return () => {
@@ -558,6 +691,23 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
 
   useEffect(() => { request(R.current); }, [theme, followMode, selected]);
 
+  // The POV camera's tilted map, made when POV is picked (online) and again for a new theme
+  const povMap = followMode === "pov" && online;
+  useEffect(() => {
+    if (!povMap) return;
+    const E = R.current;
+    let dead = false;
+    mountPovMap(glEl.current, isLight)
+      .then(gl => { if (dead) gl.remove(); else { E.gl = gl; request(E); } })
+      .catch(() => { /* tiles unreachable: POV follows like Chase on the flat map */ });
+    return () => {
+      dead = true;
+      if (E.pv.mix) { E.pv.mix = 0; E.pv.dir = 0; povShow(E, false); }
+      E.gl?.remove();
+      E.gl = null;
+    };
+  }, [povMap, isLight]);
+
   // a selected item that is no longer on the map (scrubbed back) clears itself
   const selData = useMemo(() => {
     const it = selected && (selected.t === "a" ? scene.airports.get(selected.k) : scene.routes.get(selected.k));
@@ -570,12 +720,13 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
 
   const rangeBar = useExitAnim(scope === "range");   // keeps the FROM/TO bar on screen while it slides out
   const changeScope = s => { setScope(s); store.set("elb_map_scope", s); };
-  const avail = playing && cut > 0 ? slotMs(lenMax, speed, sectors[cut - 1]) : Infinity;
+  const pov = follow && followMode === "pov" && online;
+  const avail = playing && cut > 0 ? slotMs(lenMax, speed, sectors[cut - 1], pov) : Infinity;
   // Time left: while playing, the rest of the sector in the air plus every one after it; idle, from where Play would start
   const getRemain = () => {
     const E = R.current;
-    if (E.pl) return remainMs(sectors, speed, lenMax, E.pl.next - 1, Math.max(0, E.pl.end - performance.now()));
-    return remainMs(sectors, speed, lenMax, cut >= sectors.length ? 0 : cut);
+    if (E.pl) return remainMs(sectors, speed, lenMax, E.pl.next - 1, Math.max(0, E.pl.end - performance.now()), pov, !!E.pl.gap || !E.pl.flown);
+    return remainMs(sectors, speed, lenMax, cut >= sectors.length ? 0 : cut, 0, pov);
   };
   const dmy = iso => iso.split("-").reverse().join("/");
   const period_ = scope === "range" ? `${dmy(from)} to ${dmy(to)}` : scope === "year" ? String(year) : `${MONTHS[monthIdx]} ${year}`;
@@ -597,6 +748,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
       </div>
       <div className="mv-box" style={{ background: colors.ocean }}>
         <div ref={mapEl} className="mv-map" />
+        <div ref={glEl} className="mv-gl" />
         <canvas ref={canvasEl} className="mv-canvas" />
         <div ref={tipEl} className="mv-tip" />
         {!sectors.length && (

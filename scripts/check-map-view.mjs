@@ -1,7 +1,7 @@
 // Checks the Logbook MAP view's sector order, return legs, routes and projection (the parts a typo would silently break).
 // Run: npm run check:mapview
 import assert from "node:assert/strict";
-import { collectSectors, periodRange, rowDate, buildScene, posOn, heading, countUpTo, toUnit, fromUnit } from "../src/mapViewData.js";
+import { collectSectors, periodRange, rowDate, buildScene, posOn, heading, countUpTo, toUnit, fromUnit, povSlotMs, povCamera, povBlend, povOverview } from "../src/mapViewData.js";
 
 let passed = 0;
 const check = (name, fn) => {
@@ -10,7 +10,7 @@ const check = (name, fn) => {
   console.log("ok  ", name);
 };
 
-const P = { OPKC: { lat: 24.9065, lon: 67.1608 }, OERK: { lat: 24.9576, lon: 46.6988 }, OMDB: { lat: 25.2528, lon: 55.3644 }, NZAA: { lat: -37.0082, lon: 174.7917 }, KLAX: { lat: 33.9425, lon: -118.4081 } };
+const P = { WMKK: { lat: 2.7456, lon: 101.7099 }, WMKP: { lat: 5.2971, lon: 100.2770 }, OPKC: { lat: 24.9065, lon: 67.1608 }, OERK: { lat: 24.9576, lon: 46.6988 }, OMDB: { lat: 25.2528, lon: 55.3644 }, NZAA: { lat: -37.0082, lon: 174.7917 }, KLAX: { lat: 33.9425, lon: -118.4081 } };
 const getCoords = c => (c ? P[c.toUpperCase().trim()] || null : null);
 const row = (id, date, departure, arrival, std = "") => ({ id, date, departure, arrival, std });
 const collect = (d, y, m, g) => collectSectors(d, ...periodRange(y, m), g);
@@ -106,6 +106,91 @@ check("a route over the antimeridian stays continuous", () => {
 check("unit space round-trips latitude and longitude", () => {
   const [lat, lon] = fromUnit(...toUnit(24.9065, 67.1608));
   assert.ok(Math.abs(lat - 24.9065) < 1e-9 && Math.abs(lon - 67.1608) < 1e-9);
+});
+
+check("POV: a sector plays 3.5 s up to 9 s by its own distance, divided by speed", () => {
+  assert.equal(povSlotMs(0, 1), 3500);
+  assert.equal(povSlotMs(10000, 1), 9000);
+  assert.equal(povSlotMs(15000, 1), 9000);
+  assert.equal(povSlotMs(10000, 2), 4500);
+  const { sectors } = collect({ "0-2026": [row(1, "1", "WMKK", "WMKP"), row(2, "1", "WMKP", "WMKK"), row(3, "1", "WMKK", "OMDB")] }, 2026, 0, getCoords);
+  const alone = collect({ "0-2026": [row(1, "1", "WMKK", "WMKP")] }, 2026, 0, getCoords).sectors[0];
+  assert.equal(povSlotMs(sectors[0].km, 1), povSlotMs(alone.km, 1), "the same alone or next to a long sector");
+  assert.ok(Math.abs(sectors[0].km - 325) < 15, String(sectors[0].km));
+});
+
+const VIEW = { w: 1000, h: 600 }, TALL = { w: 400, h: 800 };
+const chain = () => {
+  const { sectors } = collect({ "0-2026": [row(1, "1", "WMKK", "WMKP"), row(2, "1", "WMKP", "WMKK"), row(3, "1", "WMKK", "OMDB")] }, 2026, 0, getCoords);
+  buildScene(sectors);
+  return sectors;
+};
+const angle = (x, y) => Math.abs(((x - y + 540) % 360) - 180);
+
+check("POV: pitch 60 (46 portrait) on the ground, 48 (38) at mid-cruise", () => {
+  const [s] = chain();
+  for (const [v, g, c] of [[VIEW, 60, 48], [TALL, 46, 38]]) {
+    assert.ok(Math.abs(povCamera(s.route, s.rev, 0, v).pitch - g) < 1e-9);
+    assert.ok(Math.abs(povCamera(s.route, s.rev, 1, v).pitch - g) < 1e-9);
+    assert.ok(Math.abs(povCamera(s.route, s.rev, 0.5, v).pitch - c) < 1e-9);
+  }
+});
+
+check("POV: take-off and landing share one zoom on short and long routes, cruise cranes out", () => {
+  const [hop, , long] = chain();
+  const z = [povCamera(hop.route, hop.rev, 1, VIEW).zoom, povCamera(long.route, long.rev, 0, VIEW).zoom, povCamera(long.route, long.rev, 1, VIEW).zoom];
+  assert.ok(Math.abs(z[0] - z[1]) < 1e-9 && Math.abs(z[1] - z[2]) < 1e-9);
+  assert.ok(povCamera(long.route, long.rev, 0.5, VIEW).zoom <= z[0] - 0.85 + 1e-9);
+  assert.ok(povCamera(hop.route, hop.rev, 0.5, VIEW).zoom <= z[0] - 0.85 + 1e-9);
+});
+
+check("POV: the camera sits on the aircraft, which shows low on screen, and looks along the route, swinging slowly", () => {
+  const [hop, , long] = chain();
+  const c = povCamera(long.route, long.rev, 0.5, VIEW), p = posOn(long.route, long.rev, 0.5);
+  assert.ok(Math.abs(c.u - p[0]) < 1e-12 && Math.abs(c.v - p[1]) < 1e-12 && c.pad > 0.2);
+  assert.ok(c.bearing > 270 && c.bearing < 310, `KUL to DXB heads west-north-west: ${c.bearing}`);
+  const a = povCamera(hop.route, hop.rev, 0, VIEW).bearing, b = povCamera(hop.route, hop.rev, 1, VIEW).bearing;
+  assert.ok(Math.abs(angle(b, a) - 34) < 4, `swings about 34 degrees over a short hop: ${a} ${b}`);
+});
+
+check("POV: a turnaround swings the camera from the landing pose to the next take-off pose", () => {
+  const [out, back] = chain();
+  const end = povCamera(out.route, out.rev, 1, VIEW), start = povCamera(back.route, back.rev, 0, VIEW);
+  const t0 = povCamera(out.route, out.rev, 1, VIEW, heading(out.route, out.rev, 1), 0);
+  const t1 = povCamera(out.route, out.rev, 1, VIEW, heading(back.route, back.rev, 0), 1);
+  assert.ok(angle(t0.bearing, end.bearing) < 3 && angle(t1.bearing, start.bearing) < 3, `${t0.bearing} ${end.bearing} ${t1.bearing} ${start.bearing}`);
+  assert.ok(Math.abs(t1.zoom - start.zoom) < 1e-9 && Math.abs(t1.u - start.u) < 1e-9);
+});
+
+check("POV: a blend starts on the overview, ends on the chase pose, and turns the short way", () => {
+  const [, , long] = chain();
+  const flat = { u: 0.7, v: 0.45, zoom: 3, pitch: 0, bearing: 0, pad: 0 }, c = povCamera(long.route, long.rev, 0, VIEW);
+  assert.deepEqual(povBlend(flat, c, 0), flat);
+  const e = povBlend(flat, c, 1);
+  for (const k of ["u", "v", "zoom", "pitch", "pad"]) assert.ok(Math.abs(e[k] - c[k]) < 1e-9, k);
+  assert.ok(angle(e.bearing, c.bearing) < 1e-9);
+  assert.equal(povBlend({ ...flat, bearing: 350 }, { ...flat, bearing: 10 }, 0.5).bearing, 360);
+  assert.ok(Math.abs(povBlend({ ...flat, u: 0.99 }, { ...flat, u: 0.01 }, 0.5).u - 1) < 1e-12, "across the antimeridian");
+});
+
+check("POV: a gap pulls out flat to show both airports", () => {
+  const a = toUnit(P.WMKP.lat, P.WMKP.lon), b = toUnit(P.OMDB.lat, P.OMDB.lon);
+  const o = povOverview(a, b, VIEW), [hop] = chain();
+  assert.equal(o.pitch, 0);
+  assert.ok(o.zoom <= povCamera(hop.route, hop.rev, 0, VIEW).zoom - 1);
+  assert.ok(Math.abs(o.u - (a[0] + b[0]) / 2) < 1e-12);
+});
+
+check("POV: heading stays continuous across the antimeridian", () => {
+  const { sectors } = collect({ "0-2026": [row(1, "1", "NZAA", "KLAX")] }, 2026, 0, getCoords);
+  buildScene(sectors);
+  const s = sectors[0];
+  let prev = povCamera(s.route, s.rev, 0, VIEW);
+  for (let i = 1; i <= 100; i++) {
+    const c = povCamera(s.route, s.rev, i / 100, VIEW);
+    assert.ok(angle(c.bearing, prev.bearing) < 3 && Math.abs(c.u - prev.u) < 0.05, `step ${i}`);
+    prev = c;
+  }
 });
 
 console.log(`\n${passed} checks passed`);

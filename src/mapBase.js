@@ -5,8 +5,10 @@ import landTopology from "world-atlas/land-110m.json";
 
 // Map-area colors the CSS variables can't reach (vector basemap, canvas, markers).
 export const MAP_COLORS = {
-  dark:  { ocean: "#060a10", landFill: "#16263b", landStroke: "#2a4a6a", dotRing: "#3FE0C5" },
-  light: { ocean: "#d6dde3", landFill: "#f3f4f6", landStroke: "#b9c3cf", dotRing: "#0b6b5d" },
+  dark:  { ocean: "#060a10", landFill: "#16263b", landStroke: "#2a4a6a", dotRing: "#3FE0C5",
+    sky: "#16243a", horizon: "#080d17", hillShadow: "#000000", hillLight: "#2a4a6a" },
+  light: { ocean: "#d6dde3", landFill: "#f3f4f6", landStroke: "#b9c3cf", dotRing: "#0b6b5d",
+    sky: "#d8e0e5", horizon: "#e9e4d9", hillShadow: "#7d8a99", hillLight: "#ffffff" },
 };
 export const ROUTE_COLOR_DEP = [236, 72, 153];  // #ec4899 magenta — departure end
 export const ROUTE_COLOR_ARR = { dark: [250, 204, 21], light: [245, 158, 11] };  // yellow / amber (yellow washes out on light maps)
@@ -35,22 +37,54 @@ export const defaultBasemap = isLight => !navigator.onLine ? "vector" : isLight 
 
 // MapLibre (needed only for the CARTO Vector basemap) adds ~900KB to the
 // bundle, so it's loaded on demand instead of bundled into the main chunk.
-let maplibreGLPromise = null;
-function loadMaplibreGL() {
-  if (!maplibreGLPromise) {
-    maplibreGLPromise = Promise.all([
+let maplibrePromise = null;
+export function loadMaplibre() {
+  if (!maplibrePromise) {
+    maplibrePromise = Promise.all([
       import("maplibre-gl"),
       import("maplibre-gl/dist/maplibre-gl.css"),
-      import("@maplibre/maplibre-gl-leaflet"),
-    ]).then(([{ setWorkerUrl }, , { maplibreGL }]) => {
+    ]).then(([maplibre]) => {
       // Vite's dev-server transform injects an HMR-client import into every
       // module it serves, including maplibre-gl's own worker bundle — which
       // throws inside a Worker's global scope (no `document`). Point at a
       // plain static copy of the same file (see vite.config.js) so it's
       // served untouched instead.
-      setWorkerUrl("/maplibre-gl-worker.mjs");
-      return maplibreGL;
+      maplibre.setWorkerUrl("/maplibre-gl-worker.mjs");
+      return maplibre;
     });
+  }
+  return maplibrePromise;
+}
+// The POV camera's tilted map: CARTO's vector style for the theme over 3D terrain from Mapterhorn (free, no key), with
+// a faint hillshade so the hills read. Resolves once the style has loaded. Nothing on it takes touch: the camera drives it.
+const POV_STYLE = {
+  dark: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+  light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+};
+const DEM = { type: "raster-dem", tiles: ["https://tiles.mapterhorn.com/{z}/{x}/{y}.webp"], encoding: "terrarium", tileSize: 512, maxzoom: 12 };
+export async function mountPovMap(container, isLight) {
+  const maplibre = await loadMaplibre();
+  const c = MAP_COLORS[isLight ? "light" : "dark"];
+  const map = new maplibre.Map({
+    container, style: POV_STYLE[isLight ? "light" : "dark"], interactive: false, attributionControl: false,
+    center: [0, 20], zoom: 1, maxPitch: 70, fadeDuration: 0,
+  });
+  await new Promise(res => map.once("load", res));
+  map.addSource("pov-dem", DEM);
+  map.setTerrain({ source: "pov-dem", exaggeration: 1.45 });
+  map.addSource("pov-hill", DEM);   // its own source: MapLibre advises against sharing one with the terrain
+  const label = map.getStyle().layers.find(l => l.type === "symbol");
+  map.addLayer({ id: "pov-hill", type: "hillshade", source: "pov-hill",
+    paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": c.hillShadow, "hillshade-highlight-color": c.hillLight, "hillshade-accent-color": c.hillShadow } }, label?.id);
+  map.setSky({ "sky-color": c.sky, "horizon-color": c.horizon, "fog-color": c.horizon, "sky-horizon-blend": 0.5, "horizon-fog-blend": 0.4, "fog-ground-blend": 0.9, "atmosphere-blend": 0 });
+  return map;
+}
+
+let maplibreGLPromise = null;
+function loadMaplibreGL() {
+  if (!maplibreGLPromise) {
+    maplibreGLPromise = Promise.all([loadMaplibre(), import("@maplibre/maplibre-gl-leaflet")])
+      .then(([, { maplibreGL }]) => maplibreGL);
   }
   return maplibreGLPromise;
 }

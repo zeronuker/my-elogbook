@@ -396,7 +396,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    v: "v4.8", date: "December 2026", current: true,
+    v: "v4.8", date: "December 2026",
     title: "One ClaudeBorne look with eDoc and the superapp",
     notes: [
       "NEW: Auto theme: follows your device, dark or light.",
@@ -408,6 +408,13 @@ export const CHANGELOG = [
       "IMP: Accent, font, text size and brightness use the shared ClaudeBorne controls.",
       "IMP: The same shapes, shadows, speeds and closing animations as the other ClaudeBorne apps. Menus drop in and out.",
       "IMP: Tooltips, the Year in Review story, the sign-in screens and the delete-row confirm now animate in and out.",
+    ],
+  },
+  {
+    v: "v4.9", date: "December 2026", current: true,
+    title: "POV camera",
+    notes: [
+      "NEW: POV camera on the map: follow the aircraft from behind on a tilted map with 3D terrain, from take-off to landing.",
     ],
   },
 ]
