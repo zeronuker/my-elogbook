@@ -3,6 +3,7 @@
 //   getMinutes  (row, monthIdx) => { day, night } block minutes (the app passes its own day/night calculation)
 //   getCoords   (icao) => { lat, lon } | null
 //   homeBase    the Settings "Home base" text (optional), used to leave home out of the "away" figures
+//   getPax      (row, monthIdx) => passengers on that sector (a number), or null when not known (optional)
 import { greatCircleKm } from "./routeMapStats.js";
 import { countryOf, isoOf } from "./icaoCountries.js";
 
@@ -15,13 +16,15 @@ export const daysInYear = y => ((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 
 const code = v => String(v || "").toUpperCase().trim();
 const top = (map, by) => [...map.entries()].sort((a, b) => by(b) - by(a) || String(a[0]).localeCompare(String(b[0])));
 
-export function computeYearStats(data, year, getMinutes, getCoords, homeBase = "") {
+export function computeYearStats(data, year, getMinutes, getCoords, homeBase = "", getPax = null) {
   const s = {
     year, sectors: 0, dayMins: 0, nightMins: 0, totalMins: 0, daysFlown: 0, pf: 0, pm: 0,
     km: 0, notCounted: 0, longest: null, shortest: null, longestTime: null, busiestDay: null,
     routes: [], airports: 0, busiest: null, countries: [], types: [], months: Array(12).fill(0),
     away: { base: null, airports: 0, busiest: null, countries: [] },
+    pax: { total: 0, sectors: 0, months: Array(12).fill(0), avgSector: 0, avgMonth: 0 },   // sectors = those with a passenger count
   };
+  const paxMonths = Array(12).fill(0);   // sectors with a passenger count, per month
   const days = new Map(), routes = new Map(), moves = new Map(), types = new Map(), countries = new Set(), landings = new Map();
 
   for (let m = 0; m < 12; m++) {
@@ -35,6 +38,8 @@ export function computeYearStats(data, year, getMinutes, getCoords, homeBase = "
       if (!row.date && !row.type) continue;
       s.sectors++;
       if (row.pilotFlying === "YES") s.pf++; else s.pm++;
+      const pax = getPax ? getPax(row, m) : null;
+      if (pax !== null) { s.pax.total += pax; s.pax.sectors++; s.pax.months[m] += pax; paxMonths[m]++; }
 
       const d = parseInt(String(row.date || "").split("/")[0], 10) || 0;
       if (d) {
@@ -81,6 +86,10 @@ export function computeYearStats(data, year, getMinutes, getCoords, homeBase = "
   const busiest = top(moves, e => e[1])[0];
   if (busiest) s.busiest = { icao: busiest[0], n: busiest[1] };
   s.countries = [...countries].sort();
+  if (s.pax.sectors) {   // averages count only what is known: a sector or month with no passenger count is left out
+    s.pax.avgSector = s.pax.total / s.pax.sectors;
+    s.pax.avgMonth = s.pax.total / paxMonths.filter(n => n > 0).length;
+  }
   s.types = top(types, e => e[1]).filter(([, mins]) => mins > 0);
 
   // Away from home: the home base and its country are left out, since most flying starts or ends there.

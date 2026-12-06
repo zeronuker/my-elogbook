@@ -164,6 +164,24 @@ export function Months({ st, active, still, onDone }) {
   );
 }
 
+export function Passengers({ st, active, still, onDone }) {
+  const p = useRun(active, 2200, still, onDone), e = ease(p), x = st.pax, mx = Math.max(...x.months), mn = Math.min(...x.months.filter(v => v > 0)), top = x.months.indexOf(mx);
+  return (
+    <>
+      <Eyebrow>Passengers flown</Eyebrow>
+      <div className="ys-big" style={{ color: "var(--yir-day)" }}>{nf(x.total * e)}</div>
+      <Rise d={0.2} className="ys-sub">That's about <N n={x.avgSector} one="passenger" /> on each sector and <N n={x.avgMonth} one="passenger" /> a month.</Rise>
+      <Rise d={0.3} className="ys-cols">
+        {x.months.map((m, i) => {
+          const q = ease((p * 1.5 - i * 0.06) / 0.7);
+          return <div key={i}><em style={{ opacity: Math.max(0, (q - 0.7) / 0.3) }}>{m >= 1000 ? `${(m / 1000).toFixed(1)}k` : m || ""}</em><b style={{ height: `${m / mx * 86 * q}%`, background: scale(mx === mn ? 1 : (m - mn) / (mx - mn)) }} /><span>{MONTHS[i][0]}</span></div>;
+        })}
+      </Rise>
+      <Rise d={0.5} className="ys-sub"><b>{MONTHS[top]}</b> was the busiest month, with <N n={mx} one="passenger" />.{x.sectors < st.sectors && <> Passenger counts were recorded on <b>{nf(x.sectors)}</b> of your <b>{nf(st.sectors)}</b> sectors.</>}</Rise>
+    </>
+  );
+}
+
 export function Records({ st, active, still, onDone }) {
   useRun(active, 1700, still, onDone);
   const km = k => `${nf(k)} km (${nf(k / KM_PER_NM)} NM)`;
@@ -252,6 +270,7 @@ export function Summary({ st, active, still, onDone, onAgain, onClose }) {
   const cells = [
     ["Sectors", nf(st.sectors), "var(--yir-hi)"],
     st.totalMins > 0 && ["Block hours", nf(st.totalMins / 60), "var(--yir-mid)"],
+    st.pax.sectors > 0 && ["Passengers", nf(st.pax.total), "var(--yir-day)"],
     st.km > 0 && ["Distance", `${nf(st.facts.nm)} NM`, "var(--yir-mid)"],
     st.km > 0 && ["Around Earth", `${st.facts.laps.toFixed(1)}×`, "var(--yir-hi)"],
     dayPct !== null && ["Day / night", `${dayPct} / ${100 - dayPct}`, "var(--yir-day)"],

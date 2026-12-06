@@ -4,7 +4,7 @@ import "./yearStory.css";
 import { deal } from "./deal.js";
 import { POOL } from "./storyPhotos.js";
 import { createBackground } from "./storyBackground.js";
-import { Intro, Sectors, Hours, DayNight, PfPm, Earth, Moon, Months, Records, Routes, Aircraft, Away, Summary } from "./storySlides.jsx";
+import { Intro, Sectors, Hours, DayNight, PfPm, Earth, Moon, Months, Passengers, Records, Routes, Aircraft, Away, Summary } from "./storySlides.jsx";
 
 // Year in Review as a full-screen story: swipe up or left for the next slide, down or right to go back (a tap on the left third
 // goes back, anywhere else goes forward). Each slide plays, then a 3 s timer fills the top bar and moves on. Any swipe or tap takes
@@ -23,6 +23,7 @@ function buildSlides(st) {
     hasKm && { Comp: Earth, tint: "#4fc3f7" },
     hasKm && { Comp: Moon, tint: "#e8ecf5" },
     hasTime && { Comp: Months, tint: "#3FE0C5" },
+    st.pax.sectors > 0 && { Comp: Passengers, tint: "#f5c542" },
     (st.longest || st.longestTime || st.busiestDay) && { Comp: Records, tint: "#f5c542" },
     st.routes.length > 0 && { Comp: Routes, tint: "#4fc3f7" },
     st.types.length > 0 && { Comp: Aircraft, tint: "#a393ff" },

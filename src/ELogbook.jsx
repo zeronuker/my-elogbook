@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import DOMPurify from "dompurify";
 import { db } from "./firebase";
 import { doc, setDoc, getDoc, getDocs, collection } from "firebase/firestore";
@@ -688,11 +688,11 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   // trust that pick silently within 1 minute; a bigger gap still returns the
   // closest sector (best guess), flagged `uncertain` so the UI can ask the pilot
   // to verify rather than silently linking the wrong one.
-  const findDutyLogMatch = (row) => {
+  const findDutyLogMatch = (row, month = selectedMonth, year = selectedYear) => {
     if (!dutyLogEntries.length || !row.date || !row.departure || !row.arrival) return null;
     const day = parseInt(row.date, 10);
     if (!day) return null;
-    const isoDate = `${selectedYear}-${String(selectedMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const isoDate = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     const candidates = dutyLogEntries.filter(e =>
       e.isoDate === isoDate &&
       dlNorm(e.sector.from) === dlNorm(row.departure) &&
@@ -711,6 +711,14 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     }
     return { ...best, uncertain: bestDiff > 1 };
   };
+
+  // Passengers on a logbook row, from its matched Duty Log sector (null when unknown). Only the Year in Review story uses this:
+  // the number is never shown in the logbook or saved. Stable between renders so the story is not rebuilt each time.
+  const paxOf = useCallback((row, month, year) => {
+    const v = String(findDutyLogMatch(row, month, year)?.sector.pax ?? "").trim();
+    return /^\d+$/.test(v) ? Number(v) : null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dutyLogEntries]);
 
   // Merge a matched Duty Log sector's remark AND the duty's log-level notes into the
   // row's Remarks field — each appended with its own tag if not already present.
@@ -1772,6 +1780,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
             setActiveTab={setActiveTab}
             subTab={summarySubTab}
             setSubTab={setSummarySubTab}
+            paxOf={paxOf}
           />
         )}
 

@@ -79,7 +79,7 @@
 .ys-split { display: flex; height: 12px; border-radius: 2px; overflow: hidden; background: rgba(255,255,255,0.1); }
 .ys-split i { display: block; height: 100%; }
 .ys-row2 { display: flex; justify-content: space-between; gap: 12px; font-size: calc(17px * var(--ys-fs)); font-weight: 700; }
-.ys-cols { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; height: 190px; align-items: end; }
+.ys-cols { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; height: 190px; align-items: end; }
 .ys-cols div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 4px; }
 .ys-cols b { display: block; width: 100%; border-radius: 2px 2px 0 0; }
 .ys-cols span { font-size: calc(10px * var(--ys-fs)); color: var(--ys-dim); }

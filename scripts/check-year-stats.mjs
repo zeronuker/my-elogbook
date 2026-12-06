@@ -292,6 +292,19 @@ check("away: with no usable Settings text, home is the most visited airport; an 
   assert.deepEqual(a.countries.map(c => [c.name, c.n]), [["Malaysia", 5], ["Japan", 1]]);
 });
 
+check("passengers: totals and averages count only sectors with a passenger count", () => {
+  const D = { "0-2025": [row("2", "WMKK", "WSSS"), row("3", "WSSS", "WMKK"), row("4", "WMKK", "WSSS")], "2-2025": [row("1", "WMKK", "WSSS")] };
+  const known = new Map([[D["0-2025"][0], 140], [D["0-2025"][1], 100], [D["0-2025"][2], null], [D["2-2025"][0], 60]]);
+  const p = computeYearStats(D, 2025, getMinutes, getCoords, "", r => known.get(r)).pax;
+  assert.equal(p.total, 300);
+  assert.equal(p.sectors, 3);                              // the sector with no count is left out
+  assert.equal(p.avgSector, 100);
+  assert.deepEqual([p.months[0], p.months[1], p.months[2]], [240, 0, 60]);
+  assert.equal(p.avgMonth, 150);                           // two months have passenger counts
+  const none = computeYearStats(D, 2025, getMinutes, getCoords).pax;   // no passenger lookup at all
+  assert.deepEqual([none.total, none.sectors, none.avgSector, none.avgMonth], [0, 0, 0, 0]);
+});
+
 check("away: an empty year has no away figures", () => {
   const e = computeYearStats(data, 2030, getMinutes, getCoords, "WMKK").away;
   assert.deepEqual([e.airports, e.busiest, e.countries], [0, null, []]);
