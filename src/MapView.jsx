@@ -187,16 +187,16 @@ function paintSky(E, pose, view, s, rp, sNext, k, lat, lng, now) {
   drawSky(E.skyCtx, view.w, view.h, { bearing: pose.bearing, pitch: pose.pitch, zoom: pose.zoom, lat, pad: pose.pad * view.h, globe: 1 - E.pv.proj },
     povSkyMix(skyAt(s, rp, lat, lng, E.isLight), sNext && skyAt(sNext, 0, lat, lng, E.isLight), k), now, E.animate, E.skySt);
 }
-// POV loads the map ahead of the plane: before take-off the first two sectors' tiles (10 s at most), then while it
-// flies it keeps the next three sectors loading, one sector at a time.
-const POV_AHEAD = 3, POV_HOLD_MS = 10000;
+// POV loads the map ahead of the plane: before take-off the first ten sectors' tiles (10 s at most), then while it
+// flies it keeps the next ten sectors loading, one sector at a time.
+const POV_AHEAD = 10, POV_HOLD_MS = 10000;
 function povFeed(E, now) {
   const pl = E.pl;
   if (!pl || !E.gl || !povOn(E)) { if (pl?.hold) { pl.hold = 0; E.ui.setLoading(false); } return; }
   const n = E.sectors.length;
   if (!E.pf) { const i = Math.max(0, pl.next - (pl.flown ? 2 : 1)); E.pf = { ctl: new AbortController(), next: i, first: i, busy: false }; }
   const pf = E.pf;
-  if (pl.hold && (pf.next >= Math.min(n, pf.first + 2) || now - pl.hold > POV_HOLD_MS)) { pl.hold = 0; E.ui.setLoading(false); }
+  if (pl.hold && (pf.next >= Math.min(n, pf.first + POV_AHEAD) || now - pl.hold > POV_HOLD_MS)) { pl.hold = 0; E.ui.setLoading(false); }
   if (pf.busy || pf.next >= n || pf.next > pl.next - 2 + POV_AHEAD) return;
   pf.busy = true;
   if (!E.pv.mix && E.pv.proj !== 0) { E.gl.setProjection({ type: "globe" }); E.pv.proj = 0; }   // the tiles the chase view needs, as a globe
