@@ -139,13 +139,15 @@
 .mv-route .rt.out { animation: mv-rout calc(0.45s * var(--k, 1)) ease-in forwards; }
 .mv-route .rt i { font-style: normal; opacity: 0; animation: mv-rch 0.01s forwards; }
 .mv-route .rt i.ar { color: var(--mv-acc); }
+.mv-eta { font-size: 13px; line-height: 14px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; color: var(--mv-acc); }
 @keyframes mv-rin { from { transform: translateY(100%); } }
 @keyframes mv-rout { to { transform: translateY(-100%); } }
 @keyframes mv-rch { to { opacity: 1; } }
 
 @media (max-width: 640px) {
   .mv-rail { order: 2; flex-basis: 100%; }   /* four buttons leave the rail too narrow beside them, so it takes its own line */
-  .mv-info { order: 3; flex-basis: 100%; flex-direction: row; justify-content: space-between; align-items: center; }
+  .mv-info { order: 3; flex-basis: 100%; flex-direction: row; flex-wrap: wrap; gap: 5px 8px; justify-content: space-between; align-items: center; }
+  .mv-eta { margin-left: auto; }   /* wraps to its own line, still at the right, when a large text size leaves no room beside the route */
   .mv-sel { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 46%; border-width: 1px 0 0 0; }
 }
 @media (prefers-reduced-motion: reduce) {

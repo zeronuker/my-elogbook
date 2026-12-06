@@ -30,7 +30,14 @@ const store = {
 // ── engine ──────────────────────────────────────────────────────────────────
 
 const request = E => { if (!E.raf) E.raf = requestAnimationFrame(t => frame(E, t)); };
-const sectorMs = E => Math.min(1300, Math.max(200, 30000 / Math.max(1, E.sectors.length))) / E.speed;
+// How long sector s plays at the current speed: longer routes get longer slots (the same curve the map export uses)
+const slotMs = (lenMax, speed, s) => (450 + 1550 * Math.sqrt(s.route.len / lenMax)) / speed;
+// Time left from sector index `from`: the unfinished part of the sector in the air (tail) plus every slot after it
+const remainMs = (sectors, speed, lenMax, from, tail = 0) => {
+  let t = tail;
+  for (let i = from; i < sectors.length; i++) t += slotMs(lenMax, speed, sectors[i]);
+  return t;
+};
 
 function setCut(E, n) {
   E.cut = n;
@@ -115,21 +122,28 @@ function followCam(E, now) {
   if (!F || !E.view) return;
   const { w, h } = E.view, map = E.map;
   const z = map.getZoom(), S = 256 * 2 ** z, c = map.project(map.getCenter(), z), cu = c.x / S, cv = c.y / S;
-  const fit0 = Math.log2(w / 256), close = fit0 + Math.log2(6);
+  const fit0 = Math.log2(w / 256), close = fit0 + 6;   // close: about 600 km across, at any screen width
   const u = Math.max(0, Math.min(1, (now - F.t0) / F.dur));
   const p = posOn(F.r, F.rev, ease(u)), k = Math.round(cu - p[0]);   // the copy of the world nearest the camera
   const pu = p[0] + k, pv = p[1];
   let tu = pu, tv = pv, tz = close;
+  const tau0 = Math.max(40, Math.min(220, F.dur * 0.10));   // quick for short sectors
   if (E.followStyle === "cruise") {
     const b = rangeOf(F.r), pad = w < 640 ? 50 : 90;
     const fz = Math.max(fit0, Math.min(fit0 + Math.log2(12),
       Math.log2(Math.min((w - 2 * pad) / (Math.max(b[1] - b[0], 1e-6) * 256), (h - 2 * pad) / (Math.max(b[3] - b[2], 1e-6) * 256)))));
     const bu = (b[0] + b[1]) / 2 + k, bv = (b[2] + b[3]) / 2;
-    const wide = ease(Math.min(1, Math.min(u, 1 - u) / 0.35));   // 0 at take-off and landing, 1 mid-flight
-    tu = pu + (bu - pu) * wide; tv = pv + (bv - pv) * wide; tz = close + (Math.min(fz, close) - close) * wide;
+    // 0 at take-off and landing, 1 mid-flight. A sector too short for the camera to get there (under 250 ms) stays close; over 700 ms it goes the full way.
+    // The landing side starts early by the time the camera lags behind its target, so it is close again by touchdown.
+    const depth = Math.max(0, Math.min(1, (F.dur - 250) / 450));
+    const lead = Math.min(0.25, 1.5 * tau0 / F.dur);
+    const wide = ease(Math.min(1, Math.min(u, Math.max(0, 1 - u - lead)) / 0.3)) * depth * depth * (3 - 2 * depth);
+    // mid-flight shows the whole route, but never closer than 1.5 levels (about 2.8x) out from take-off, so short hops still zoom
+    const wideZ = Math.min(fz, close - 1.5);
+    tu = pu + (bu - pu) * wide; tv = pv + (bv - pv) * wide; tz = close + (wideZ - close) * wide;
   }
-  // quick for short sectors, slower to start when easing back after you let go
-  const tau = Math.max(60, Math.min(260, F.dur * 0.14)) + Math.max(0, 400 - (now - E.idleUntil));
+  // slower to start when easing back after you let go
+  const tau = tau0 + Math.max(0, 400 - (now - E.idleUntil));
   const al = 1 - Math.exp(-dt / tau);
   camTo(E, cu + (tu - cu) * al, cv + (tv - cv) * al, z + (tz - z) * al);
 }
@@ -340,7 +354,7 @@ function frame(E, now) {
   if (E.pl && now >= E.pl.end) {
     if (E.pl.next > E.sectors.length) stopPlay(E);
     else {
-      const i = E.pl.next++, dur = sectorMs(E);
+      const i = E.pl.next++, dur = slotMs(E.lenMax, E.speed, E.sectors[i - 1]);
       E.pl.end = now + dur;
       fire(E, E.sectors[i - 1], now, dur);
       setCut(E, i);
@@ -399,7 +413,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   const [scope, setScope] = useState(() => { const s = store.get("elb_map_scope", "month"); return SCOPES.includes(s) ? s : "month"; });
   const [rangeFrom, setRangeFrom] = useState(""), [rangeTo, setRangeTo] = useState("");   // "" = the default: first flight to today
   const [exportOpen, setExportOpen] = useState(false);
-  const [speed, setSpeed] = useState(() => { const s = Number(store.get("elb_map_speed", "0.5")); return s >= SPEED_MIN && s <= SPEED_MAX ? s : 0.5; });
+  const [speed, setSpeed] = useState(() => { const s = Number(store.get("elb_map_speed", "1")); return s >= SPEED_MIN && s <= SPEED_MAX ? s : 1; });
   // "cruise" (Cinematic) or "close" (Chase). Before it lived here it was a Settings choice (legacyFollow): "zoom" was Close, the rest become Cruise.
   const [followMode, setFollowMode] = useState(() => { const m = store.get("elb_map_follow", ""); return m === "close" || m === "cruise" ? m : legacyFollow === "zoom" ? "close" : "cruise"; });
   const [follow, setFollow] = useState(false);
@@ -418,6 +432,8 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
     return { sectors, skipped, scene: buildScene(sectors) };
   }, [data, from, to]);
 
+  const lenMax = useMemo(() => Math.max(...sectors.map(s => s.route.len), 1e-6), [sectors]);   // the longest route sets the top of the time curve
+
   // A new period starts with everything on the map and nothing selected.
   const [period, setPeriod] = useState(sectors);
   const [cut, setCutState] = useState(sectors.length);
@@ -432,11 +448,11 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   // What the engine reads: always the latest props and state.
   useLayoutEffect(() => {
     const E = R.current;
-    E.sectors = sectors; E.scene = scene; E.cut = cut; E.speed = speed; E.follow = follow; E.followStyle = followMode;
+    E.sectors = sectors; E.lenMax = lenMax; E.scene = scene; E.cut = cut; E.speed = speed; E.follow = follow; E.followStyle = followMode;
     E.sel = selected; E.colors = colors; E.isLight = isLight; E.animate = animate;
     E.arrColor = ROUTE_COLOR_ARR[isLight ? "light" : "dark"]; E.flyColor = isLight ? "#f59e0b" : "#ffe27a";
     E.ui = { setCut: setCutState, setPlaying };
-  }, [sectors, scene, cut, speed, follow, followMode, selected, colors, isLight, animate]);
+  }, [sectors, lenMax, scene, cut, speed, follow, followMode, selected, colors, isLight, animate]);
 
   // The map, once.
   useEffect(() => {
@@ -554,7 +570,13 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
 
   const rangeBar = useExitAnim(scope === "range");   // keeps the FROM/TO bar on screen while it slides out
   const changeScope = s => { setScope(s); store.set("elb_map_scope", s); };
-  const avail = playing ? sectorMs({ sectors, speed }) : Infinity;
+  const avail = playing && cut > 0 ? slotMs(lenMax, speed, sectors[cut - 1]) : Infinity;
+  // Time left: while playing, the rest of the sector in the air plus every one after it; idle, from where Play would start
+  const getRemain = () => {
+    const E = R.current;
+    if (E.pl) return remainMs(sectors, speed, lenMax, E.pl.next - 1, Math.max(0, E.pl.end - performance.now()));
+    return remainMs(sectors, speed, lenMax, cut >= sectors.length ? 0 : cut);
+  };
   const dmy = iso => iso.split("-").reverse().join("/");
   const period_ = scope === "range" ? `${dmy(from)} to ${dmy(to)}` : scope === "year" ? String(year) : `${MONTHS[monthIdx]} ${year}`;
 
@@ -606,7 +628,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
         )}
       </div>
       <MapTimeline
-        sectors={sectors} cut={cut} playing={playing} speed={speed} follow={follow} followMode={followMode} scope={scope} avail={avail}
+        sectors={sectors} cut={cut} playing={playing} speed={speed} follow={follow} followMode={followMode} scope={scope} avail={avail} getRemain={getRemain}
         onExport={() => setExportOpen(true)}
         onPlay={() => (R.current.pl ? stopPlay(R.current) : startPlay(R.current))}
         onSpeed={n => { setSpeed(n); store.set("elb_map_speed", String(n)); }}

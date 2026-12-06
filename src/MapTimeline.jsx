@@ -72,6 +72,24 @@ function RouteReadout({ sector, avail }) {
   return <span ref={ref} className="mv-route" aria-live="polite" />;
 }
 
+// Time left to play, as a countdown: m:ss (h:mm:ss from an hour). Rounded up, so it never reads 0:00 while the last sector is still flying.
+function clock(ms) {
+  const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return h ? `${h}:${pad2(m)}:${pad2(s % 60)}` : `${m}:${pad2(s % 60)}`;
+}
+// Idle it shows what Play would run from here; while playing it counts down once a second.
+function Eta({ getRemain, playing }) {
+  const [txt, setTxt] = useState(() => clock(getRemain()));
+  useEffect(() => {
+    const tick = () => setTxt(clock(getRemain()));
+    tick();
+    if (!playing) return;
+    const id = setInterval(tick, 200);
+    return () => clearInterval(id);
+  }, [getRemain, playing]);
+  return <span className="mv-eta" role="timer" aria-label={`Time left ${txt}`}>{txt}</span>;
+}
+
 // Playback speed runs from 0.25x to 2x on a log scale, so the notches (0.25, 0.5, 1, 2) sit evenly apart and any speed between them can be picked.
 export const SPEED_MIN = 0.25, SPEED_MAX = 2;
 const SPEED_NOTCHES = [0.25, 0.5, 1, 2];
@@ -136,7 +154,7 @@ function FollowPop({ open, mode, onMode }) {
   );
 }
 
-export default function MapTimeline({ sectors, cut, playing, speed, follow, followMode, scope, avail, onExport, onPlay, onSpeed, onFollow, onFollowMode, onScrub }) {
+export default function MapTimeline({ sectors, cut, playing, speed, follow, followMode, scope, avail, getRemain, onExport, onPlay, onSpeed, onFollow, onFollowMode, onScrub }) {
   const total = sectors.length;
   const [open, setOpen] = useState(null);   // which panel is up: "speed", "follow" or none
   const [hov, setHov] = useState(null);      // the sector under the pointer on the rail
@@ -238,6 +256,7 @@ export default function MapTimeline({ sectors, cut, playing, speed, follow, foll
       <div className="mv-info">
         <Flap text={date} />
         <RouteReadout sector={cur} avail={avail} />
+        <Eta getRemain={getRemain} playing={playing} />
       </div>
     </div>
   );
