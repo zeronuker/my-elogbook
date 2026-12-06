@@ -1037,7 +1037,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
       if (existingTypes.size > 0 && !existingTypes.has(normalized)) {
         const confirmed = await showConfirm(
           `Add aircraft type "${normalized}"?`,
-          `This is a new aircraft type not found in your logbook. Adding it creates a separate recency tracker for takeoff & landing recency and autoland recency. Flights logged on other types will not count toward this type's currency.`
+          `No flight in your logbook uses this type yet. A new type gets its own takeoff and landing recency and autoland recency, and flights on other types don't count toward it.`
         );
         if (!confirmed) return;
       }
@@ -1315,7 +1315,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   // Offline chip — inline in the icon row on desktop/tablet, below the sync chips on phone
   const offlineChip = !isOnline && (
     <span style={{ fontSize: 11, color: "var(--cb-warn)", letterSpacing: "0.1em", fontWeight: 700, background: "color-mix(in srgb, var(--cb-warn) 10%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-warn) 30%, transparent)", borderRadius: 4, padding: "2px 8px" }}>
-      ✈ OFFLINE
+      OFFLINE
     </span>
   );
 
@@ -1332,7 +1332,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
       <button
         onClick={syncData}
         disabled={syncStatus === "syncing" || !isOnline}
-        title={!isOnline ? "Offline — connect to sync" : syncStatus === "syncing" ? "Syncing…" : "Sync to cloud"}
+        title={!isOnline ? "Offline. Connect to sync." : syncStatus === "syncing" ? "Syncing…" : "Sync to cloud"}
         style={{
           ...iconBtnStyle,
           color: !isOnline ? "var(--cb-ink-dim)" : syncStatus === "synced" ? "var(--cb-ok)" : syncStatus === "error" ? "var(--cb-danger)" : syncStatus === "syncing" ? "var(--cb-warn)" : "var(--cb-accent)",
@@ -1877,8 +1877,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
             {/* Header */}
             <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
               <div>
-                <div style={{ fontSize: "var(--elb-hint-sz)", letterSpacing: "0.16em", color: "var(--cb-danger)", marginBottom: 5 }}>SAVE ERROR</div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: "var(--cb-ink, #e8ecf5)", letterSpacing: "0.07em" }}>SAVE FAILED</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: "var(--cb-danger)", letterSpacing: "0.07em" }}>SAVE FAILED</div>
               </div>
               <button className="elb-dlgbtn"
                 onClick={() => { setSaveStatus("idle"); setSaveError(""); }}
@@ -1895,7 +1894,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
             <div style={{ height: 1, background: "color-mix(in srgb, var(--cb-danger) 20%, transparent)", marginBottom: 14 }} />
             {/* Message */}
             <div style={{ fontSize: 13, color: "var(--cb-ink-2, #b8c0d4)", lineHeight: 1.7, marginBottom: 14 }}>
-              We couldn't save to the cloud. Your changes are safe on this device. Use Retry to try again.
+              Saving to this device failed. Free up storage if you can, then tap Retry.
               {saveErrorExit.payload && (
                 <div style={{ marginTop: 8, fontSize: 11, color: "var(--cb-ink-dim, #7c87a3)", fontFamily: "var(--elb-font, 'Courier New', monospace)", letterSpacing: "0.05em" }}>
                   {saveErrorExit.payload}
@@ -1967,9 +1966,6 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
           <ChamferFrame className={"elb-pop" + closingCls(confirmExit)} pad="24px 24px 20px" style={{
             width: "100%", maxWidth: 420,
           }}>
-            <div style={{ fontSize: "var(--elb-th-sz)", letterSpacing: "0.1em", color: "var(--elb-acc, #3FE0C5)", marginBottom: 8 }}>
-              CONFIRM ACTION
-            </div>
             <div style={{ fontSize: "var(--elb-td-sz)", fontWeight: 700, color: "var(--elb-txt, #e8ecf5)", marginBottom: 12, letterSpacing: "0.04em" }}>
               {confirmExit.payload?.title}
             </div>
@@ -2116,7 +2112,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
           <div className="elb-mig" style={{ color: "var(--elb-acc, #3FE0C5)" }}>
             <DrawnLoader art="sync" className="elb-mig-art" />
             <div className="elb-mig-title">MIGRATING YOUR DATA</div>
-            <div className="elb-mig-sub">One-time setup · Your logbook is moving to local storage</div>
+            <div className="elb-mig-sub">One-time setup. Copying your logbook to this device.</div>
             <div className="elb-mig-bar">
               {[0, 1, 2].map(i => <div key={i} className={"elb-mig-seg" + (i < migStep ? " done" : i === migStep ? " on" : "")} />)}
             </div>
@@ -2129,7 +2125,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
                 <li key={i} className={i < migStep ? "done" : i === migStep ? "on" : ""}><span className="elb-mig-gl" />{label}</li>
               ))}
             </ul>
-            <div className="elb-mig-fin">{migStep >= 3 ? "✓ ALL SET · OPENING YOUR LOGBOOK" : ""}</div>
+            <div className="elb-mig-fin">{migStep >= 3 ? "OPENING YOUR LOGBOOK" : ""}</div>
           </div>
         </div>
       )}

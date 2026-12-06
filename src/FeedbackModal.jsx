@@ -270,7 +270,7 @@ export default function FeedbackModal({ open, onClose, type: initialType = "bug"
       // Secondary write → Google Form (fire-and-forget, no-cors)
       submitToGoogleForm({
         type:    typeLabel,
-        subject: `${typeLabel} — ${APP_VERSION}`,
+        subject: `${typeLabel} ${APP_VERSION}`,
         message: fullMessage,
         version: APP_VERSION,
         email:   user?.email || "",
@@ -286,7 +286,7 @@ export default function FeedbackModal({ open, onClose, type: initialType = "bug"
     }
   };
 
-  const typeLabel = type === "bug" ? "Bug Report" : "Feature Request";
+  const typeLabel = type === "bug" ? "Bug Report" : type === "feature" ? "Feature Request" : "General Feedback";
 
   return (
     <>
@@ -306,10 +306,10 @@ export default function FeedbackModal({ open, onClose, type: initialType = "bug"
           {submitted ? (
             /* SUCCESS STATE */
             <div className="fb-success elb-fade">
-              <span className="fb-success-icon">{type === "bug" ? "🐛" : type === "feature" ? "💡" : "✉"}</span>
+              <span className="fb-success-icon">✓</span>
               <div className="fb-success-title">Thank you!</div>
               <div className="fb-success-sub">
-                Your {type === "bug" ? "bug report" : type === "feature" ? "feature request" : "message"} has been received.<br />
+                We got your {type === "bug" ? "bug report" : type === "feature" ? "feature request" : "message"}.<br />
                 We read every submission and will get back to you if we need more.
               </div>
               <button className="fb-btn fb-btn-submit" style={{ marginTop: 8 }} onClick={handleClose}>
@@ -329,21 +329,20 @@ export default function FeedbackModal({ open, onClose, type: initialType = "bug"
                       className={`fb-type-btn ${type === "bug" ? "active" : ""}`}
                       onClick={() => setType("bug")}
                     >
-                      <span style={{ fontSize: 14 }}>🐛</span> Bug Report
+                      Bug Report
                     </button>
                     <button
                       className={`fb-type-btn ${type === "feature" ? "active" : ""}`}
                       onClick={() => setType("feature")}
                       style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}
                     >
-                      <span style={{ fontSize: 14 }}>💡</span>
                       <span style={{ whiteSpace: "nowrap" }}>Feature Request</span>
                     </button>
                     <button
                       className={`fb-type-btn ${type === "general" ? "active" : ""}`}
                       onClick={() => setType("general")}
                     >
-                      <span style={{ fontSize: 14 }}>🛰️</span> General
+                      General
                     </button>
                   </div>
                 </div>

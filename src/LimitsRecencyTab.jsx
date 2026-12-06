@@ -45,9 +45,9 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
     { key: "ft12m", label: "ANY 12 MONTHS (END OF PREV MONTH)", used: ft12mMins,   max: 900 * 60, popupId: "ftl-12m" },
   ];
   const dutyLimits = [
-    { key: "duty7d",  label: "DUTY — ANY 7 CONSECUTIVE DAYS",  used: duty7dMins,  max:  55 * 60, popupId: "duty-7d"  },
-    { key: "duty14d", label: "DUTY — ANY 14 CONSECUTIVE DAYS", used: duty14dMins, max:  95 * 60, popupId: "duty-14d" },
-    { key: "duty28d", label: "DUTY — ANY 28 CONSECUTIVE DAYS", used: duty28dMins, max: 190 * 60, popupId: "duty-28d" },
+    { key: "duty7d",  label: "DUTY · ANY 7 CONSECUTIVE DAYS",  used: duty7dMins,  max:  55 * 60, popupId: "duty-7d"  },
+    { key: "duty14d", label: "DUTY · ANY 14 CONSECUTIVE DAYS", used: duty14dMins, max:  95 * 60, popupId: "duty-14d" },
+    { key: "duty28d", label: "DUTY · ANY 28 CONSECUTIVE DAYS", used: duty28dMins, max: 190 * 60, popupId: "duty-28d" },
   ];
 
   const allComputedLimits = [...ftlLimits, ...dutyLimits].map(l => ({
@@ -61,9 +61,9 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
                   : "green";
 
   const bannerMessages = {
-    green:  { icon: "✅", label: "WITHIN LIMITS",                  text: "Flight time and cumulative duty are below 80% of every CAD 1901 limit, based on your logbook entries." },
-    yellow: { icon: "⚠️", label: "APPROACHING LIMIT",              text: "One or more limits are at 80% or more of the CAD 1901 maximum. Check the cards below before accepting further duty." },
-    red:    { icon: "🚨", label: "LIMIT REACHED OR EXCEEDED",      text: "One or more CAD 1901 limits are at 100% or more, based on your logbook entries. Verify your hours before further duty and notify your Chief Pilot and CAAM." },
+    green:  { label: "WITHIN LIMITS",                  text: "Flight time and cumulative duty are below 80% of every CAD 1901 limit, based on your logbook entries." },
+    yellow: { label: "APPROACHING LIMIT",              text: "At least one limit is at 80% or more of its CAD 1901 maximum. Check them before accepting further duty." },
+    red:    { label: "LIMIT REACHED OR EXCEEDED",      text: "At least one CAD 1901 limit is at 100% or more, based on your logbook entries. Check your hours before any further duty and tell your Chief Pilot and CAAM." },
   };
   const bannerInfo = bannerMessages[bannerCls];
 
@@ -191,8 +191,8 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
     const c      = FTL_COLOR[status];
     const remaining = l.max - l.used;
     const remStr = remaining >= 0
-      ? `${status === "green" ? "✓" : "⚠"} ${toHHMM(remaining) || "00:00"} REMAINING`
-      : `🚨 ${toHHMM(-remaining)} OVER LIMIT`;
+      ? `${toHHMM(remaining) || "00:00"} REMAINING`
+      : `${toHHMM(-remaining)} OVER LIMIT`;
 
     return (
       <div key={l.key} className="elb-card" style={{
@@ -258,10 +258,10 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
   };
 
   // ── Section header helper ──────────────────────────────────────────────────
-  const SectionHeader = ({ icon, title, popupId }) => (
+  const SectionHeader = ({ title, popupId }) => (
     <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, marginTop: 20 }}>
       <div style={{ fontSize: "var(--elb-th-sz)", letterSpacing: "0.18em", color: "var(--elb-acc, #4fc3f7)", minWidth: 0, textAlign: "left" }}>
-        {icon} {title}
+        {title}
       </div>
       <div style={{ flex: 1, height: 1, background: "var(--elb-border2, #1a3050)" }} />
       {popupId && (
@@ -317,7 +317,6 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
         border: `1px solid ${FTL_BORDER[bannerCls]}`,
         borderLeft: `3px solid ${FTL_COLOR[bannerCls]}`,
       }}>
-        <div style={{ fontSize: 18, flexShrink: 0, paddingTop: 1 }}>{bannerInfo.icon}</div>
         <div style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
           <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.1em", color: FTL_COLOR[bannerCls], textAlign: "left" }}>
             {bannerInfo.label}
@@ -332,13 +331,13 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
       </div>
 
       {/* ── FLIGHT TIME LIMITS — Para 2.18 ── */}
-      <SectionHeader icon="✈" title="FLIGHT TIME LIMITS — CAD 1901 PARA 2.18" />
+      <SectionHeader title="FLIGHT TIME LIMITS · CAD 1901 PARA 2.18" />
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
         {ftlLimits.map(l => renderLimitCard({ ...l, rawPct: l.max ? (l.used / l.max) * 100 : 0, status: ftlCls(l.max ? (l.used / l.max) * 100 : 0) }))}
       </div>
 
       {/* ── CUMULATIVE DUTY — Para 2.19.1 ── */}
-      <SectionHeader icon="📊" title="CUMULATIVE DUTY HOURS — CAD 1901 PARA 2.19.1" />
+      <SectionHeader title="CUMULATIVE DUTY HOURS · CAD 1901 PARA 2.19.1" />
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
         {dutyLimits.map(l => renderLimitCard({ ...l, rawPct: l.max ? (l.used / l.max) * 100 : 0, status: ftlCls(l.max ? (l.used / l.max) * 100 : 0) }))}
       </div>
@@ -347,14 +346,14 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
 
       {subTab === "recency" && (<>
       {/* ── TAKEOFF & LANDING RECENCY ── */}
-      <SectionHeader icon="🛬" title="TAKEOFF & LANDING RECENCY — 3 WITHIN 90 DAYS" popupId="rec-tol" />
+      <SectionHeader title="TAKEOFF & LANDING RECENCY · 3 WITHIN 90 DAYS" popupId="rec-tol" />
 
       {/* Explanation note */}
       <div style={{
         fontSize: "var(--elb-hint-sz)", color: "var(--cb-ink-dim)", lineHeight: 1.7, letterSpacing: "0.03em",
         marginBottom: 16, borderLeft: "2px solid var(--cb-line-2)", paddingLeft: 8, textAlign: "justify",
       }}>
-        Each sector with <span style={{ color: "var(--cb-accent)" }}>PILOT FLYING ✓</span> counts as 1 takeoff and 1 landing.
+        Each sector marked <span style={{ color: "var(--cb-accent)" }}>PILOT FLYING</span> counts as 1 takeoff and 1 landing.
       </div>
 
       {/* Recency grid for all aircraft types */}
@@ -395,7 +394,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
                       background: "color-mix(in srgb, var(--cb-accent) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-accent) 30%, transparent)", color: "var(--cb-accent)",
                     }}>{type}</div>
                     <div style={{ fontSize: "var(--elb-desc-sz)", color: "var(--elb-txt-muted, #4a6a8a)", letterSpacing: "0.08em" }}>
-                      TAKEOFF &amp; LANDING RECENCY · LAST 90 DAYS · MINIMUM 3 EACH
+                      LAST 90 DAYS · MINIMUM 3 EACH
                     </div>
                   </div>
                   <div style={{
@@ -427,7 +426,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
                         </div>
                         <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--cb-ink-dim)", marginTop: 3 }}>REQ: 3 IN 90 DAYS</div>
                         <div style={{ fontSize: "var(--elb-hint-sz)", fontWeight: 700, letterSpacing: "0.08em", color: c, marginTop: 5 }}>
-                          {ok ? "✓ CURRENT" : "✗ NOT CURRENT"}
+                          {ok ? "CURRENT" : "NOT CURRENT"}
                         </div>
                         {ok && expiryStr && (
                           <div style={{ fontSize: "var(--elb-hint-sz)", color: daysLeft !== null && daysLeft <= 14 ? "var(--cb-warn)" : "var(--cb-ink-dim)", marginTop: 3 }}>
@@ -458,7 +457,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
       )}
 
       {/* ── LVO / AUTOLAND CURRENCY — reference only, tied to PPC/LVO checks (CAGM 6008(III) para 4.6) ── */}
-      <SectionHeader icon="🎯" title="LVO / AUTOLAND CURRENCY — CAGM 6008(III)" popupId="rec-autoland" />
+      <SectionHeader title="LVO / AUTOLAND CURRENCY · CAGM 6008(III)" popupId="rec-autoland" />
       <div className="elb-card" style={{
         background: "var(--elb-bg2, #0d1520)", border: "1px solid var(--cb-line, rgba(255,255,255,0.07))",
         borderLeft: "3px solid #a855f7", borderRadius: 4, padding: 16,
@@ -516,10 +515,10 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
             padding: "12px 16px",
           }}>
             <div style={{ fontSize: "var(--elb-desc-sz)", color: "var(--cb-warn)", fontWeight: 700, letterSpacing: "0.1em", marginBottom: 6 }}>
-              ⏳ NO AUTOLAND ENTRIES FOUND
+              NO AUTOLANDS LOGGED
             </div>
             <div style={{ fontSize: "var(--elb-desc-sz)", color: "var(--elb-txt-muted, #4a6a8a)", lineHeight: 1.8, letterSpacing: "0.03em" }}>
-              Check the <span style={{ color: "var(--cb-accent)" }}>AUTOLAND checkbox</span> in the remarks window when logging autoland landings.
+              Tick <span style={{ color: "var(--cb-accent)" }}>AUTOLAND</span> in the remarks window when you log an autoland.
             </div>
           </div>
         )}
@@ -535,11 +534,10 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
         fontSize: "var(--elb-hint-sz)", color: "var(--elb-txt-muted, #4a6a8a)", letterSpacing: "0.04em", lineHeight: 1.7,
         textAlign: "justify",
       }}>
-        <span style={{ color: "var(--cb-accent)" }}>⚠ DISCLAIMER:</span> The information displayed is for{" "}
-        <span style={{ color: "var(--cb-accent)" }}>references only</span> and is solely based on logbook data.
-        Compliance with <span style={{ color: "var(--cb-accent)" }}>CAD 1901</span>,{" "}
+        For reference only. These figures come from your logbook entries alone.
+        You remain responsible for complying with <span style={{ color: "var(--cb-accent)" }}>CAD 1901</span>,{" "}
         <span style={{ color: "var(--cb-accent)" }}>CAD 6 Part 1</span> and{" "}
-        <span style={{ color: "var(--cb-accent)" }}>MCAR 2016 Regulations 69 &amp; 74</span> remains the users responsibility.
+        <span style={{ color: "var(--cb-accent)" }}>MCAR 2016 Regulations 69 &amp; 74</span>.
       </div>
 
     </div>

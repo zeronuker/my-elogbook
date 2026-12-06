@@ -208,7 +208,7 @@ export default function LogbookTab({
                 <th
                   key={key}
                   onClick={() => toggleAutoCalcReveal(key)}
-                  title="Empty this month — click to reveal"
+                  title="Empty this month. Click to reveal."
                   style={{
                     ...thSubStyle,
                     width: 18, minWidth: 18, maxWidth: 18, padding: "6px 0",
@@ -225,7 +225,7 @@ export default function LogbookTab({
               <th
                 key={key}
                 onClick={isRevealed ? () => toggleAutoCalcReveal(key) : undefined}
-                title={isRevealed ? "Empty this month — click to hide again" : undefined}
+                title={isRevealed ? "Empty this month. Click to hide again." : undefined}
                 style={{
                   ...thSubStyle,
                   color,
@@ -361,7 +361,7 @@ export default function LogbookTab({
                       setExpandedRowIdx(prev => prev === rowIdx ? null : rowIdx);
                       setConfirmDeleteRowIdx(null);
                     }}
-                    title={dutyLogMatch?.uncertain ? "Duty Log link uncertain — STD/STA doesn't line up, verify sector" : (isExpanded ? "Close" : "Remarks / autoland / delete")}
+                    title={dutyLogMatch?.uncertain ? "Duty Log link uncertain. STD/STA don't line up, so verify the sector." : (isExpanded ? "Close" : "Remarks / autoland / delete")}
                     style={{
                       width: "100%", minHeight: 30, background: "transparent", border: "none",
                       cursor: "pointer", color: "var(--cb-ink-dim)", fontSize: 18, fontWeight: 700,
@@ -408,7 +408,7 @@ export default function LogbookTab({
                       skipAutoCalc = true;
                       cells.push(
                         <td key="hoc-warning" colSpan={autoCalcVisibleCount} style={{ ...tdStyle, background: "rgba(249,115,22,0.06)", borderLeft: "2px solid rgba(249,115,22,0.4)", textAlign: "center", color: "#f97316", fontSize: 11, fontStyle: "italic", letterSpacing: "0.05em", padding: "6px 10px", whiteSpace: "nowrap" }}>
-                          ⚠ HOLDER OPERATING CAPACITY required to auto calculate
+                          Set Holder Operating Capacity to calculate these times
                         </td>
                       );
                       continue;
@@ -418,7 +418,7 @@ export default function LogbookTab({
                       skipAutoCalc = true;
                       cells.push(
                         <td key="long-flight-warning" className="elb-fade" colSpan={autoCalcVisibleCount} style={{ ...tdStyle, background: "color-mix(in srgb, var(--cb-warn) 6%, transparent)", borderLeft: "2px solid color-mix(in srgb, var(--cb-warn) 40%, transparent)", textAlign: "center", color: "var(--cb-warn)", fontSize: 11, letterSpacing: "0.05em", padding: "4px 10px", whiteSpace: "nowrap" }}>
-                          ⚠ {toHHMM(rawFlightMins)} BLOCK TIME — IS THIS CORRECT?
+                          {toHHMM(rawFlightMins)} block time. Is this correct?
                           <button
                             onClick={() => setConfirmedLongFlights(prev => new Set([...prev, row.id]))}
                             style={{ marginLeft: 10, padding: "1px 8px", fontSize: 10, letterSpacing: "0.06em", background: "color-mix(in srgb, var(--cb-warn) 15%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-warn) 50%, transparent)", color: "var(--cb-warn)", borderRadius: 4, cursor: "pointer", fontFamily: "inherit", fontStyle: "normal" }}
@@ -647,9 +647,9 @@ export default function LogbookTab({
                                       letterSpacing: "0.06em", padding: "7px 12px", borderRadius: 4, cursor: "pointer",
                                       marginBottom: 4,
                                     }}
-                                  >⧉ DUPLICATE PREVIOUS ROW</button>
+                                  >DUPLICATE PREVIOUS ROW</button>
                                   <div style={{ fontSize: 10.5, color: "var(--cb-ink-dim)", margin: "0 0 12px" }}>
-                                    Pulls date, type, registration, captain &amp; cap from the row above; departure = its arrival.
+                                    Copies date, type, registration, captain and capacity from the row above, and sets departure to that row's arrival.
                                   </div>
                                 </>
                               )}
@@ -733,7 +733,7 @@ export default function LogbookTab({
                                     {dutyLogMatch.uncertain && (
                                       <div style={{ marginTop: 10, padding: "8px 10px", background: "color-mix(in srgb, var(--cb-warn) 6%, transparent)", border: "1px dashed color-mix(in srgb, var(--cb-warn) 40%, transparent)", borderRadius: 4, fontSize: 10.5, color: "var(--cb-warn)", lineHeight: 1.5, display: "flex", gap: 8, alignItems: "flex-start" }}>
                                         <span style={{ flexShrink: 0, lineHeight: 1.1, fontSize: 12 }}>▲</span>
-                                        <span>STD/STA mismatch — verify sector.</span>
+                                        <span>STD/STA mismatch. Verify the sector.</span>
                                       </div>
                                     )}
                                   </>
@@ -777,7 +777,7 @@ export default function LogbookTab({
                                         fontFamily: "var(--cb-font-mono)", fontSize: 10.5, letterSpacing: "0.08em",
                                         padding: "7px 12px", borderRadius: 4, cursor: "pointer", boxShadow: "var(--elb-key)",
                                       }}
-                                    >🗑 DELETE ROW</button>
+                                    >DELETE ROW</button>
                                   </div>
                                 )}
                               </div>

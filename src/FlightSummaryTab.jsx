@@ -181,8 +181,8 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
           {/* The Year in Review story shows once the year is over: from 1 Jan at 00:00 on this device. The heading becomes its play button. */}
           {selectedYear < new Date().getFullYear()
-            ? <YearInReview data={data} year={selectedYear} settings={settings} paxOf={paxOf}>{selectedYear} ANNUAL OVERVIEW — ALL MONTHS</YearInReview>
-            : <div className="yir-title">{selectedYear} ANNUAL OVERVIEW — ALL MONTHS</div>}
+            ? <YearInReview data={data} year={selectedYear} settings={settings} paxOf={paxOf}>{selectedYear} ANNUAL OVERVIEW</YearInReview>
+            : <div className="yir-title">{selectedYear} ANNUAL OVERVIEW</div>}
         </div>
         <div className="elb-tablewrap" style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 800 }}>

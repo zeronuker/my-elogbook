@@ -49,7 +49,7 @@ function Note({ children }) {
       borderLeft: `3px solid ${A}`, borderRadius: 4,
       padding: "10px 14px", fontSize: 12, color: "var(--cb-ink)",
       margin: "14px 0", lineHeight: 1.7, fontFamily: F,
-    }}>⚠ {children}</div>
+    }}>{children}</div>
   );
 }
 
@@ -60,7 +60,7 @@ function Tip({ children }) {
       borderLeft: "3px solid var(--cb-accent)", borderRadius: 4,
       padding: "10px 14px", fontSize: 12, color: "var(--cb-ink)",
       margin: "14px 0", lineHeight: 1.7, fontFamily: F,
-    }}>💡 {children}</div>
+    }}>{children}</div>
   );
 }
 
@@ -381,7 +381,7 @@ function HOCMockup() {
   ];
   return (
     <div style={{ margin: "14px 0 20px", background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "14px 16px" }}>
-      <div style={{ fontSize: 9, letterSpacing: "0.16em", color: DIM, fontFamily: F, marginBottom: 12 }}>HOLDER OPERATING CAPACITY — OPTIONS</div>
+      <div style={{ fontSize: 9, letterSpacing: "0.16em", color: DIM, fontFamily: F, marginBottom: 12 }}>HOLDER OPERATING CAPACITY</div>
       {opts.map(o => (
         <div key={o.label} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
           <span style={{ background: o.bg, border: `1px solid ${o.bdr}`, color: o.color, borderRadius: 4, padding: "3px 8px", fontSize: 10, fontFamily: F, fontWeight: 700, minWidth: 56, textAlign: "center" }}>{o.label}</span>
@@ -477,8 +477,8 @@ function DayNightSettingMockup() {
     <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "16px 20px", margin: "14px auto 20px", maxWidth: 400 }}>
       <div style={{ fontSize: 9, letterSpacing: "0.12em", color: DIM, marginBottom: 12, fontFamily: F }}>SETTINGS → LOGBOOK · DAY/NIGHT METHOD</div>
       {[
-        { label: "Fixed bands",  desc: "Night: 11:30 – 23:30 UTC. Simple, consistent.", selected: false },
-        { label: "Dynamic",      desc: "Sun below −6° along the great-circle route. Most accurate.", selected: true },
+        { label: "Fixed bands",  desc: "Night: 11:30 to 23:30 UTC.", selected: false },
+        { label: "Dynamic",      desc: "Sun below −6° along the great-circle route.", selected: true },
       ].map(opt => (
         <div key={opt.label} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 12px", background: opt.selected ? "color-mix(in srgb, var(--cb-accent) 6%, transparent)" : BG2, border: `1px solid ${opt.selected ? A : BDR}`, borderRadius: 4, marginBottom: 8 }}>
           <div style={{ width: 13, height: 13, borderRadius: "50%", border: `2px solid ${opt.selected ? A : DIM}`, background: opt.selected ? A : "transparent", flexShrink: 0, marginTop: 2 }} />
@@ -531,11 +531,11 @@ function SyncStatusMockup() {
     { label: "SYNCING",       color: "var(--cb-ink-dim)", desc: "Upload in progress" },
     { label: "✓ UPDATED",     color: "var(--cb-ok)", desc: "Cloud and Duty Log both done" },
     { label: "✗ FAILED",      color: "var(--cb-danger)", desc: "Tap to retry" },
-    { label: "✈ OFFLINE",     color: "var(--cb-warn)", desc: "No network — local only" },
+    { label: "OFFLINE",     color: "var(--cb-warn)", desc: "No network, local only" },
   ];
   return (
     <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "16px 20px", margin: "14px 0 20px" }}>
-      <div style={{ fontSize: 9, letterSpacing: "0.14em", color: DIM, fontFamily: F, marginBottom: 12 }}>SYNC STATUS STATES</div>
+      <div style={{ fontSize: 9, letterSpacing: "0.14em", color: DIM, fontFamily: F, marginBottom: 12 }}>SYNC STATUS</div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         {states.map(s => (
           <div key={s.label} style={{ display: "flex", alignItems: "center", gap: 8, background: BG2, border: `1px solid ${BDR}`, borderRadius: 4, padding: "8px 10px" }}>
@@ -554,7 +554,7 @@ function SyncStatusMockup() {
 function SyncConflictMockup() {
   return (
     <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "18px 20px", margin: "14px auto 20px", maxWidth: 380 }}>
-      <div style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--cb-warn)", fontWeight: 700, marginBottom: 6, fontFamily: F }}>⚠ SYNC CONFLICT DETECTED</div>
+      <div style={{ fontSize: 10, letterSpacing: "0.14em", color: "var(--cb-warn)", fontWeight: 700, marginBottom: 6, fontFamily: F }}>SYNC CONFLICT</div>
       <div style={{ fontSize: 11, color: MUT, fontFamily: F, marginBottom: 14, lineHeight: 1.6 }}>Your local data and cloud data differ. Choose which version to keep.</div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
         {[
@@ -601,13 +601,12 @@ function ExportModalMockup({ format = "xlsx" }) {
     <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, overflow: "hidden", margin: "14px auto 20px", maxWidth: 380 }}>
       <div style={{ background: BG2, borderBottom: `1px solid ${BDR}`, padding: "10px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div>
-          <div style={{ fontSize: 8, color: DIM, fontFamily: F, letterSpacing: "0.1em", marginBottom: 2 }}>DATA MANAGEMENT</div>
-          <div style={{ fontSize: 11, color: A, letterSpacing: "0.14em", fontFamily: F, fontWeight: 700 }}>🌐 EXPORT / IMPORT</div>
+          <div style={{ fontSize: 11, color: A, letterSpacing: "0.14em", fontFamily: F, fontWeight: 700 }}>EXPORT / IMPORT</div>
         </div>
         <span style={{ color: DIM, fontSize: 14 }}>✕</span>
       </div>
       <div style={{ display: "flex", borderBottom: `1px solid ${BDR}` }}>
-        {["⬇ EXPORT", "⬆ IMPORT"].map((tab, i) => (
+        {["EXPORT", "IMPORT", "BACKUP"].map((tab, i) => (
           <div key={tab} style={{ padding: "8px 20px", fontSize: 10, fontFamily: F, letterSpacing: "0.1em", color: i === 0 ? A : DIM, borderBottom: i === 0 ? `2px solid ${A}` : "none" }}>{tab}</div>
         ))}
       </div>
@@ -620,7 +619,7 @@ function ExportModalMockup({ format = "xlsx" }) {
             <MockSeg options={["A4", "US LETTER"]} value="A4" />
             {label("ORIENTATION")}
             <MockSeg options={["LANDSCAPE", "PORTRAIT"]} value="LANDSCAPE" />
-            <MockBtn label="⬇ EXPORT PDF" primary />
+            <MockBtn label="EXPORT PDF" primary />
             <div style={{ fontSize: 10, color: DIM, fontFamily: F, letterSpacing: "0.05em", marginTop: 2, lineHeight: 1.5 }}>The PDF always covers your whole logbook, so it has no date range.</div>
           </>
         ) : (
@@ -631,7 +630,7 @@ function ExportModalMockup({ format = "xlsx" }) {
               <MockField label="FROM" value="01 JAN 2026" />
               <MockField label="TO" value="13 JUN 2026" />
             </div>
-            <MockBtn label="⬇ EXPORT EXCEL" primary />
+            <MockBtn label="EXPORT EXCEL" primary />
             <div style={{ fontSize: 10, color: DIM, fontFamily: F, letterSpacing: "0.05em", marginTop: 2, lineHeight: 1.5 }}>All flights is the default and exports every flight in your logbook. The From and To dates appear when you choose Date range.</div>
           </>
         )}
@@ -675,7 +674,7 @@ function CarryForwardMockup() {
       </div>
       {/* Logbook tab content — carry forward sub-section */}
       <div style={{ padding: "14px 16px" }}>
-        <div style={{ fontSize: 9, letterSpacing: "0.14em", color: A, fontWeight: 700, fontFamily: F, marginBottom: 12 }}>// CARRY-FORWARD HOURS · per aircraft type · prior to using this app</div>
+        <div style={{ fontSize: 9, letterSpacing: "0.14em", color: A, fontWeight: 700, fontFamily: F, marginBottom: 12 }}>CARRY-FORWARD HOURS · Hours flown before this logbook, by aircraft type</div>
         <div style={{ background: BG2, border: `1px solid ${BDR}`, borderRadius: 4, padding: "10px 12px", marginBottom: 10 }}>
           <div style={{ fontSize: 11, color: TXT, fontFamily: F, letterSpacing: "0.1em", marginBottom: 10, fontWeight: 700 }}>B737-8</div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 16px" }}>
@@ -719,7 +718,7 @@ function SettingsMockup() {
           ))}
         </div>
         <div style={{ flex: 1, padding: "12px 14px", fontSize: 9, color: DIM, fontFamily: F, letterSpacing: "0.08em", lineHeight: 1.7 }}>
-          ← Pick a tab · its settings show here.<br />Changes save as you go.
+          Pick a tab to see its settings.<br />Changes save as you go.
         </div>
       </div>
     </div>
@@ -730,8 +729,7 @@ function DangerZoneMockup() {
   return (
     <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, overflow: "hidden", margin: "14px auto 20px", maxWidth: 400 }}>
       <div style={{ background: "rgba(220,50,50,0.06)", borderBottom: "1px solid rgba(220,50,50,0.2)", padding: "10px 16px", display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ color: "var(--cb-danger)" }}>⚠</span>
-        <div style={{ fontSize: 10, color: "var(--cb-danger)", letterSpacing: "0.14em", fontFamily: F, fontWeight: 700 }}>DANGER ZONE</div>
+        <div style={{ fontSize: 10, color: "var(--cb-danger)", letterSpacing: "0.14em", fontFamily: F, fontWeight: 700 }}>ACCOUNT</div>
       </div>
       <div style={{ padding: "16px 20px" }}>
         <div style={{ fontSize: 11, color: MUT, fontFamily: F, lineHeight: 1.7, marginBottom: 14 }}>
@@ -749,7 +747,7 @@ function DangerZoneMockup() {
 
 const SECTIONS = [
   {
-    id: 1, icon: "🚀", title: "Getting Started",
+    id: 1, title: "Getting started",
     Content: () => (
       <div className="htg-content">
         <p>ClaudeBorne eLogBook needs an account so your logbook is backed up to the cloud. Sign up with your email, or use Google to get going faster.</p>
@@ -777,7 +775,7 @@ const SECTIONS = [
     ),
   },
   {
-    id: 2, icon: "📱", title: "Installing the App",
+    id: 2, title: "Installing the app",
     Content: () => (
       <div className="htg-content">
         <p>ClaudeBorne eLogBook is a Progressive Web App, so you can install it straight from your browser without an app store. Once installed, it works offline.</p>
@@ -786,7 +784,7 @@ const SECTIONS = [
           <li>Open <strong>claudeborne.my</strong> in <strong>Safari</strong></li>
           <li>Tap the <strong>Share</strong> button (box with arrow) at the bottom of the screen</li>
           <li>Scroll down and tap <strong>Add to Home Screen</strong></li>
-          <li>Tap <strong>Add</strong> — the ClaudeBorne icon appears on your home screen</li>
+          <li>Tap <strong>Add</strong>. The ClaudeBorne icon appears on your home screen</li>
         </ul>
         <IOSShareMockup />
         <h4>On Android</h4>
@@ -797,58 +795,58 @@ const SECTIONS = [
           <li>Tap <strong>Install</strong></li>
         </ul>
         <AndroidInstallMockup />
-        <Note>Install with Safari on iPhone and Chrome on Android for the best results.</Note>
+        <Note>Use Safari on iPhone and Chrome on Android.</Note>
         <HomeScreenMockup />
       </div>
     ),
   },
   {
-    id: 3, icon: "🗺️", title: "App Overview",
+    id: 3, title: "App overview",
     Content: () => (
       <div className="htg-content">
-        <p>The app has three main tabs and a toolbar. This section is a short tour of the layout.</p>
+        <p>The app has three main tabs and a toolbar.</p>
         <AppOverviewMockup />
         <h4>Main tabs</h4>
         <ul>
-          <li><strong>📋 Logbook</strong> — your month-by-month flight records. This is where you enter and edit individual sectors.</li>
-          <li><strong>📊 Flight Summary</strong> — two views: Annual Overview (hours by month for the selected year) and Grand Total (hours by aircraft type for any period). Once a year is over, the Annual Overview heading turns into a <strong>▶ Play your story</strong> button, with CLICK TO PLAY under it (from 1 January for the year before). It plays your year as a full-screen story over real space photos: your sectors, hours, distance flown (compared with laps round the Earth and a trip to the Moon and back, each with a short animation), records, most flown sectors, aircraft, and the airports and countries you flew to away from home. Swipe up or left for the next slide and down or right to go back; it moves on by itself until you take control with a swipe or tap.</li>
-          <li><strong>⏱ Compliance</strong> — real-time regulatory monitoring. Flight time limits, duty hour limits, and takeoff/landing recency per aircraft type.</li>
+          <li><strong>Logbook</strong>: your month-by-month flight records. This is where you enter and edit individual sectors.</li>
+          <li><strong>Flight Summary</strong>: has two views, Annual Overview (hours by month for the selected year) and Grand Total (hours by aircraft type for any period).</li>
+          <li><strong>Play your story</strong>: once a year is over (from 1 January for the year before), the Annual Overview heading turns into a <strong>▶ Play your story</strong> button with CLICK TO PLAY under it. It plays your year as a full-screen story over real space photos: your sectors, hours, distance flown (compared with laps round the Earth and a trip to the Moon and back, each with a short animation), records, most flown sectors, aircraft, and the airports and countries you flew to away from home. Swipe up or left for the next slide and down or right to go back. It moves on by itself until you take control with a swipe or tap.</li>
+          <li><strong>Compliance</strong>: tracks flight time limits, duty hour limits and takeoff/landing recency per aircraft type.</li>
         </ul>
         <h4>Toolbar</h4>
         <ul>
-          <li><strong>↻ Sync</strong> — upload your data to the cloud, and refresh your linked Duty Log at the same time. The status chip shows the result.</li>
-          <li><strong>🔍 Search</strong> — find any logged flight by airport, markings, captain, crew, or remarks (see Section 4).</li>
-          <li><strong>⬡ Export / Import</strong> — export your logbook to Excel or PDF, or import from a previous Excel export.</li>
-          <li><strong>⚙ Settings</strong> — profile, appearance, logbook options, and app help and updates. A badge appears if you have hidden columns.</li>
-          <li><strong>⏻ Sign Out</strong> — sign out of your account.</li>
+          <li><strong>↻ Sync</strong>: upload your data to the cloud, and refresh your linked Duty Log at the same time. The status chip shows the result.</li>
+          <li><strong>Search</strong>: find any logged flight by airport, markings, captain, crew, or remarks (see Section 4).</li>
+          <li><strong>⬡ Export / Import</strong>: export your logbook to Excel or PDF, or import from a previous Excel export.</li>
+          <li><strong>⚙ Settings</strong>: profile, appearance, logbook options, and app help and updates. A badge appears if you have hidden columns.</li>
+          <li><strong>⏻ Sign Out</strong>: sign out of your account.</li>
         </ul>
         <h4>Period selector</h4>
         <ul>
           <li>The month and year dropdowns (top right of the page header) control which month is shown in the Logbook tab</li>
           <li>The current month is selected by default on each login</li>
         </ul>
-        <Tip>The status chip below the toolbar shows what is happening: SAVING then SAVED on your device when you edit, and PENDING (amber dot) until your edits reach the cloud. Tap it for the details, or tap a red FAILED to retry. Sync is separate — it pushes saved data to the cloud.</Tip>
+        <Tip>The status chip below the toolbar shows what is happening: SAVING then SAVED on your device when you edit, and PENDING (amber dot) until your edits reach the cloud. Tap it for the details, or tap a red FAILED to retry. Sync is separate: it pushes saved data to the cloud.</Tip>
       </div>
     ),
   },
   {
-    id: 4, icon: "🔎", title: "Search",
+    id: 4, title: "Search",
     Content: () => (
       <div className="htg-content">
-        <p>The toolbar Search tool helps you find anything already in your logbook.</p>
-        <h4>Search</h4>
+        <p>Search finds any flight already in your logbook.</p>
         <ul>
-          <li>Tap <strong>🔍 Search</strong> in the toolbar</li>
-          <li>Type an airport code, markings, captain, crew name, or remarks text — results update as you type, matched across every logged flight</li>
-          <li>Results show 25 per page — use the page numbers under the list to move between pages</li>
-          <li>Use <strong>↑ / ↓</strong> to move between results (this also moves across pages), <strong>Enter</strong> to jump straight to that flight's month, <strong>Esc</strong> to close (on a phone or iPad, tap a result to jump — the keyboard hides when you scroll the list or change page)</li>
+          <li>Tap <strong>Search</strong> in the toolbar</li>
+          <li>Type an airport code, markings, captain, crew name, or remarks text. Results update as you type and cover every logged flight</li>
+          <li>Results show 25 per page. Use the page numbers under the list to move between pages</li>
+          <li>Use <strong>↑ / ↓</strong> to move between results (this also moves across pages), <strong>Enter</strong> to jump straight to that flight's month, <strong>Esc</strong> to close (on a phone or iPad, tap a result to jump. The keyboard hides when you scroll the list or change page)</li>
         </ul>
         <SearchMockup />
       </div>
     ),
   },
   {
-    id: 5, icon: "✈️", title: "The Logbook",
+    id: 5, title: "The logbook",
     Content: () => (
       <div className="htg-content">
         <p>The Logbook tab shows all flight sectors for the selected month. Each row is one sector. Tap any cell to start editing.</p>
@@ -859,7 +857,9 @@ const SECTIONS = [
           <li>The calendar is view only: each day shows its sectors as colour-coded chips on a 24 h UTC timeline, with the route listed below. A sector that lands the next day runs across both days.</li>
           <li>The total hours at the top right of a day are for the sectors that land that day.</li>
           <li>Tap a chip or route to jump to that sector in Sectors. The week can start on Monday or Sunday in Settings → Logbook.</li>
-          <li>The map shows where you flew in the selected <strong>MONTH</strong> or <strong>YEAR</strong>, or between any two dates with <strong>RANGE</strong> (set FROM and TO). Press play to fly the sectors one at a time in the order you logged them, or drag the timeline to step through them. Each bar on the timeline is one sector, and a taller bar is a longer flight (hover to see the route and time). Tap the speed button for a slider from 0.25× to 2× (any speed in between works). Tap the crosshair to make the camera follow the aircraft, and the small arrow beside it to choose the camera: Cinematic (close for take-off and landing, wide in between) or Chase (stays close on the aircraft). Tap an airport or route to list its flights, then tap one to open it in Sectors.</li>
+          <li>The map shows where you flew in the selected <strong>MONTH</strong> or <strong>YEAR</strong>, or between any two dates with <strong>RANGE</strong> (set FROM and TO). Press play to fly the sectors one at a time in the order you logged them, or drag the timeline to step through them. Each bar on the timeline is one sector, and a taller bar is a longer flight (hover to see the route and time).</li>
+          <li>Tap the speed button for a slider from 0.25× to 2×. Tap the crosshair to make the camera follow the aircraft, and the small arrow beside it to choose the camera: Cinematic (close for take-off and landing, wide in between) or Chase (stays close on the aircraft).</li>
+          <li>Tap an airport or route to list its flights, then tap one to open it in Sectors.</li>
           <li>Tap the <strong>download</strong> button next to the crosshair to export the map. Pick a FROM / TO range (it starts as the period on the map), choose Image, PDF or Interactive, optionally include stats, then tap <strong>Export</strong> to download it.</li>
         </ul>
         <h4>Adding a flight</h4>
@@ -871,32 +871,32 @@ const SECTIONS = [
         </ul>
         <h4>Column guide</h4>
         <ul>
-          <li><strong>Date</strong> — day of the month (e.g. 15)</li>
-          <li><strong>Type</strong> — aircraft type (e.g. B737-8, ATR72-600)</li>
-          <li><strong>Markings</strong> — aircraft registration (e.g. 9M-XXX)</li>
-          <li><strong>Captain</strong> — captain's name, or SELF if you were the captain</li>
-          <li><strong>H.O.C</strong> — Holder Operating Capacity: your legal role for this sector</li>
-          <li><strong>P.F.</strong> — Pilot Flying checkbox: tick if you were the handling pilot</li>
-          <li><strong>DEP / ARR</strong> — ICAO codes for departure and arrival airports</li>
-          <li><strong>STD / STA</strong> — scheduled departure and arrival in UTC. Accepts HH:MM or HHMM format — on phones, the numeric keypad opens and a colon is inserted automatically as you type (e.g. type 0830, it becomes 08:30)</li>
-          <li><strong>☀ Day / ☾ Night columns</strong> — auto-calculated; broken into P1, P1 U/S, and P2</li>
-          <li><strong>Total</strong> — auto-calculated sum of all day and night columns</li>
+          <li><strong>Date</strong>: day of the month (e.g. 15)</li>
+          <li><strong>Type</strong>: aircraft type (e.g. B737-8, ATR72-600)</li>
+          <li><strong>Markings</strong>: aircraft registration (e.g. 9M-XXX)</li>
+          <li><strong>Captain</strong>: captain's name, or SELF if you were the captain</li>
+          <li><strong>H.O.C</strong>: Holder Operating Capacity, your legal role for this sector</li>
+          <li><strong>P.F.</strong>: Pilot Flying checkbox. Tick it if you were the handling pilot</li>
+          <li><strong>DEP / ARR</strong>: ICAO codes for departure and arrival airports</li>
+          <li><strong>STD / STA</strong>: scheduled departure and arrival in UTC. Accepts HH:MM or HHMM. On phones the numeric keypad opens and a colon is inserted as you type (type 0830 and it becomes 08:30)</li>
+          <li><strong>☀ Day / ☾ Night columns</strong>: auto-calculated; broken into P1, P1 U/S, and P2</li>
+          <li><strong>Total</strong>: auto-calculated sum of all day and night columns</li>
         </ul>
         <h4>Navigating &amp; managing rows</h4>
         <ul>
           <li>Press <strong>Tab</strong> or <strong>Enter</strong> to move to the next cell</li>
-          <li>Tap the <strong>row number</strong> to open remarks &amp; the AUTOLAND checkbox — colour shows state: grey none, gold remarks, purple autoland, magenta both</li>
+          <li>Tap the <strong>row number</strong> to open remarks &amp; the AUTOLAND checkbox. The colour shows the state: grey none, gold remarks, purple autoland, magenta both</li>
           <li>Use <strong>✕</strong> on any row to delete it</li>
         </ul>
         <h4>Holder Operating Capacity (H.O.C)</h4>
         <p>Your role decides which column the flight hours go into. The badge colour changes with the selection.</p>
         <HOCMockup />
-        <Tip>You can hide columns you don't use via Settings → Appearance. Hidden columns leave a narrow stub in the header — click the stub to restore them.</Tip>
+        <Tip>You can hide columns you don't use via Settings → Appearance. Hidden columns leave a narrow stub in the header. Click the stub to restore them.</Tip>
       </div>
     ),
   },
   {
-    id: 6, icon: "💬", title: "Remarks",
+    id: 6, title: "Remarks",
     Content: () => (
       <div className="htg-content">
         <p>Each row has a remarks panel for free-text notes and autoland flagging. Tap the row number in the <strong>#</strong> column to open it. The number changes colour and gets underlined when remarks or an autoland flag are recorded.</p>
@@ -905,36 +905,36 @@ const SECTIONS = [
         <ul>
           <li>Tap the row number in the <strong>#</strong> column for the sector you want to annotate</li>
           <li>Type your notes. There's no length limit</li>
-          <li>Tick <strong>AUTOLAND</strong> if an autoland was performed on this sector</li>
+          <li>Tick <strong>AUTOLAND</strong> if you flew an autoland on this sector</li>
           <li>Tap <strong>SAVE REMARKS</strong> to confirm, or <strong>CANCEL</strong> to discard changes</li>
           <li>To delete remarks, open the panel, clear the text, untick AUTOLAND if set, then save</li>
         </ul>
         <RemarksPanelMockup />
         <h4>Row number colour states</h4>
         <ul>
-          <li><strong style={{ color: "var(--cb-ink-dim)" }}>Slate</strong> — no remarks, no autoland</li>
-          <li><strong style={{ color: "var(--cb-warn)" }}>Gold</strong> — remarks entered, no autoland</li>
-          <li><strong style={{ color: "#a855f7" }}>Purple</strong> — autoland flagged, no remarks text</li>
-          <li><strong style={{ color: "#ec4899" }}>Magenta</strong> — both remarks and autoland</li>
+          <li><strong style={{ color: "var(--cb-ink-dim)" }}>Slate</strong>: no remarks, no autoland</li>
+          <li><strong style={{ color: "var(--cb-warn)" }}>Gold</strong>: remarks entered, no autoland</li>
+          <li><strong style={{ color: "#a855f7" }}>Purple</strong>: autoland flagged, no remarks text</li>
+          <li><strong style={{ color: "#ec4899" }}>Magenta</strong>: both remarks and autoland</li>
         </ul>
-        <Tip>Tick AUTOLAND when an autoland was performed. This appears in the autoland log on the Compliance tab.</Tip>
+        <Tip>Ticked autolands appear in the autoland log on the Compliance tab.</Tip>
       </div>
     ),
   },
   {
-    id: 7, icon: "🌙", title: "Day / Night Calculation",
+    id: 7, title: "Day / night calculation",
     Content: () => (
       <div className="htg-content">
         <p>The app splits your block time into day and night from your STD, STA and airport codes, so you don't have to work it out.</p>
-        <h4>Two methods are available</h4>
+        <h4>Methods</h4>
         <ul>
-          <li><strong>Fixed bands</strong> — Night is defined as 11:30–23:30 UTC. Simple and consistent, unaffected by location or season.</li>
-          <li><strong>Dynamic</strong> — The most accurate option. Night is counted whenever the sun is below civil twilight (−6°), tracked minute by minute along the great-circle route between your DEP and ARR airports. It handles sectors that cross time zones: an eastbound sector landing into sunrise logs only the part before sunrise as night.</li>
+          <li><strong>Fixed bands</strong>: Night is 11:30 to 23:30 UTC everywhere, in every season.</li>
+          <li><strong>Dynamic</strong>: Night is counted whenever the sun is below civil twilight (−6°), tracked minute by minute along the great-circle route between your DEP and ARR airports. A sector that lands into sunrise logs only the part before sunrise as night.</li>
         </ul>
         <h4>How to change the method</h4>
         <ul>
           <li>Go to <strong>Settings → Logbook</strong></li>
-          <li>Under <strong>Day/Night Calculation</strong>, select your preferred method</li>
+          <li>Under <strong>Day / night</strong>, choose a <strong>Method</strong></li>
         </ul>
         <DayNightSettingMockup />
         <Note>Dynamic needs valid ICAO codes for both airports. If only the arrival is missing, day and night are worked out from the departure airport. If the departure is missing, that sector uses Fixed bands.</Note>
@@ -943,14 +943,14 @@ const SECTIONS = [
     ),
   },
   {
-    id: 8, icon: "☁️", title: "Cloud Sync",
+    id: 8, title: "Cloud sync",
     Content: () => (
       <div className="htg-content">
         <p>Your flights save to your device as you type. Use the Sync button to back up to the cloud and keep your devices matching.</p>
         <h4>To sync</h4>
         <ul>
           <li>When you sign in or reload, the app checks the cloud for newer data from another device. It never uploads by itself</li>
-          <li>Uploading is manual — tap the <strong>↻ Sync</strong> icon in the toolbar whenever you want to push new entries to the cloud. The chip shows PENDING until you do, even after a reload</li>
+          <li>Uploading is manual. Tap the <strong>↻ Sync</strong> icon in the toolbar whenever you want to push new entries to the cloud. The chip shows PENDING until you do, even after a reload</li>
           <li>The chip shows SYNCING, then UPDATED when both the upload and the Duty Log check worked. If one failed it shows FAILED with a green icon for what worked and a red one for what did not</li>
         </ul>
         <SyncStatusMockup />
@@ -972,7 +972,7 @@ const SECTIONS = [
     ),
   },
   {
-    id: 9, icon: "📤", title: "Export & Import",
+    id: 9, title: "Export & import",
     Content: () => (
       <div className="htg-content">
         <p>ClaudeBorne eLogBook exports your logbook to Excel (.xlsx) or to a printable PDF.</p>
@@ -985,44 +985,44 @@ const SECTIONS = [
         <ul>
           <li><strong>All flights</strong> (the default) exports every flight in your logbook</li>
           <li>To export a specific period, choose <strong>Date range</strong>, then set the <strong>From</strong> and <strong>To</strong> dates</li>
-          <li>Tap <strong>⬇ Export Excel</strong> — the .xlsx file downloads to your device</li>
+          <li>Tap <strong>Export Excel</strong>. The .xlsx file downloads to your device</li>
         </ul>
         <ExportModalMockup format="xlsx" />
         <h4>PDF</h4>
         <ul>
-          <li>Choose the <strong>Paper size</strong> (A4 or US Letter) and the <strong>Orientation</strong> (Landscape or Portrait) — it starts on A4 landscape</li>
-          <li>Tap <strong>⬇ Export PDF</strong> — the PDF always covers your whole logbook, so it has no date range</li>
+          <li>Choose the <strong>Paper size</strong> (A4 or US Letter) and the <strong>Orientation</strong> (Landscape or Portrait). It starts on A4 landscape</li>
+          <li>Tap <strong>Export PDF</strong>. The PDF always covers your whole logbook, so it has no date range</li>
         </ul>
         <ExportModalMockup format="pdf" />
         <h4>What's in the Excel file</h4>
         <ul>
-          <li><strong>Profile</strong> — your pilot details (name, licence, airline)</li>
-          <li><strong>Carry Forward</strong> — your pre-app hours by aircraft type</li>
-          <li><strong>Flights</strong> — all flight entries in the exported range</li>
-          <li><strong>Summary</strong> — monthly hour totals across all categories</li>
+          <li><strong>Profile</strong>: your pilot details (name, licence, airline)</li>
+          <li><strong>Carry Forward</strong>: your pre-app hours by aircraft type</li>
+          <li><strong>Flights</strong>: all flight entries in the exported range</li>
+          <li><strong>Summary</strong>: monthly hour totals across all categories</li>
         </ul>
         <ExcelSheetsMockup />
         <h4>What's in the PDF</h4>
         <ul>
-          <li><strong>Cover</strong> — your name, licence, operator and the dates your logbook covers</li>
-          <li><strong>Profile</strong> — your pilot details, your pre-app hours by aircraft type (carry forward), an hours summary, and a certification box to sign and date. With many aircraft types it continues on a second page</li>
-          <li><strong>One page per month</strong> — each page starts with the previous total and ends with the total for the page and the grand total. A busy month continues on the next page, and each page carries its own totals</li>
+          <li><strong>Cover</strong>: your name, licence, operator and the dates your logbook covers</li>
+          <li><strong>Profile</strong>: your pilot details, your pre-app hours by aircraft type (carry forward), an hours summary, and a certification box to sign and date. With many aircraft types it continues on a second page</li>
+          <li><strong>One page per month</strong>: each page starts with the previous total and ends with the total for the page and the grand total. A busy month continues on the next page, and each page carries its own totals</li>
           <li>On the month pages, a flight where you were pilot flying shows its capacity (P1, P2 or P1 U/S) in <strong>bold and underlined</strong>. The legend is at the foot of each page</li>
         </ul>
         <Tip>Print the PDF and sign the certification on the profile page. Long captain names and remarks shrink or wrap to fit, and are shortened with … only when they still don't fit.</Tip>
         <h4>Importing data</h4>
         <ul>
-          <li>Tap the <strong>⬆ Import</strong> tab in the same window</li>
+          <li>Tap the <strong>Import</strong> tab in the same window</li>
           <li>Select a .xlsx file previously exported from ClaudeBorne eLogBook</li>
           <li>Review the import preview (valid rows, duplicates, errors)</li>
-          <li>Tap <strong>Import</strong> to confirm — duplicate entries are skipped automatically</li>
+          <li>Tap <strong>Import</strong> to confirm. The app skips duplicate entries</li>
         </ul>
         <Note>You can only import Excel files exported from ClaudeBorne eLogBook. PDF exports are for printing and filing, and files from other logbook apps aren't supported.</Note>
       </div>
     ),
   },
   {
-    id: 10, icon: "📊", title: "Carry Forward Hours",
+    id: 10, title: "Carry forward hours",
     Content: () => (
       <div className="htg-content">
         <p>Carry forward hours are the flight hours you logged before you started using ClaudeBorne eLogBook. Add them so your grand totals and lifetime hours are right.</p>
@@ -1040,42 +1040,42 @@ const SECTIONS = [
     ),
   },
   {
-    id: 11, icon: "⚙️", title: "Settings",
+    id: 11, title: "Settings",
     Content: () => (
       <div className="htg-content">
-        <p>Settings is where you manage your pilot profile, display and app behaviour. Open it via the <strong>⚙ Settings</strong> icon in the toolbar. The tabs are down the left (a column of icons on a phone); the chosen tab's settings show on the right. Changes save as you go, and <strong>Restore defaults</strong> at the bottom of Appearance and Logbook puts that tab back as it came (it asks first).</p>
+        <p>Open Settings with the <strong>⚙ Settings</strong> icon in the toolbar to manage your pilot profile, display and app behaviour. The tabs are down the left (a column of icons on a phone); the chosen tab's settings show on the right. Changes save as you go, and <strong>Restore defaults</strong> at the bottom of Appearance and Logbook puts that tab back as it came (it asks first).</p>
         <SettingsMockup />
         <h4>Profile</h4>
         <ul>
           <li>Update your full name, date of birth, staff ID, licence number, licence type, airline, home base, and default rank</li>
-          <li>Set defaults for aircraft type, markings, and captain name — these pre-fill new rows automatically</li>
+          <li>Set defaults for aircraft type, markings, and captain name. These pre-fill new rows automatically</li>
         </ul>
         <h4>Appearance</h4>
         <ul>
-          <li><strong>Accent colour</strong> — choose from 5 presets: ClaudeBorne gradient, Emerald, Gold, Rose, and Violet</li>
-          <li><strong>Font</strong> — JetBrains Mono, IBM Plex Mono, Roboto Mono, Space Mono, or Courier New</li>
-          <li><strong>Table density</strong> — Compact or Relaxed row spacing, and Narrow or Wide columns</li>
-          <li><strong>Column visibility</strong> — hide columns you don't need. Hidden columns leave a narrow stub in the header; click the stub to restore them</li>
+          <li><strong>Accent colour</strong>: choose from 5 presets (ClaudeBorne gradient, Emerald, Gold, Rose and Violet)</li>
+          <li><strong>Font</strong>: JetBrains Mono, IBM Plex Mono, Roboto Mono, Space Mono, or Courier New</li>
+          <li><strong>Table density</strong>: Compact or Relaxed row spacing, and Narrow or Wide columns</li>
+          <li><strong>Column visibility</strong>: hide columns you don't need. Hidden columns leave a narrow stub in the header; click the stub to restore them</li>
         </ul>
         <h4>Logbook</h4>
         <ul>
           <li>Manage <strong>Carry Forward Hours</strong> per aircraft type (see Section 10)</li>
-          <li><strong>Day/Night calculation method</strong> — Fixed bands or Dynamic (see Section 7)</li>
-          <li><strong>Duty buffers</strong> — pre-flight and post-flight time added around each sector for cumulative duty (FTL) calculations. Toggle off to set duty = flight time exactly</li>
-          <li><strong>Duty Log Link</strong> — enter a sync code from the companion Duty Log app (Duty Log → Backup) to pull in crew and remarks automatically. Matches sectors by date and departure/arrival, and is read-only — it never overwrites your own entries</li>
+          <li><strong>Day/Night calculation method</strong>: Fixed bands or Dynamic (see Section 7)</li>
+          <li><strong>Duty buffers</strong>: pre-flight and post-flight time added around each sector for cumulative duty (FTL) calculations. Toggle off to set duty = flight time exactly</li>
+          <li><strong>Duty Log Link</strong>: enter a sync code from the companion Duty Log app (Duty Log → Backup) to pull in crew and remarks automatically. It matches sectors by date and departure/arrival and is read-only, so it never overwrites your own entries</li>
           <li><strong>Date format</strong> and <strong>rows per page</strong> defaults</li>
         </ul>
         <h4>About</h4>
         <ul>
-          <li>Access this How-To Guide</li>
+          <li>Open this guide</li>
           <li>Send feedback or report a bug</li>
-          <li>View the changelog and check for app updates</li>
+          <li>See the changelog and check for updates</li>
         </ul>
         <h4>Deleting your account</h4>
         <ul>
           <li>Go to <strong>Settings → Profile → Account</strong></li>
           <li>Tap <strong>Delete Account</strong></li>
-          <li>You will be asked to re-authenticate before anything is deleted — entering your password or re-confirming with Google</li>
+          <li>You must re-enter your password or re-confirm with Google before anything is deleted</li>
           <li>If you cancel the authentication prompt, nothing is deleted</li>
         </ul>
         <DangerZoneMockup />
@@ -1162,7 +1162,6 @@ export default function HowToGuideModal({ open, onClose, version, animStyle }) {
                   transition: "all 0.12s",
                 }}
               >
-                <span style={{ fontSize: 14 }}>{s.icon}</span>
                 <span>{s.title}</span>
               </button>
             ))}
@@ -1172,7 +1171,7 @@ export default function HowToGuideModal({ open, onClose, version, animStyle }) {
           <div className="htg-pane" style={{ flex: 1, overflowY: "auto", overscrollBehavior: "contain", padding: "24px 28px" }}>
             <div key={active} className={topicAnim.className} style={topicAnim.style}>
               <div style={{ fontSize: 12, letterSpacing: "0.14em", color: A, fontWeight: 700, marginBottom: 18, textTransform: "uppercase", fontFamily: F }}>
-                {icon}&nbsp;&nbsp;{title}
+                {title}
               </div>
               <Content />
             </div>

@@ -1,7 +1,7 @@
 {
   "name": "ClaudeBorne eLogBook",
   "short_name": "C·B eLogBook",
-  "description": "Professional aviation eLogbook by ClaudeBorne",
+  "description": "Aviation eLogbook by ClaudeBorne",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

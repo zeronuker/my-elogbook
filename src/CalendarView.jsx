@@ -119,7 +119,7 @@ export default function CalendarView({ data, settings, selectedMonth, selectedYe
     }
     return duty;
   };
-  const tip = x => `${routeOf(x.row)}${x.timed ? ` · ${x.row.std}–${x.row.sta} UTC` : ""}${x.total ? ` · ${x.total}` : ""}${x.over ? " · arrives next day" : ""} — open in Sectors`;
+  const tip = x => `${routeOf(x.row)}${x.timed ? ` · ${x.row.std} to ${x.row.sta} UTC` : ""}${x.total ? ` · ${x.total}` : ""}${x.over ? " · arrives next day" : ""} · click to open in Sectors`;
 
   const bar = (b, i) => {
     const c = b.x.color;
@@ -220,7 +220,7 @@ export default function CalendarView({ data, settings, selectedMonth, selectedYe
 
       {undated > 0 && (
         <div style={{ marginTop: 10, fontSize: 11, color: "var(--cb-warn)" }}>
-          {undated} sector{undated > 1 ? "s" : ""} without a valid date not shown — add the date in Sectors.
+          {undated} sector{undated > 1 ? "s" : ""} without a valid date {undated > 1 ? "are" : "is"} not shown. Add the date in Sectors.
         </div>
       )}
     </div>

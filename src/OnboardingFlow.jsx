@@ -99,7 +99,7 @@ const ScreenSignUp1 = memo(({ formData, updateFormData, passwordValidation, onSi
         <div className="onb-cbody">
           <div className="onb-slbl">NEW PILOT · STEP 1 OF 3</div>
           <div className="onb-stitle">CREATE YOUR ACCOUNT</div>
-          <div className="onb-ssub">Free forever. No credit card required.</div>
+          <div className="onb-ssub">Free forever, with no credit card needed.</div>
           {signupError && (
             <div className="elb-fade" style={{ background: 'color-mix(in srgb, var(--cb-danger) 10%, transparent)', border: '1px solid var(--cb-danger)', color: 'var(--cb-danger)', padding: '10px 12px', borderRadius: 4, fontSize: '11px', marginBottom: '14px' }}>
               {signupError}
@@ -162,7 +162,7 @@ const ScreenSignUp1 = memo(({ formData, updateFormData, passwordValidation, onSi
             <label>FULL NAME (OPTIONAL)</label>
             <input type="text" autoComplete="off" placeholder="e.g. AMIR RASHID" value={formData.fullName} onChange={(e) => updateFormData('fullName', e.target.value)} disabled={isLoading} />
           </div>
-          <div className="onb-hint">💡 Leave blank if you'd rather not share your name.</div>
+          <div className="onb-hint">Leave blank if you'd rather not share your name.</div>
           <button
             className="onb-btn onb-btn-p"
             onClick={handleSignupClick}
@@ -171,7 +171,7 @@ const ScreenSignUp1 = memo(({ formData, updateFormData, passwordValidation, onSi
             {isLoading ? 'CREATING ACCOUNT...' : 'NEXT →'}
           </button>
           {formData.password !== formData.confirmPassword && formData.confirmPassword && (
-            <div className="onb-hint" style={{ color: 'var(--red)', marginTop: '8px' }}>⚠ Passwords don't match</div>
+            <div className="onb-hint" style={{ color: 'var(--red)', marginTop: '8px' }}>Passwords don't match</div>
           )}
           <div className="onb-divider">
             <div className="onb-divider-line"></div>
@@ -218,7 +218,7 @@ const ScreenSignUp2 = memo(({ formData, updateFormData, isLoading, goTo }) => {
             <label>HOME BASE (OPTIONAL)</label>
             <input type="text" autoComplete="off" placeholder="e.g. WMKK · Kuala Lumpur" value={formData.homeBase} onChange={(e) => updateFormData('homeBase', e.target.value)} disabled={isLoading} />
           </div>
-          <div className="onb-hint">💡 All fields are optional.</div>
+          <div className="onb-hint">All fields are optional.</div>
           <button className="onb-btn onb-btn-p" onClick={() => goTo('done')} disabled={isLoading}>
             CONTINUE →
           </button>
@@ -238,10 +238,10 @@ const ScreenLanding = memo(({ goTo }) => (
     <div className="onb-land-ver">eLOGBOOK {APP_VERSION.toUpperCase()} · CAAM / MCAR 2016</div>
     <div className="onb-land-tag">Your pilot logbook, on any device.<br/>It works offline and syncs when you tell it to.</div>
     <div className="onb-badges">
-      <span className="onb-badge onb-badge-blue">✓ CAD 1901</span>
-      <span className="onb-badge onb-badge-blue">✓ MCAR 2016 Regulations 69 & 74</span>
-      <span className="onb-badge onb-badge-green">✓ FREE</span>
-      <span className="onb-badge onb-badge-green">✓ OFFLINE-FIRST</span>
+      <span className="onb-badge onb-badge-blue">CAD 1901</span>
+      <span className="onb-badge onb-badge-blue">MCAR 2016 Regulations 69 & 74</span>
+      <span className="onb-badge onb-badge-green">FREE</span>
+      <span className="onb-badge onb-badge-green">OFFLINE-FIRST</span>
     </div>
     <div className="onb-land-btns">
       <ChamferFrame className="onb-lbtn" onClick={() => goTo('login')}>
@@ -255,7 +255,7 @@ const ScreenLanding = memo(({ goTo }) => (
         <div className="onb-lbtn-sub">Start a new logbook</div>
       </ChamferFrame>
     </div>
-    <div className="onb-land-legal">By continuing you agree to our Terms of Service.<br/>Your data is stored securely and privately.</div>
+    <div className="onb-land-legal">By continuing you agree to our Terms of Service.<br/>We store your data securely and keep it private.</div>
   </div>
 ));
 
@@ -350,7 +350,7 @@ const ScreenEmailVerification = memo(({ email, onResendVerification }) => {
             <div className="onb-email-addr">{email || 'check-your-email@example.com'}</div>
           </div>
           <div className="onb-email-help">
-            💡 Didn't receive the email? Check your spam folder or{' '}
+            Didn't receive the email? Check your spam folder or{' '}
             {cooldown > 0 ? (
               <span style={{ opacity: 0.6 }}>resend in {cooldown}s</span>
             ) : (
@@ -359,7 +359,7 @@ const ScreenEmailVerification = memo(({ email, onResendVerification }) => {
               </span>
             )}
             {resendState === 'sent' && (
-              <div style={{ color: 'var(--green)', marginTop: 6 }}>✓ Verification email sent</div>
+              <div style={{ color: 'var(--green)', marginTop: 6 }}>Verification email sent</div>
             )}
             {resendState === 'error' && (
               <div style={{ color: 'var(--red)', marginTop: 6 }}>{resendError}</div>
@@ -500,7 +500,7 @@ const ScreenAccountDeleted = memo(() => (
   <div className="onb-done">
     <div className="onb-done-icon" style={{ fontSize: 56, color: 'var(--cb-accent)' }}>✓</div>
     <div className="onb-done-ttl" style={{ color: 'var(--cb-accent)' }}>ACCOUNT DELETED</div>
-    <div className="onb-done-sub">Your account and all logbook data have been permanently removed.</div>
+    <div className="onb-done-sub">We permanently removed your account and all logbook data.</div>
     <div style={{ fontSize: 11, color: 'var(--cb-ink-dim)', marginTop: 20, letterSpacing: '0.08em' }}>Returning to start in a few seconds...</div>
   </div>
 ));
@@ -518,13 +518,12 @@ const ScreenDone = memo(({ onOnboardingComplete, formData, isLoading }) => {
 
   return (
     <div className="onb-done">
-      <div className="onb-done-icon">✅</div>
+      <div className="onb-done-icon" style={{ color: 'var(--cb-accent)' }}>✓</div>
       <div className="onb-done-ttl">YOU'RE READY TO FLY</div>
       <div className="onb-done-sub">Your logbook is ready.<br/>Log your first flight.</div>
       <div className="onb-done-pills">
-        <span className="onb-badge onb-badge-green">✓ ACCOUNT CREATED</span>
-        <span className="onb-badge onb-badge-blue">✓ OFFLINE-READY</span>
-        <span className="onb-badge onb-badge-blue">✓ DATA SECURED</span>
+        <span className="onb-badge onb-badge-green">ACCOUNT CREATED</span>
+        <span className="onb-badge onb-badge-blue">OFFLINE-READY</span>
       </div>
       <button className="onb-btn onb-btn-done" onClick={handleOpenLogbook} disabled={isLoading}>
         {isLoading ? 'LOADING...' : 'OPEN MY LOGBOOK →'}

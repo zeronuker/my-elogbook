@@ -254,8 +254,8 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
       ["PILOT PROFILE"],
       [],
       ["Name", settings?.fullName || ""],
-      ["License Number", settings?.licenceNumber || ""],
-      ["License Type", settings?.licenceType || ""],
+      ["Licence Number", settings?.licenceNumber || ""],
+      ["Licence Type", settings?.licenceType || ""],
       ["Airline", settings?.airline || ""],
       ["Home Base", settings?.homeBase || ""],
       ["Report Period", periodLabel],
@@ -459,7 +459,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
 
   const handleExport = () => {
     if (!dateFrom || !dateTo) {
-      setExportStatus({ error: "Please select a date range" });
+      setExportStatus({ error: "Select a date range." });
       return;
     }
     const rows = getRowsInDateRange().sort((a, b) => (a._fullDate || 0) - (b._fullDate || 0));
@@ -523,7 +523,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
     setImportStatus(null);
 
     if (!selectedFile.name.toLowerCase().endsWith(".xlsx")) {
-      setImportStatus({ error: "Only .xlsx files are supported" });
+      setImportStatus({ error: "Choose an .xlsx file." });
       return;
     }
 
@@ -623,7 +623,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
         headerMap,
       });
     } catch (err) {
-      setImportStatus({ error: `Failed to read file: ${err.message}` });
+      setImportStatus({ error: `Couldn't read that file: ${err.message}` });
     }
   };
 
@@ -912,10 +912,10 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
                 </div>
               )}
 
-              {exportStatus?.error && <div className="eim-note error elb-fade">✗ {exportStatus.error}</div>}
+              {exportStatus?.error && <div className="eim-note error elb-fade">{exportStatus.error}</div>}
               {exportStatus?.success && (
                 <div className="eim-note ok elb-fade">
-                  ✓ {exportStatus.pages ? `PDF exported: ${exportStatus.count} flights, ${exportStatus.pages} pages` : `${exportStatus.count} flights exported`}
+                  {exportStatus.pages ? `PDF exported: ${exportStatus.count} flights, ${exportStatus.pages} pages` : `${exportStatus.count} flights exported`}
                 </div>
               )}
 
@@ -950,7 +950,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
                   <div className="eim-preview elb-fade">
                     {importPreview.errors.length > 0 && (
                       <div className="eim-errors">
-                        <p className="eim-error-label">⚠ {importPreview.errors.length} errors:</p>
+                        <p className="eim-error-label">{importPreview.errors.length} errors:</p>
                         {importPreview.errors.map((err, i) => (
                           <p key={i} className="eim-error-item">Row {err.row}: {err.reason}</p>
                         ))}
@@ -967,10 +967,10 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
                 </>
               )}
 
-              {importStatus?.error && <div className="eim-note error elb-fade">✗ {importStatus.error}</div>}
-              {importStatus?.warning && <div className="eim-note warn elb-fade">⚠ {importStatus.warning}</div>}
-              {importStatus?.saving && <div className="eim-note warn elb-fade">⏳ Saving to cloud...</div>}
-              {importStatus?.success && <div className="eim-note ok elb-fade">✓ {importStatus.added} flights added, {importStatus.skipped} skipped</div>}
+              {importStatus?.error && <div className="eim-note error elb-fade">{importStatus.error}</div>}
+              {importStatus?.warning && <div className="eim-note warn elb-fade">{importStatus.warning}</div>}
+              {importStatus?.saving && <div className="eim-note warn elb-fade">Saving to the cloud...</div>}
+              {importStatus?.success && <div className="eim-note ok elb-fade">{importStatus.added} flights added, {importStatus.skipped} skipped</div>}
 
               <div className="eim-actions">
                 <button
@@ -995,7 +995,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
             <div className="eim-pane">
               {persisted !== null && (
                 <div className={"eim-note " + (persisted ? "ok" : "warn")}>
-                  {persisted ? "Storage protected — data safe from cleanup." : "Storage not protected — data may be cleared."}
+                  {persisted ? "Storage is protected, so the browser won't clear your data." : "Storage isn't protected, so the browser may clear your data."}
                 </div>
               )}
 
@@ -1021,8 +1021,8 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
               </div>
               {restoreFileName && <div className="eim-filename elb-fade">{restoreFileName}</div>}
 
-              {backupStatus?.error && <div className="eim-note error elb-fade">✗ {backupStatus.error}</div>}
-              {backupStatus?.success && <div className="eim-note ok elb-fade">✓ Restored — reloading...</div>}
+              {backupStatus?.error && <div className="eim-note error elb-fade">{backupStatus.error}</div>}
+              {backupStatus?.success && <div className="eim-note ok elb-fade">Restored. Reloading...</div>}
             </div>
           )}
           </div>

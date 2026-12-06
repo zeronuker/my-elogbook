@@ -234,7 +234,7 @@ function App() {
         // Data is already erased but the auth account couldn't be removed
         // (likely needs re-auth). Surface a message so the user knows to finish
         // via Settings → Delete Account.
-        setSignupError('Your logbook data was deleted but your account could not be fully removed. Open Settings → Delete Account to complete the process.')
+        setSignupError("Your logbook data was deleted, but we couldn't remove your account. Go to Settings, then Delete Account, to finish.")
       } finally {
         localStorage.removeItem('elb_pending_delete')
       }
@@ -725,7 +725,7 @@ function App() {
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           borderBottom: '1px solid #991b1b',
         }}>
-          <span>⚠ Can't save on this device. You're in a private or incognito window. Switch to a normal tab so your data is saved.</span>
+          <span>Can't save on this device because you're in a private or incognito window. Switch to a normal tab to keep your data.</span>
           <button onClick={() => setStorageAvailable(true)} style={{ background: 'none', border: 'none', color: '#fef2f2', cursor: 'pointer', fontSize: 18, padding: '0 0 0 16px', lineHeight: 1 }}>✕</button>
         </div>
       )}

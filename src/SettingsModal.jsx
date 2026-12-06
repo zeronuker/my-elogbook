@@ -224,7 +224,7 @@ export default function SettingsModal({ open, onClose, settings, onSave, onPrevi
   };
 
   const tabLabel = SETTINGS_TABS.find((t) => t.id === tab)?.label || "";
-  let footer = <span className={savedFlash ? "cbs-ok" : ""}>{savedFlash ? "✓ Saved" : "Changes save as you go"}</span>;
+  let footer = <span className={savedFlash ? "cbs-ok" : ""}>{savedFlash ? "Saved" : "Changes save as you go"}</span>;
   if (TAB_DEFAULTS[tab]) {
     footer = footState === "ask" ? (
       <div className="cbs-foot-btns">
@@ -233,10 +233,10 @@ export default function SettingsModal({ open, onClose, settings, onSave, onPrevi
         <button type="button" className="cbs-btn primary" onClick={restoreDefaults}>Restore</button>
       </div>
     ) : footState === "done" ? (
-      <span className="cbs-ok">✓ Defaults restored</span>
+      <span className="cbs-ok">Defaults restored</span>
     ) : (
       <div className="cbs-foot-btns">
-        {savedFlash && <span className="cbs-ok">✓ Saved</span>}
+        {savedFlash && <span className="cbs-ok">Saved</span>}
         <button type="button" className="cbs-btn" onClick={() => setFootState("ask")}>Restore defaults</button>
       </div>
     );
@@ -282,7 +282,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
         <SettingsRow label="Staff ID" wide>
           <TextInput value={d.staffId || ""} onChange={(v) => upd({ staffId: v })} placeholder="e.g. AK-12345" />
         </SettingsRow>
-        <SettingsRow label="Email address" hint="Linked to your account. Cannot be changed here." wide>
+        <SettingsRow label="Email address" hint="Tied to your account, so you can't change it here." wide>
           <TextInput value={userEmail || ""} readOnly />
         </SettingsRow>
       </SettingsSection>
@@ -329,7 +329,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
       ) : needsPassword ? (
         /* ── Password re-auth prompt (email/password users) ── */
         <div key="pw" className="sm-delete-confirm elb-anim-rise">
-          <div className="sm-delete-warn">⚠ Confirm your identity</div>
+          <div className="sm-delete-warn">Confirm your identity</div>
           <div className="sm-delete-body">
             Enter your password to delete your account and all your logbook data for good.
           </div>
@@ -376,7 +376,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
       ) : needsGoogleReauth ? (
         /* ── Google re-auth prompt (Google users) — uses GIS so it works on PWA ── */
         <div key="google" className="sm-delete-confirm elb-anim-rise">
-          <div className="sm-delete-warn">⚠ Confirm your identity</div>
+          <div className="sm-delete-warn">Confirm your identity</div>
           <div className="sm-delete-body">
             Confirm with Google to delete your account and all your logbook data for good.
             {deleteLoading && <span style={{ display: 'block', marginTop: 8, color: 'var(--cb-warn)' }}>Deleting…</span>}
@@ -405,7 +405,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
                   setDeleteLoading(false);
                 } catch (err) {
                   setDeleteLoading(false);
-                  setDeleteError(err.message || 'Account deletion failed. Please try again.');
+                  setDeleteError(err.message || "We couldn't delete your account. Try again.");
                 }
               }}
             />
@@ -420,7 +420,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
       ) : (
         /* ── Initial confirmation panel ── */
         <div key="confirm" className="sm-delete-confirm elb-anim-rise">
-          <div className="sm-delete-warn">⚠ This cannot be undone</div>
+          <div className="sm-delete-warn">This can't be undone</div>
           <div className="sm-delete-body">
             This deletes your logbook data, carry-forward hours and eLOGBOOK account for good.
             {isGoogle
@@ -451,7 +451,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
                     // Google user needs to re-confirm with Google (GIS — works on PWA)
                     setNeedsGoogleReauth(true);
                   } else {
-                    setDeleteError(err.message || 'Account deletion failed. Please try again.');
+                    setDeleteError(err.message || "We couldn't delete your account. Try again.");
                   }
                 }
               }}
@@ -468,7 +468,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
           borderRadius: 4, fontSize: "calc(11px * var(--fs))",
           color: "var(--cb-danger)", letterSpacing: "0.04em", lineHeight: 1.5,
         }}>
-          ⚠ {deleteError}
+          {deleteError}
         </div>
       )}
           </div>
@@ -562,10 +562,10 @@ function LogbookTab({ d, upd, dutyLogStatus }) {
   const dlStatus = dutyLogStatus || { state: "idle" };
   const dlStatusText = {
     loading:   { text: "Checking…", color: "var(--elb-txt-muted, #7c87a3)" },
-    connected: { text: `✓ Connected — ${dlStatus.count ?? 0} log${dlStatus.count === 1 ? "" : "s"} found`, color: "var(--cb-accent)" },
+    connected: { text: `Connected, ${dlStatus.count ?? 0} log${dlStatus.count === 1 ? "" : "s"} found`, color: "var(--cb-accent)" },
     invalid:   { text: "That code isn't valid. Check it's in the format Duty Log gives you.", color: "var(--cb-danger)" },
     "not-found": { text: "No backup found for this code", color: "var(--cb-danger)" },
-    error:     { text: "Couldn't reach Duty Log — check your connection", color: "var(--cb-danger)" },
+    error:     { text: "Couldn't reach Duty Log. Check your connection.", color: "var(--cb-danger)" },
   }[dlStatus.state];
 
   return (
@@ -684,8 +684,8 @@ function LogbookTab({ d, upd, dutyLogStatus }) {
             options={[{ value: "fixed", label: "Fixed bands" }, { value: "sunrise", label: "Dynamic" }]} />
         </SettingsRow>
         <SmHint>
-          <b>Fixed Bands</b> · Night = 11:30 – 23:30 UTC. Same boundaries everywhere.<br />
-          <b>Dynamic</b> · Night = civil twilight (−6°) tracked minute by minute along the route. Falls back to Fixed if either airport is unavailable.
+          Fixed bands: night is 11:30 to 23:30 UTC everywhere.<br />
+          Dynamic: night is when the sun is below civil twilight (−6°), tracked minute by minute along the route. If the arrival airport is unavailable, it uses the departure airport's sunrise and sunset. If the departure airport is unavailable, it uses Fixed bands.
         </SmHint>
       </SettingsSection>
 
@@ -733,8 +733,8 @@ function AboutTab({ onFeedback, onGuide, needRefresh, updateServiceWorker, check
       <SettingsSection title="Support">
         <SettingsRow full>
           <div className="cbs-btns">
-            <button type="button" className="cbs-btn" onClick={onGuide}>📖 How-to guide</button>
-            <button type="button" className="cbs-btn" onClick={onFeedback}>💬 Send feedback</button>
+            <button type="button" className="cbs-btn" onClick={onGuide}>How-to guide</button>
+            <button type="button" className="cbs-btn" onClick={onFeedback}>Send feedback</button>
           </div>
         </SettingsRow>
       </SettingsSection>
