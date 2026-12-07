@@ -1,4 +1,4 @@
-// Loads the POV map's tiles before the camera gets there, so they come from the browser's cache instead of popping in
+// Loads the map's tiles (Tail Cam's, and the flat map's for Cinematic and Chase) before the camera gets there, so they come from the browser's cache instead of popping in
 // blank or blurry mid-flight. Both tile servers allow caching (CARTO 30 days, Mapterhorn 7 days).
 import { fromUnit } from "./mapViewData.js";
 
@@ -29,6 +29,24 @@ export function povTiles(gl, poses, view, withFlat = false) {
     });
   });
   gl.jumpTo(back);
+  return [...urls].filter(u => !fetched.has(u));
+}
+
+// The flat map's (Leaflet's) raster tile URLs for these poses ({u, v, z}: unit space, Leaflet zoom) on a view.w x view.h
+// screen that aren't loaded yet, worked out the way Leaflet picks them: level round(z), 256 px tiles, x wrapped round the
+// world, subdomain (x + y) % n. One tile wider all round. tpl is the layer's URL with {r} already filled in.
+export function flatTiles(tpl, subdomains, poses, view, maxZoom = 19) {
+  const urls = new Set();
+  poses.forEach(({ u, v, z }) => {
+    const T = Math.max(0, Math.min(maxZoom, Math.round(z))), n = 2 ** T, k = 2 ** (z - T);
+    const cx = Math.floor(u * 256 * n), cy = Math.floor(v * 256 * n), hw = view.w / 2 / k, hh = view.h / 2 / k;
+    for (let y = Math.max(0, Math.floor((cy - hh) / 256) - 1); y <= Math.min(n - 1, Math.ceil((cy + hh) / 256)); y++) {
+      for (let x = Math.floor((cx - hw) / 256) - 1; x <= Math.ceil((cx + hw) / 256); x++) {
+        const t = { z: T, x: ((x % n) + n) % n, y };
+        urls.add(tileUrl(tpl.replace("{s}", subdomains[(t.x + t.y) % subdomains.length]), t));
+      }
+    }
+  });
   return [...urls].filter(u => !fetched.has(u));
 }
 

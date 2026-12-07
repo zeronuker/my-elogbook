@@ -1739,7 +1739,6 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
             year={selectedYear}
             monthIdx={selectedMonth}
             theme={resolvedTheme}
-            legacyFollow={settings.mapFollow}
             animate={settings.animEnabled !== false}
             onOpenSector={handleCalendarSelect}
             computeFlightTimes={(row, year, monthIdx) => calcFlightTimes(row, settings.dayNightMethod, year, monthIdx)}

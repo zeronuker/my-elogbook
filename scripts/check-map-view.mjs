@@ -2,7 +2,7 @@
 // Run: npm run check:mapview
 import assert from "node:assert/strict";
 import { collectSectors, periodRange, rowDate, buildScene, posOn, heading, countUpTo, toUnit, fromUnit, povSlotMs, povCamera, povBlend, povOverview, povViewer, povSkyTime, povSkyLight, povSkyMix, povSectorPoses, povGlobe, povFlat, povEdgeZoom, povProjection, povEngage } from "../src/mapViewData.js";
-import { tileUrl } from "../src/povPrefetch.js";
+import { tileUrl, flatTiles, fetchTiles } from "../src/povPrefetch.js";
 
 let passed = 0;
 const check = (name, fn) => {
@@ -269,6 +269,31 @@ check("POV dive: starts on the flat view and ends on the chase pose, the centre 
   for (const k of ["u", "v", "zoom", "pitch", "bearing", "pad"]) assert.ok(Math.abs(end[k] - chase[k]) < 1e-9, k);
   const mid = povEngage(flat, chase, 0.5);
   assert.ok((mid.u - flat.u) / (chase.u - flat.u) > (mid.zoom - flat.zoom) / (chase.zoom - flat.zoom));
+});
+
+const flatTpl = "https://{s}.t.example/{z}/{x}/{y}@2x.png?k=1", flatView = { w: 512, h: 512 };
+check("flat tiles: Leaflet's level, range, wrap and subdomain, one tile wider", () => {
+  const tpl = flatTpl, view = flatView;
+  // u = v = 0.5 at zoom 3: Leaflet shows tiles 3..4 each way; one wider is 2..5
+  const mid = flatTiles(tpl, "abcd", [{ u: 0.5, v: 0.5, z: 3 }], view);
+  assert.equal(mid.length, 16);
+  assert.ok(mid.includes("https://b.t.example/3/2/3@2x.png?k=1"));   // (2 + 3) % 4 = 1: b
+  assert.ok(mid.includes("https://c.t.example/3/5/5@2x.png?k=1"));
+  assert.ok(!mid.some(u => u.includes("/3/6/") || u.includes("/3/1/")));
+  // zoom 3.6 rounds to level 4
+  assert.ok(flatTiles(tpl, "abcd", [{ u: 0.5, v: 0.5, z: 3.6 }], view).every(u => u.includes("/4/")));
+  // on the antimeridian the range wraps round to x = 0 and 1
+  const xs = new Set(flatTiles(tpl, "abcd", [{ u: 0.999, v: 0.5, z: 3 }], view).map(u => +u.split("/")[4]));
+  assert.deepEqual([...xs].sort((a, b) => a - b), [0, 1, 5, 6, 7]);
+  // the top of the world: rows start at 0
+  const ys = new Set(flatTiles(tpl, "abcd", [{ u: 0.5, v: 0.001, z: 3 }], view).map(u => +u.split("/")[5].split("@")[0]));
+  assert.deepEqual([...ys].sort((a, b) => a - b), [0, 1, 2]);
+});
+
+globalThis.fetch = async () => ({ arrayBuffer: async () => new ArrayBuffer(0) });
+await fetchTiles(flatTiles(flatTpl, "abcd", [{ u: 0.5, v: 0.5, z: 3 }], flatView).slice(0, 4), new AbortController().signal);
+check("flat tiles: once fetched, a tile isn't listed again", () => {
+  assert.equal(flatTiles(flatTpl, "abcd", [{ u: 0.5, v: 0.5, z: 3 }], flatView).length, 12);
 });
 
 console.log(`\n${passed} checks passed`);

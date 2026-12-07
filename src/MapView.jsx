@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 import "./mapView.css";
 import { getCoords } from "./airportCoords";
 import { MONTHS } from "./logbookCalculations";
-import { MAP_COLORS, ROUTE_COLOR_ARR, defaultBasemap, createBasePanes, mountBasemap, lerpColor, mountPovMap } from "./mapBase";
+import { MAP_COLORS, ROUTE_COLOR_ARR, BASEMAPS, defaultBasemap, createBasePanes, mountBasemap, lerpColor, mountPovMap } from "./mapBase";
 import { drawSky, skyAt } from "./povSky";
 import {
   collectSectors, periodRange, buildScene, posOn, heading, countUpTo, ease, routeWidth, fromUnit, toUnit,
@@ -15,7 +15,7 @@ import MapTimeline, { SPEED_MIN, SPEED_MAX } from "./MapTimeline";
 import MapExportModal from "./MapExportModal";
 import DatePicker from "@brand/DatePicker";
 import DrawnLoader from "@brand/DrawnLoader";
-import { povTiles, fetchTiles } from "./povPrefetch";
+import { povTiles, flatTiles, fetchTiles } from "./povPrefetch";
 import { useExitAnim } from "./useExitAnim";
 
 // Logbook MAP view: where you flew in a month, a year or a range of dates. Leaflet draws the basemap; one canvas on top draws the routes,
@@ -72,7 +72,7 @@ function stopPlay(E) {
 function startPlay(E) {
   if (!E.sectors.length) return;
   if (E.cut >= E.sectors.length) setCut(E, 0);
-  const hold = povOn(E) && !!E.gl;   // POV waits for the first tiles before take-off
+  const hold = (povOn(E) && !!E.gl) || flatAhead(E);   // following, the first tiles load before take-off
   E.pl = { next: E.cut + 1, end: 0, flown: false, gap: null, hold: hold ? performance.now() : 0 };
   E.ui.setPlaying(true);
   E.ui.setLoading(hold);
@@ -134,8 +134,31 @@ function flyTo(E, to, animate) {
   request(E);
 }
 
-// Follow: every frame the camera eases toward a target. "close" (shown as Chase) stays on the aircraft at a close zoom. "cruise" (Cinematic) is close at both
-// ends of the flight and wide in the middle, where the whole route is in view. Anything you do to the map hands control
+// Follow: "close" (shown as Chase) stays on the aircraft at a close zoom. "cruise" (Cinematic) is close at both ends of
+// the flight and wide in the middle, where the whole route is in view. followTarget is where the camera looks for flight
+// time fraction u of a flight lasting dur, in unit space on the aircraft's copy of the world.
+const camOf = map => { const z = map.getZoom(), S = 256 * 2 ** z, c = map.project(map.getCenter(), z); return { u: c.x / S, v: c.y / S, z }; };
+const tauOf = dur => Math.max(40, Math.min(220, dur * 0.10));   // how fast the camera closes a jump: quick for short sectors
+function followTarget(E, r, rev, dur, u) {
+  const { w, h } = E.view;
+  const fit0 = Math.log2(w / 256), close = fit0 + 6;   // close: about 600 km across, at any screen width
+  const p = posOn(r, rev, ease(u));
+  if (E.followStyle !== "cruise") return { u: p[0], v: p[1], z: close };
+  const b = rangeOf(r), pad = w < 640 ? 50 : 90;
+  const fz = Math.max(fit0, Math.min(fit0 + Math.log2(12),
+    Math.log2(Math.min((w - 2 * pad) / (Math.max(b[1] - b[0], 1e-6) * 256), (h - 2 * pad) / (Math.max(b[3] - b[2], 1e-6) * 256)))));
+  const bu = (b[0] + b[1]) / 2, bv = (b[2] + b[3]) / 2;
+  // 0 at take-off and landing, 1 mid-flight. A sector too short for the camera to get there (under 250 ms) stays close; over 700 ms it goes the full way.
+  const depth = Math.max(0, Math.min(1, (dur - 250) / 450));
+  const wide = ease(Math.min(1, Math.min(u, 1 - u) / 0.3)) * depth * depth * (3 - 2 * depth);
+  // mid-flight shows the whole route, but never closer than 1.5 levels (about 2.8x) out from take-off, so short hops still zoom
+  const wideZ = Math.min(fz, close - 1.5), z = close + (wideZ - close) * wide;
+  // the centre heads for the middle of the route, but never so far that the aircraft leaves the screen
+  const S = 256 * 2 ** z, lim = (d, half) => Math.max(-(half - pad), Math.min(half - pad, d * wide * S)) / S;
+  return { u: p[0] + lim(bu - p[0], w / 2), v: p[1] + lim(bv - p[1], h / 2), z };
+}
+// The camera is locked on the target, plus an offset that fades out. The offset is taken afresh on a jump: a new sector,
+// or the map moved by anything else (play starting, your hand, the fit button). Anything you do to the map hands control
 // to you; a second after you stop, it eases back.
 function followCam(E, now) {
   const dt = Math.min(64, now - (E.lastCam || now) || 16);
@@ -144,32 +167,15 @@ function followCam(E, now) {
   let F = null;
   E.flyers.forEach(f => { if (now >= f.t0 && (!F || f.t0 > F.t0)) F = f; });
   if (!F || !E.view) return;
-  const { w, h } = E.view, map = E.map;
-  const z = map.getZoom(), S = 256 * 2 ** z, c = map.project(map.getCenter(), z), cu = c.x / S, cv = c.y / S;
-  const fit0 = Math.log2(w / 256), close = fit0 + 6;   // close: about 600 km across, at any screen width
-  const u = Math.max(0, Math.min(1, (now - F.t0) / F.dur));
-  const p = posOn(F.r, F.rev, ease(u)), k = Math.round(cu - p[0]);   // the copy of the world nearest the camera
-  const pu = p[0] + k, pv = p[1];
-  let tu = pu, tv = pv, tz = close;
-  const tau0 = Math.max(40, Math.min(220, F.dur * 0.10));   // quick for short sectors
-  if (E.followStyle === "cruise") {
-    const b = rangeOf(F.r), pad = w < 640 ? 50 : 90;
-    const fz = Math.max(fit0, Math.min(fit0 + Math.log2(12),
-      Math.log2(Math.min((w - 2 * pad) / (Math.max(b[1] - b[0], 1e-6) * 256), (h - 2 * pad) / (Math.max(b[3] - b[2], 1e-6) * 256)))));
-    const bu = (b[0] + b[1]) / 2 + k, bv = (b[2] + b[3]) / 2;
-    // 0 at take-off and landing, 1 mid-flight. A sector too short for the camera to get there (under 250 ms) stays close; over 700 ms it goes the full way.
-    // The landing side starts early by the time the camera lags behind its target, so it is close again by touchdown.
-    const depth = Math.max(0, Math.min(1, (F.dur - 250) / 450));
-    const lead = Math.min(0.25, 1.5 * tau0 / F.dur);
-    const wide = ease(Math.min(1, Math.min(u, Math.max(0, 1 - u - lead)) / 0.3)) * depth * depth * (3 - 2 * depth);
-    // mid-flight shows the whole route, but never closer than 1.5 levels (about 2.8x) out from take-off, so short hops still zoom
-    const wideZ = Math.min(fz, close - 1.5);
-    tu = pu + (bu - pu) * wide; tv = pv + (bv - pv) * wide; tz = close + (wideZ - close) * wide;
-  }
+  const c = camOf(E.map), t = followTarget(E, F.r, F.rev, F.dur, Math.max(0, Math.min(1, (now - F.t0) / F.dur)));
+  const tu = t.u + Math.round(c.u - t.u);   // the copy of the world nearest the camera
+  const set = E.camSet;
+  if (F !== E.camF || !set || set.u !== c.u || set.v !== c.v || set.z !== c.z) { E.camF = F; E.camOff = [c.u - tu, c.v - t.v, c.z - t.z]; }
   // slower to start when easing back after you let go
-  const tau = tau0 + Math.max(0, 400 - (now - E.idleUntil));
-  const al = 1 - Math.exp(-dt / tau);
-  camTo(E, cu + (tu - cu) * al, cv + (tv - cv) * al, z + (tz - z) * al);
+  const o = E.camOff, d = Math.exp(-dt / (tauOf(F.dur) + Math.max(0, 400 - (now - E.idleUntil))));
+  o[0] *= d; o[1] *= d; o[2] *= d;
+  camTo(E, tu + o[0], t.v + o[1], t.z + o[2]);
+  E.camSet = camOf(E.map);
 }
 
 // POV: a MapLibre map over the Leaflet one, tilted behind the aircraft. It blends in from the flat view when a flight
@@ -177,7 +183,7 @@ function followCam(E, now) {
 // on that same view, so the swap can't be seen. A break in the chain pulls out flat, glides over and dives back in.
 // Returns true while it holds the camera.
 const flatPose = (u, v, zoom) => ({ u, v, zoom, pitch: 0, bearing: 0, pad: 0 });
-const leafletPose = E => { const map = E.map, z = map.getZoom(), S = 256 * 2 ** z, c = map.project(map.getCenter(), z); return flatPose(c.x / S, c.y / S, z - 1); };
+const leafletPose = E => { const c = camOf(E.map); return flatPose(c.u, c.v, c.z - 1); };
 const fitPose = E => { const f = fitView(E); return flatPose(f.u, f.v, f.z - 1); };
 // The camera poses of a dive from the flat map to the chase view (or, read backwards, the pull-out), for loading ahead
 const engagePoses = (flat, chase) => Array.from({ length: 9 }, (_, i) => povEngage(flat, chase, i / 8));
@@ -197,7 +203,30 @@ function paintSky(E, pose, view, s, rp, sNext, k, lat, lng, now) {
 // hidden map waits on the flat view the dive starts from until everything on it is drawn (5 s at most in all). While it
 // flies it keeps the next ten sectors loading, one sector at a time, and after the last one the pull-out to the flat
 // map. A sector's poses are walked a few per frame, so working out its tiles never stalls a frame.
+// Cinematic and Chase (and Tail Cam while its map can't load) do the same with the flat map's CARTO tiles, along the
+// follow camera's own path, with no dive, park or pull-out: the hold ends once the first sector's tiles are in.
 const POV_AHEAD = 10, POV_HOLD_MS = 5000, POV_WALK = 6;
+const flatBase = E => BASEMAPS[defaultBasemap(E.isLight)];
+const flatAhead = E => E.follow && E.online && !(povOn(E) && E.gl) && !!flatBase(E).url;
+// The follow camera along sector i: its target, plus the offset fading from `from` (where the camera is when play
+// starts) or, when the sector leaves from somewhere else than the last one landed, from that landing
+function flatSectorPoses(E, i, from) {
+  const s = E.sectors[i], prev = E.sectors[i - 1], next = E.sectors[i + 1], view = E.view;
+  const durOf = (s, next) => { const slot = slotMs(E.lenMax, E.speed, s, false); return next && next.dep === s.arr ? slot * 0.75 : slot; };
+  const dur = durOf(s, next), t0 = followTarget(E, s.route, s.rev, dur, 0);
+  if (!from && prev && prev.arr !== s.dep) from = followTarget(E, prev.route, prev.rev, durOf(prev, s), 1);
+  const o = from ? [from.u - t0.u, from.v - t0.v, from.z - t0.z] : [0, 0, 0];
+  o[0] -= Math.round(o[0]);   // the short way round the world
+  const close = Math.log2(view.w / 256) + 6, half = view.w / 2;   // half a screen, in px at the closest zoom
+  const at = u => { const t = followTarget(E, s.route, s.rev, dur, u), f = Math.exp(-u * dur / tauOf(dur)); return { u: t.u + o[0] * f, v: t.v + o[1] * f, z: t.z + o[2] * f }; };
+  // the flight: close enough that the aircraft moves under half a screen between samples at its top speed (2x the average)
+  const n = Math.max(20, Math.min(400, Math.ceil(4 * s.route.len * 256 * 2 ** close / half)));
+  const us = Array.from({ length: n + 1 }, (_, k) => k / n);
+  // the pan in: evenly through the offset as it fades to 1%, half a screen or a quarter zoom level a step
+  const m = Math.min(400, Math.ceil(Math.hypot(o[0], o[1]) * 256 * 2 ** close / half + Math.abs(o[2]) / 0.25));
+  for (let j = 1; j <= m; j++) us.push(Math.min(1, -tauOf(dur) * Math.log(Math.max(0.01, 1 - j / m)) / dur));
+  return us.map(at);
+}
 const walkOf = (poses, withFlat = false) => {
   const out = [];
   for (let i = 0; i < poses.length; i += POV_WALK) out.push({ poses: poses.slice(i, i + POV_WALK), withFlat });
@@ -224,13 +253,15 @@ function povPark(E, pose) {
   gl.jumpTo({ center: [lng, lat], zoom: pose.zoom, pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
 }
 function povFeed(E, now) {
-  const pl = E.pl, gl = E.gl;
-  if (!pl || !gl || !povOn(E)) { if (pl?.hold) povGo(E, now); return; }
-  const n = E.sectors.length, view = E.view;
+  const pl = E.pl, gl = E.gl, flat = flatAhead(E);
+  if (!pl || !(flat || (gl && povOn(E)))) { if (pl?.hold) povGo(E, now); return; }
+  const n = E.sectors.length, view = E.view, base = flat ? flatBase(E) : null;
+  const tpl = base && base.url.replace("{r}", L.Browser.retina ? "@2x" : "");
+  if (E.pf && E.pf.tpl !== tpl) { E.pf.ctl.abort(); E.pf = null; }   // the camera or the theme changed mid-play: start again
   if (!E.pf) {
     const i = Math.max(0, pl.next - (pl.flown ? 2 : 1));
-    E.pf = { ctl: new AbortController(), next: i, first: i, walk: [], urls: new Set(), busy: false, outro: false, start: null, parked: false, ready: false };
-    if (pl.hold && !E.pv.mix) {   // the dive in, from the flat map as it is now
+    E.pf = { ctl: new AbortController(), next: i, first: i, walk: [], urls: new Set(), busy: false, outro: false, start: null, parked: false, ready: false, tpl, subs: base?.subdomains };
+    if (!flat && pl.hold && !E.pv.mix) {   // the dive in, from the flat map as it is now
       const s = E.sectors[i];
       E.pf.start = leafletPose(E);
       E.pf.walk = walkOf(engagePoses(E.pf.start, povCamera(s.route, s.rev, 0, view)), true);
@@ -241,7 +272,7 @@ function povFeed(E, now) {
   if (pf.busy || (pl.hold && pf.parked)) return;
   if (pf.walk.length) {
     const c = pf.walk.shift();
-    povTiles(gl, c.poses, view, c.withFlat).forEach(u => pf.urls.add(u));
+    (pf.tpl ? flatTiles(pf.tpl, pf.subs, c.poses, view) : povTiles(gl, c.poses, view, c.withFlat)).forEach(u => pf.urls.add(u));
     if (pf.walk.length) return;
     pf.busy = true;
     fetchTiles([...pf.urls], pf.ctl.signal).then(() => { if (E.pf === pf) { pf.urls.clear(); pf.busy = false; request(E); } });
@@ -253,8 +284,10 @@ function povFeed(E, now) {
     pf.parked = true;
     gl.once("idle", () => { if (E.pf === pf) { pf.ready = true; request(E); } });
   } else if (pf.next < n && pf.next <= pl.next - 2 + POV_AHEAD) {
-    pf.walk = walkOf(povSectorPoses(E.sectors, pf.next++, view));
-  } else if (pf.next >= n && !pf.outro) {   // after the last landing: the pull-out to everything in the period
+    // the flat map's tiles are plain sums, so a whole sector at once
+    pf.walk = pf.tpl ? [{ poses: flatSectorPoses(E, pf.next, pf.next === pf.first ? camOf(E.map) : null) }] : walkOf(povSectorPoses(E.sectors, pf.next, view));
+    pf.next++;
+  } else if (!pf.tpl && pf.next >= n && !pf.outro) {   // after the last landing: the pull-out to everything in the period
     const s = E.sectors[n - 1];
     pf.outro = true;
     pf.walk = walkOf(engagePoses(fitPose(E), povCamera(s.route, s.rev, 1, view)), true);
@@ -702,7 +735,7 @@ function pick(E, x, y) {
 
 // ── component ───────────────────────────────────────────────────────────────
 
-export default function MapView({ data, year, monthIdx, theme, animate = true, onOpenSector, computeFlightTimes, legacyFollow }) {
+export default function MapView({ data, year, monthIdx, theme, animate = true, onOpenSector, computeFlightTimes }) {
   const isLight = theme === "light";
   const colors = MAP_COLORS[isLight ? "light" : "dark"];
   const acc = isLight ? "#0b8a78" : MINT;
@@ -710,11 +743,11 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   const [rangeFrom, setRangeFrom] = useState(""), [rangeTo, setRangeTo] = useState("");   // "" = the default: first flight to today
   const [exportOpen, setExportOpen] = useState(false);
   const [speed, setSpeed] = useState(() => { const s = Number(store.get("elb_map_speed", "1")); return s >= SPEED_MIN && s <= SPEED_MAX ? s : 1; });
-  // "cruise" (Cinematic) or "close" (Chase). Before it lived here it was a Settings choice (legacyFollow): "zoom" was Close, the rest become Cruise.
-  const [followMode, setFollowMode] = useState(() => { const m = store.get("elb_map_follow", ""); return m === "close" || m === "cruise" || m === "pov" ? m : legacyFollow === "zoom" ? "close" : "cruise"; });
+  // "cruise" (Cinematic), "close" (Chase) or "pov" (Tail Cam): the last one picked, else Cinematic
+  const [followMode, setFollowMode] = useState(() => { const m = store.get("elb_map_follow", ""); return m === "close" || m === "cruise" || m === "pov" ? m : "cruise"; });
   const [follow, setFollow] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [mapLoading, setMapLoading] = useState(false);   // POV: the first tiles are loading before take-off
+  const [mapLoading, setMapLoading] = useState(false);   // following: the first tiles are loading before take-off
   const [selected, setSelected] = useState(null);
   const [online, setOnline] = useState(() => navigator.onLine);
   const mapEl = useRef(null), glEl = useRef(null), skyEl = useRef(null), canvasEl = useRef(null), tipEl = useRef(null);
@@ -841,8 +874,10 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, []);
   const baseKey = online ? defaultBasemap(isLight) : "vector";
-  // updateWhenZooming: false keeps the tile level steady while follow zooms, so tiles are not thrown away mid-flight
-  useEffect(() => mountBasemap(R.current.map, baseKey, colors, { updateWhenZooming: false, loadPad: 0.5 }), [baseKey, colors]);
+  // The tile level follows the zoom, so place names stay sharp (following loads the tiles ahead, so a new level is ready).
+  // updateWhenIdle: false loads tiles while the camera moves on phones too. crossOrigin: the same kind of request as the
+  // loading ahead, so both use one cached copy.
+  useEffect(() => mountBasemap(R.current.map, baseKey, colors, { updateWhenIdle: false, loadPad: 0.5, crossOrigin: true }), [baseKey, colors]);
 
   // A new period: stop, clear what was in the air, fade the routes in and fly the camera to fit them.
   useEffect(() => {
