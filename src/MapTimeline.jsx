@@ -100,7 +100,7 @@ const fmtSpeed = v => `${+v.toFixed(2)}×`;
 const FOLLOW_MODES = [
   { id: "cruise", name: "Cinematic" },   // close for take-off and landing, wide in between
   { id: "close", name: "Chase" },        // stays close on the aircraft
-  { id: "pov", name: "POV" },           // behind the aircraft on a tilted map
+  { id: "pov", name: "Tail Cam" },      // behind the aircraft on a tilted map
 ];
 
 // A small panel above the bar. It fades in and out, and slides left if it would run past the bar's right edge.

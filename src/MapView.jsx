@@ -8,7 +8,8 @@ import { MAP_COLORS, ROUTE_COLOR_ARR, defaultBasemap, createBasePanes, mountBase
 import { drawSky, skyAt } from "./povSky";
 import {
   collectSectors, periodRange, buildScene, posOn, heading, countUpTo, ease, routeWidth, fromUnit, toUnit,
-  smoothstep, povSkyMix, povSectorPoses, povSlotMs, povCamera, povBlend, povOverview, povAltitude, povViewer, POV_GAP_MS, POV_ENGAGE_MS,
+  smoothstep, povSkyMix, povSectorPoses, povSlotMs, povCamera, povBlend, povEngage, povFlat, povEdgeZoom, povProjection, povOverview, povAltitude, povViewer,
+  POV_GAP_MS, POV_ENGAGE_MS, POV_GROUND_MS,
 } from "./mapViewData";
 import MapTimeline, { SPEED_MIN, SPEED_MAX } from "./MapTimeline";
 import MapExportModal from "./MapExportModal";
@@ -176,6 +177,11 @@ function followCam(E, now) {
 // on that same view, so the swap can't be seen. A break in the chain pulls out flat, glides over and dives back in.
 // Returns true while it holds the camera.
 const flatPose = (u, v, zoom) => ({ u, v, zoom, pitch: 0, bearing: 0, pad: 0 });
+const leafletPose = E => { const map = E.map, z = map.getZoom(), S = 256 * 2 ** z, c = map.project(map.getCenter(), z); return flatPose(c.x / S, c.y / S, z - 1); };
+const fitPose = E => { const f = fitView(E); return flatPose(f.u, f.v, f.z - 1); };
+// The camera poses of a dive from the flat map to the chase view (or, read backwards, the pull-out), for loading ahead
+const engagePoses = (flat, chase) => Array.from({ length: 9 }, (_, i) => povEngage(flat, chase, i / 8));
+const POV_INTRO_MS = POV_ENGAGE_MS + POV_GROUND_MS;
 function povShow(E, on) {
   E.glEl.classList.toggle("on", on);
   E.glEl.parentNode.classList.toggle("mv-pov", on);   // the flat map takes no touch and its buttons fade while POV is up
@@ -187,21 +193,80 @@ function paintSky(E, pose, view, s, rp, sNext, k, lat, lng, now) {
   drawSky(E.skyCtx, view.w, view.h, { bearing: pose.bearing, pitch: pose.pitch, zoom: pose.zoom, lat, pad: pose.pad * view.h, globe: 1 - E.pv.proj },
     povSkyMix(skyAt(s, rp, lat, lng, E.isLight), sNext && skyAt(sNext, 0, lat, lng, E.isLight), k), now, E.animate, E.skySt);
 }
-// POV loads the map ahead of the plane: before take-off the first ten sectors' tiles (10 s at most), then while it
-// flies it keeps the next ten sectors loading, one sector at a time.
-const POV_AHEAD = 10, POV_HOLD_MS = 10000;
-function povFeed(E, now) {
+// POV loads the map ahead of the plane. Before take-off: the dive in from the flat map and the first sector, then the
+// hidden map waits on the flat view the dive starts from until everything on it is drawn (5 s at most in all). While it
+// flies it keeps the next ten sectors loading, one sector at a time, and after the last one the pull-out to the flat
+// map. A sector's poses are walked a few per frame, so working out its tiles never stalls a frame.
+const POV_AHEAD = 10, POV_HOLD_MS = 5000, POV_WALK = 6;
+const walkOf = (poses, withFlat = false) => {
+  const out = [];
+  for (let i = 0; i < poses.length; i += POV_WALK) out.push({ poses: poses.slice(i, i + POV_WALK), withFlat });
+  return out;
+};
+// the hold ends: when the map is still flat, the camera dives in and the aircraft waits on the ground before take-off
+function povGo(E, now) {
   const pl = E.pl;
-  if (!pl || !E.gl || !povOn(E)) { if (pl?.hold) { pl.hold = 0; E.ui.setLoading(false); } return; }
-  const n = E.sectors.length;
-  if (!E.pf) { const i = Math.max(0, pl.next - (pl.flown ? 2 : 1)); E.pf = { ctl: new AbortController(), next: i, first: i, busy: false }; }
+  pl.hold = 0;
+  E.ui.setLoading(false);
+  if (povOn(E) && E.gl && !E.pv.mix) pl.end = now + POV_INTRO_MS / E.speed;
+}
+// The POV map's projection, which curls with the zoom on its own; set again only for a new screen size, since MapLibre
+// reloads every tile when it is set
+function povProj(E) {
+  const edge = povEdgeZoom(E.view);
+  if (edge !== E.pv.edge) { E.pv.edge = edge; E.gl.setProjection(povProjection(edge)); }
+}
+// the hidden map on a flat pose, the flat map's tiles fully on top
+function povPark(E, pose) {
+  const gl = E.gl, [lat, lng] = fromUnit(pose.u, pose.v);
+  povProj(E);
+  povFlatLayer(E, 1);
+  gl.jumpTo({ center: [lng, lat], zoom: pose.zoom, pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+}
+function povFeed(E, now) {
+  const pl = E.pl, gl = E.gl;
+  if (!pl || !gl || !povOn(E)) { if (pl?.hold) povGo(E, now); return; }
+  const n = E.sectors.length, view = E.view;
+  if (!E.pf) {
+    const i = Math.max(0, pl.next - (pl.flown ? 2 : 1));
+    E.pf = { ctl: new AbortController(), next: i, first: i, walk: [], urls: new Set(), busy: false, outro: false, start: null, parked: false, ready: false };
+    if (pl.hold && !E.pv.mix) {   // the dive in, from the flat map as it is now
+      const s = E.sectors[i];
+      E.pf.start = leafletPose(E);
+      E.pf.walk = walkOf(engagePoses(E.pf.start, povCamera(s.route, s.rev, 0, view)), true);
+    }
+  }
   const pf = E.pf;
-  if (pl.hold && (pf.next >= Math.min(n, pf.first + POV_AHEAD) || now - pl.hold > POV_HOLD_MS)) { pl.hold = 0; E.ui.setLoading(false); }
-  if (pf.busy || pf.next >= n || pf.next > pl.next - 2 + POV_AHEAD) return;
-  pf.busy = true;
-  if (!E.pv.mix && E.pv.proj !== 0) { E.gl.setProjection({ type: "globe" }); E.pv.proj = 0; }   // the tiles the chase view needs, as a globe
-  fetchTiles(povTiles(E.gl, povSectorPoses(E.sectors, pf.next, E.view), E.view), pf.ctl.signal)
-    .then(() => { if (E.pf === pf) { pf.next++; pf.busy = false; request(E); } });
+  if (pl.hold && (now - pl.hold > POV_HOLD_MS || (pf.start ? pf.ready : pf.next > pf.first && !pf.busy && !pf.walk.length))) povGo(E, now);
+  if (pf.busy || (pl.hold && pf.parked)) return;
+  if (pf.walk.length) {
+    const c = pf.walk.shift();
+    povTiles(gl, c.poses, view, c.withFlat).forEach(u => pf.urls.add(u));
+    if (pf.walk.length) return;
+    pf.busy = true;
+    fetchTiles([...pf.urls], pf.ctl.signal).then(() => { if (E.pf === pf) { pf.urls.clear(); pf.busy = false; request(E); } });
+    return;
+  }
+  // what to load next
+  if (pl.hold && pf.start && pf.next > pf.first) {   // the first sector is in: wait until the flat view is drawn
+    povPark(E, pf.start);
+    pf.parked = true;
+    gl.once("idle", () => { if (E.pf === pf) { pf.ready = true; request(E); } });
+  } else if (pf.next < n && pf.next <= pl.next - 2 + POV_AHEAD) {
+    pf.walk = walkOf(povSectorPoses(E.sectors, pf.next++, view));
+  } else if (pf.next >= n && !pf.outro) {   // after the last landing: the pull-out to everything in the period
+    const s = E.sectors[n - 1];
+    pf.outro = true;
+    pf.walk = walkOf(engagePoses(fitPose(E), povCamera(s.route, s.rev, 1, view)), true);
+  }
+}
+// The flat map's tiles over the POV map at opacity op; hidden at 0, so it loads no tiles while it can't be seen
+function povFlatLayer(E, op) {
+  const pv = E.pv, gl = E.gl;
+  if (op === pv.flatOp) return;
+  if (!op !== !pv.flatOp) gl.setLayoutProperty("pov-flat", "visibility", op ? "visible" : "none");
+  if (op) gl.setPaintProperty("pov-flat", "raster-opacity", op);
+  pv.flatOp = op;
 }
 function povStep(E, now) {
   const dt = Math.min(64, now - (E.pvLast || now) || 16);
@@ -216,12 +281,14 @@ function povStep(E, now) {
   if (dir !== pv.dir) {
     pv.dir = dir;
     if (dir > 0 && !pv.mix) {   // in from wherever the flat map is
-      const map = E.map, z = map.getZoom(), S = 256 * 2 ** z, c = map.project(map.getCenter(), z);
-      pv.flat = flatPose(c.x / S, c.y / S, z - 1);
+      pv.flat = leafletPose(E);
       if (E.tip) E.tip.style.display = "none";
       povShow(E, true);
     }
-    if (dir < 0) { const f = fitView(E); pv.flat = flatPose(f.u, f.v, f.z - 1); }   // out to everything in the period
+    if (dir < 0) {   // out to everything in the period. The flat map, hidden underneath, goes there now so its tiles are in by the hand-back.
+      pv.flat = fitPose(E);
+      E.map.setView(fromUnit(pv.flat.u, pv.flat.v), pv.flat.zoom + 1, { animate: false });
+    }
   }
   pv.mix = Math.max(0, Math.min(1, pv.mix + dir * dt * E.speed / POV_ENGAGE_MS));
   const G = E.pl && E.pl.gap;
@@ -236,6 +303,11 @@ function povStep(E, now) {
     const A = povCamera(prev.route, prev.rev, 1, view), B = povCamera(next.route, next.rev, 0, view);
     const M = povOverview(posOn(prev.route, prev.rev, 1), posOn(next.route, next.rev, 0), view);
     pv.chase = g < 0.5 ? povBlend(A, M, smoothstep(0, 0.5, g)) : povBlend(M, B, smoothstep(0.5, 1, g));
+  } else if (E.pl && !E.pl.flown && E.sectors[E.pl.next - 1]) {   // the dive in: to the first sector's take-off, where the aircraft waits
+    const s = E.sectors[E.pl.next - 1];
+    pv.chase = povCamera(s.route, s.rev, 0, view);
+    skyS = s;
+    skyRp = 0;
   } else if (F) {
     const age = now - F.t0, u = age / F.dur;
     if (u < 1) pv.chase = povCamera(F.r, F.rev, ease(Math.max(0, u)), view);
@@ -246,13 +318,14 @@ function povStep(E, now) {
       skyK = k;
     } else pv.chase = povCamera(F.r, F.rev, 1, view);
   }
-  const k = smoothstep(0, 1, pv.mix);
-  const pose = povBlend(pv.flat, pv.chase || pv.flat, k, 1 - (1 - k) ** 2);
+  const pose = povEngage(pv.flat, pv.chase || pv.flat, pv.mix);
   pv.pose = pose;
-  // the globe unrolls flat as the camera pulls out to the flat view (and rolls up going in), so the hand-over to the
-  // flat map is flat to flat and can't be seen
-  const flat = Math.round((1 - k) * 100) / 100;
-  if (flat !== pv.proj) { pv.proj = flat; gl.setProjection({ type: flat ? ["vertical-perspective", "mercator", flat] : "globe" }); }
+  // the map curls only as far as the zoom lets it without the earth's edge showing, so it rolls up as the camera dives
+  // in and unrolls flat as it pulls out. On top, the flat map's own tiles fade out going in and back in coming out, so
+  // the hand-over to the flat map is the same picture both ways.
+  povProj(E);
+  pv.proj = povFlat(pose.zoom, view);
+  povFlatLayer(E, Math.round((1 - smoothstep(0, 0.6, smoothstep(0, 1, pv.mix))) * 100) / 100);
   const [lat, lng] = fromUnit(pose.u, pose.v);
   paintSky(E, pose, view, skyS, skyRp, skyNext, skyK, lat, lng, now);
   gl.jumpTo({ center: [lng, lat], zoom: pose.zoom, pitch: pose.pitch, bearing: pose.bearing, padding: { top: pose.pad * view.h, bottom: 0, left: 0, right: 0 } });
@@ -363,6 +436,9 @@ function draw(E, now) {
   // P: unit space to screen. Flat, it is Leaflet's Mercator; in POV, the tilted map's own projection (over the terrain).
   // vis: whether a box in unit space can be on screen.
   const pov = E.pv.mix > 0;
+  // how tilted the Tail Cam view is (0 flat), eased like the camera: the height, the shadows and the hidden route line
+  // follow it, so they settle onto the flat map with the camera instead of jumping at the hand-over
+  const tilt = pov ? smoothstep(0, 1, E.pv.mix) : 0;
   let P, vis, cu;
   if (pov) {
     const gl = E.gl, b = gl.getBounds(), [u0, v1] = toUnit(b.getSouth(), b.getWest()), [u1, v0] = toUnit(b.getNorth(), b.getEast());
@@ -397,7 +473,11 @@ function draw(E, now) {
     const fade = r.fadeAt ? Math.min(1, (now - r.fadeAt) / 350) : 1;
     const b = rangeOf(r);
     ctx.lineWidth = routeWidth(n) + (hasSel && on && sel.t === "r" ? 1 : 0);
-    ctx.globalAlpha = ramp * fade * (on ? 0.92 : 0.12);
+    // Tail Cam: the route being flown fades out at take-off, since its raised trail and the shadow under it show the
+    // way, and comes back as the trail cools after landing
+    let hide = 0;
+    if (pov) E.flyers.forEach(F => { const age = now - F.t0; if (F.r === r && age >= 0) hide = Math.max(hide, Math.min(1, age / 400, 1 - (age - F.dur) / (F.life - F.dur))); });
+    ctx.globalAlpha = ramp * fade * (on ? 0.92 : 0.12) * (1 - hide * tilt);
     for (let k = -2; k <= 2; k++) {
       if (!vis(b[0] + k, b[1] + k, b[2], b[3])) continue;
       const A = P(r.u[0] + k, r.v[0]), B = P(r.u[r.u.length - 1] + k, r.v[r.v.length - 1]);
@@ -459,11 +539,32 @@ function draw(E, now) {
     const s = ease(Math.min(1, u));
     const k = Math.round(cu - posOn(F.r, F.rev, s)[0]);   // the copy of the world on screen
     const at = t => { const p = posOn(F.r, F.rev, t); return P(p[0] + k, p[1]); };
-    ctx.globalAlpha = ramp * (moving ? 1 : 1 - (age - F.dur) / (F.life - F.dur));
+    // Tail Cam: the trail and the aircraft are raised by their height (up the screen, 7% of it at cruise, more for
+    // points nearer the camera) over a soft shadow cast to the side, as by a low sun, so it shows beside the trail even
+    // when the camera looks straight along it
+    let up = at, shade = at;
+    if (pov) {
+      const H = 0.07 * h * tilt, near = t => { const p = posOn(F.r, F.rev, t), a = P(p[0] + k, p[1]), b = P(p[0] + k, p[1] + 1e-4); return a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0; };
+      const n0 = near(s) || 1;
+      const off = (t, x, y) => { const q = at(t), a = povAltitude(t); if (!q || !a) return q; const L = H * a * Math.min(3, near(t) / n0); return [q[0] + x * L, q[1] + y * L]; };
+      up = t => off(t, 0, -1);
+      shade = t => off(t, 0.7, 0.2);
+    }
+    const fade = ramp * (moving ? 1 : 1 - (age - F.dur) / (F.life - F.dur));
+    if (pov) {
+      ctx.save();
+      ctx.globalAlpha = fade * 0.4 * tilt;
+      [ctx.strokeStyle, ctx.shadowColor, ctx.shadowBlur, ctx.lineWidth] = ["#000", "#000", 3 * E.dpr, 3];
+      ctx.beginPath();
+      trace(ctx, 29, i => shade(s * i / 28));
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.globalAlpha = fade;
     ctx.strokeStyle = E.flyColor;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2 + 0.5 * tilt;
     ctx.beginPath();
-    trace(ctx, 29, i => at(s * i / 28));
+    trace(ctx, 29, i => up(s * i / 28));
     ctx.stroke();
     // the aircraft: in flight, or turning at the destination toward its next take-off
     const turning = !moving && F.turn > 0 && age < F.dur + F.turn;
@@ -478,36 +579,55 @@ function draw(E, now) {
         const a = F.from + d * ease((age - F.dur) / F.turn), q = posOn(F.r, F.rev, 1);
         ang = scr(p, P(q[0] + k + Math.cos(a) * 1e-4, q[1] + Math.sin(a) * 1e-4));   // that unit-space angle as seen on screen
       }
-      // POV fakes the height (after MapMyFlight): the aircraft grows a little, its shadow drifts off and softens, and the
-      // wings narrow as it banks
-      let sc = 0.85, wing = 1, shadow = null;
-      if (pov) {
-        const alt = moving ? povAltitude(s) : 0, size = 15 * (1 + alt * 0.22), off = size * (0.28 + alt * 1.7);
-        sc *= 1 + alt * 0.22;
-        if (moving && s > 0.016 && s < 0.984) {
-          const turn = scr(at(s), at(s + 0.016)) - scr(at(s - 0.016), at(s));
-          const bank = Math.max(-26, Math.min(26, Math.atan2(Math.sin(turn), Math.cos(turn)) * 180 / Math.PI * 1.4)) * alt;
-          wing = Math.max(0.78, Math.cos(bank * Math.PI / 180));
-        }
-        shadow = [`rgba(0, 0, 0, ${0.55 - alt * 0.22})`, size * (0.12 + alt * 0.55) * d, off * 0.5 * d, off * d];   // offsets and blur are in device pixels
+      // in POV the wings narrow as it banks
+      const alt = pov && moving ? povAltitude(s) * tilt : 0;
+      let wing = 1;
+      if (alt && s > 0.016 && s < 0.984) {
+        const turn = scr(at(s), at(s + 0.016)) - scr(at(s - 0.016), at(s));
+        const bank = Math.max(-26, Math.min(26, Math.atan2(Math.sin(turn), Math.cos(turn)) * 180 / Math.PI * 1.4)) * alt;
+        wing = Math.max(0.78, Math.cos(bank * Math.PI / 180));
       }
-      ctx.globalAlpha = 1;
-      ctx.save();
-      if (shadow) [ctx.shadowColor, ctx.shadowBlur, ctx.shadowOffsetX, ctx.shadowOffsetY] = shadow;
-      ctx.translate(p[0], p[1]);
-      ctx.rotate(ang);
-      ctx.scale(sc, sc * wing);
-      ctx.fillStyle = "#fff";
-      ctx.strokeStyle = E.isLight ? "#0a1020" : colors.ocean;
-      ctx.lineWidth = 0.9;
-      ctx.fill(PLANE);
-      ctx.shadowColor = "transparent";
-      ctx.stroke(PLANE);
-      ctx.restore();
+      const q = up(s), q2 = moving && alt && up(Math.min(1, s + 0.01));   // raised, it points along the raised trail
+      drawPlane(E, q || p, q && q2 && s < 0.99 ? scr(q, q2) : ang, pov, alt, wing, shade(s) || p, ang);
     }
     return true;
   });
+  // POV, before the first take-off: the aircraft waits at the departure, pointing the way it will take off
+  const pl = E.pl, s0 = pl && !pl.hold && !pl.flown && E.sectors[pl.next - 1];
+  if (pov && s0 && !E.flyers.some(F => now - F.t0 < F.dur + F.turn)) {
+    const q = posOn(s0.route, s0.rev, 0), k = Math.round(cu - q[0]), a = heading(s0.route, s0.rev, 0);
+    const p = P(q[0] + k, q[1]), p2 = P(q[0] + k + Math.cos(a) * 1e-4, q[1] + Math.sin(a) * 1e-4);
+    if (p && p2) drawPlane(E, p, Math.atan2(p2[1] - p[1], p2[0] - p[0]), pov);
+  }
   ctx.globalAlpha = 1;
+}
+// The aircraft at screen point p, pointing ang (radians on screen). Tail Cam fakes the height: with alt (0 on the
+// ground, 1 at cruise) the aircraft, drawn raised, grows a little, over a dark shadow on the ground at g (pointing
+// gAng) that softens with height; wing narrows it.
+function drawPlane(E, p, ang, pov, alt = 0, wing = 1, g = p, gAng = ang) {
+  const { ctx, colors } = E, d = E.dpr;
+  const sc = 0.85 * (pov ? 1 + alt * 0.22 : 1);
+  ctx.globalAlpha = 1;
+  if (pov && g) {
+    const c = `rgba(0, 0, 0, ${(0.7 - alt * 0.2) * smoothstep(0, 1, E.pv.mix)})`;
+    ctx.save();
+    [ctx.fillStyle, ctx.shadowColor, ctx.shadowBlur] = [c, c, 15 * (0.1 + alt * 0.45) * d];   // blur is in device pixels
+    ctx.translate(g[0], g[1]);
+    ctx.rotate(gAng);
+    ctx.scale(0.85, 0.85 * wing);
+    ctx.fill(PLANE);
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.translate(p[0], p[1]);
+  ctx.rotate(ang);
+  ctx.scale(sc, sc * wing);
+  ctx.fillStyle = "#fff";
+  ctx.strokeStyle = E.isLight ? "#0a1020" : colors.ocean;
+  ctx.lineWidth = 0.9;
+  ctx.fill(PLANE);
+  ctx.stroke(PLANE);
+  ctx.restore();
 }
 
 function frame(E, now) {
@@ -619,7 +739,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   const R = useRef({
     map: null, ctx: null, canvas: null, view: null, dpr: 1, raf: 0, flyers: [], pending: new Set(), pl: null, tween: null,
     labels: new Map(), labelDirty: true, lastLayout: 0, idleUntil: 0, lastCam: 0, camBusy: false, camMoved: false, inFrame: false,
-    rampT0: 0, fitted: false, ui: {}, gl: null, pv: { mix: 0, dir: 0, flat: null, chase: null },
+    rampT0: 0, fitted: false, ui: {}, gl: null, pv: { mix: 0, dir: 0, flat: null, chase: null, flatOp: 1 },
   });
 
   // What the engine reads: always the latest props and state.
@@ -752,7 +872,10 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
     return () => {
       dead = true;
       if (E.pv.mix) { E.pv.mix = 0; E.pv.dir = 0; povShow(E, false); }
-      E.pv.proj = null;   // a new map starts as a globe
+      E.pv.edge = null;   // a new map starts as a globe, with the flat map's tiles showing
+      E.pv.flatOp = 1;
+      E.pf?.ctl.abort();   // its loading starts again on the new map
+      E.pf = null;
       E.gl?.remove();
       E.gl = null;
     };
@@ -773,11 +896,12 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   const changeScope = s => { setScope(s); store.set("elb_map_scope", s); };
   const pov = follow && followMode === "pov" && online;
   const avail = playing && cut > 0 ? slotMs(lenMax, speed, sectors[cut - 1], pov) : Infinity;
-  // Time left: while playing, the rest of the sector in the air plus every one after it; idle, from where Play would start
+  // Time left: while playing, the rest of the sector in the air plus every one after it; idle, from where Play would start.
+  // In POV the dive in and the wait on the ground count too (while loading, and from idle).
   const getRemain = () => {
-    const E = R.current;
-    if (E.pl) return remainMs(sectors, speed, lenMax, E.pl.next - 1, Math.max(0, E.pl.end - performance.now()), pov, !!E.pl.gap || !E.pl.flown);
-    return remainMs(sectors, speed, lenMax, cut >= sectors.length ? 0 : cut, 0, pov);
+    const E = R.current, intro = pov ? POV_INTRO_MS / speed : 0;
+    if (E.pl) return remainMs(sectors, speed, lenMax, E.pl.next - 1, Math.max(0, E.pl.end - performance.now()) + (E.pl.hold ? intro : 0), pov, !!E.pl.gap || !E.pl.flown);
+    return remainMs(sectors, speed, lenMax, cut >= sectors.length ? 0 : cut, intro, pov);
   };
   const dmy = iso => iso.split("-").reverse().join("/");
   const period_ = scope === "range" ? `${dmy(from)} to ${dmy(to)}` : scope === "year" ? String(year) : `${MONTHS[monthIdx]} ${year}`;

@@ -1,7 +1,7 @@
 // Checks the Logbook MAP view's sector order, return legs, routes and projection (the parts a typo would silently break).
 // Run: npm run check:mapview
 import assert from "node:assert/strict";
-import { collectSectors, periodRange, rowDate, buildScene, posOn, heading, countUpTo, toUnit, fromUnit, povSlotMs, povCamera, povBlend, povOverview, povViewer, povSkyTime, povSkyLight, povSkyMix, povSectorPoses } from "../src/mapViewData.js";
+import { collectSectors, periodRange, rowDate, buildScene, posOn, heading, countUpTo, toUnit, fromUnit, povSlotMs, povCamera, povBlend, povOverview, povViewer, povSkyTime, povSkyLight, povSkyMix, povSectorPoses, povGlobe, povFlat, povEdgeZoom, povProjection, povEngage } from "../src/mapViewData.js";
 import { tileUrl } from "../src/povPrefetch.js";
 
 let passed = 0;
@@ -137,8 +137,9 @@ check("POV: pitch 60 (46 portrait) on the ground, 48 (38) at mid-cruise", () => 
   }
 });
 
-check("POV: take-off and landing share one zoom on short and long routes, cruise cranes out", () => {
+check("POV: take-off and landing share one zoom on short and long routes, cruise cranes out, never out to a half-curled map", () => {
   const [hop, , long] = chain();
+  for (const v of [VIEW, TALL, { w: 1920, h: 900 }]) for (let i = 0; i <= 20; i++) assert.equal(povGlobe(povCamera(long.route, long.rev, i / 20, v).zoom, v), 1);
   const z = [povCamera(hop.route, hop.rev, 1, VIEW).zoom, povCamera(long.route, long.rev, 0, VIEW).zoom, povCamera(long.route, long.rev, 1, VIEW).zoom];
   assert.ok(Math.abs(z[0] - z[1]) < 1e-9 && Math.abs(z[1] - z[2]) < 1e-9);
   assert.ok(povCamera(long.route, long.rev, 0.5, VIEW).zoom <= z[0] - 0.85 + 1e-9);
@@ -245,6 +246,29 @@ check("POV tiles: each sector lists its poses, with the glide first when it leav
   assert.equal(g.length, 24);
   assert.ok(g[1].pitch === 0 && g.every(p => Number.isFinite(p.u) && Number.isFinite(p.zoom)));
   assert.equal(tileUrl("https://t.example/{z}/{x}/{y}.mvt", { z: 6, x: 50, y: 31 }), "https://t.example/6/50/31.mvt");
+});
+
+check("POV curl: flat when zoomed out, a globe at the chase zoom, and only once a globe would fill the screen", () => {
+  const ground = Math.log2(VIEW.w / 512) + 6, edge = povEdgeZoom(VIEW);
+  assert.equal(povGlobe(2, VIEW), 0, "a month's flat view stays flat");
+  assert.equal(povGlobe(ground, VIEW), 1, "the chase view is a globe");
+  assert.equal(povFlat(2, VIEW), 1);
+  let prev = 0;
+  for (let z = 1; z <= 8; z += 0.1) { const g = povGlobe(z, VIEW); assert.ok(g >= prev && g >= 0 && g <= 1); prev = g; }
+  // where it starts to curl, a globe of that size (at the equator, the smallest) reaches past the screen's corners
+  const d = 1.5 * VIEW.h, R = 512 * 2 ** edge / (2 * Math.PI);
+  assert.ok(Math.abs(Math.asin(R / (R + d)) - Math.atan(Math.hypot(VIEW.w, VIEW.h) / 2 / d)) < 1e-9, "the earth's edge is just off the screen");
+  assert.ok(povEdgeZoom({ w: 2400, h: 1400 }) > edge, "a bigger screen waits for a closer zoom");
+  assert.deepEqual(povProjection(3).type, ["interpolate", ["linear"], ["zoom"], 3, "mercator", 4, "vertical-perspective"]);
+});
+
+check("POV dive: starts on the flat view and ends on the chase pose, the centre ahead of the zoom", () => {
+  const flat = { u: 0.2, v: 0.45, zoom: 2, pitch: 0, bearing: 0, pad: 0 }, chase = { u: 0.25, v: 0.47, zoom: 6.5, pitch: 60, bearing: 120, pad: 0.3 };
+  assert.deepEqual(povEngage(flat, chase, 0), flat);
+  const end = povEngage(flat, chase, 1);
+  for (const k of ["u", "v", "zoom", "pitch", "bearing", "pad"]) assert.ok(Math.abs(end[k] - chase[k]) < 1e-9, k);
+  const mid = povEngage(flat, chase, 0.5);
+  assert.ok((mid.u - flat.u) / (chase.u - flat.u) > (mid.zoom - flat.zoom) / (chase.zoom - flat.zoom));
 });
 
 console.log(`\n${passed} checks passed`);

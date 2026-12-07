@@ -412,9 +412,12 @@ export const CHANGELOG = [
   },
   {
     v: "v4.9", date: "December 2026", current: true,
-    title: "POV camera",
+    title: "Tail Cam",
     notes: [
-      "NEW: POV camera on the map: follow the aircraft from behind over a 3D globe with terrain, from take-off to landing, under the real sky for the time of the flight: stars, the Milky Way and the moon by night, the sun by day.",
+      "NEW: Tail Cam on the map: follow the aircraft from behind over a 3D globe with terrain, from take-off to landing, under the real sky for the time of the flight: stars, the Milky Way and the moon by night, the sun by day.",
+      "IMP: Tail Cam: the flat map curls into the globe as the camera dives to the first departure, and unrolls flat again after the last landing. The earth's edge never shows as a ball.",
+      "IMP: Tail Cam: the map loads before take-off (5 s at most) and keeps loading ahead of the aircraft, which waits a moment on the ground before its first take-off.",
+      "IMP: Tail Cam: no dark squares while the map loads, and all of CARTO's place names, which fade in.",
     ],
   },
 ]

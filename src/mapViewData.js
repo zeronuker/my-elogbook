@@ -147,6 +147,7 @@ const bearingU = (a, b) => Math.atan2(b[0] - a[0], a[1] - b[1]) * 180 / Math.PI;
 export const povSlotMs = (km, speed) => (3500 + 5500 * Math.sqrt(Math.min(km, 10000) / 10000)) / speed;
 export const POV_GAP_MS = 2400;     // pull out, glide to the next departure and dive back in, when the chain breaks
 export const POV_ENGAGE_MS = 1800;  // flat map to chase view, and back
+export const POV_GROUND_MS = 1000;  // after the dive in, the aircraft waits this long on the ground before its first take-off
 
 // The zoom that fits a span of du x dv (unit space) on a w x h screen, with MapMyFlight's overview margins.
 export const povFitZoom = (du, dv, w, h) => Math.log2(Math.min(w * 0.84 / (Math.max(du, 1e-9) * 512), h * 0.64 / (Math.max(dv, 1e-9) * 512)));
@@ -156,7 +157,8 @@ export const povCruise = rp => smooth(0, 0.4, rp) * smooth(1, 0.6, rp);
 export const povAltitude = rp => smooth(0, 0.14, rp) * smooth(1, 0.86, rp);
 
 // The chase pose at eased position rp along a sector. Take-off and landing sit at one ground zoom on every route, so
-// chained sectors meet without a jump; cruise cranes out toward the route's own tracking zoom. pad is the top padding
+// chained sectors meet without a jump; cruise cranes out toward the route's own tracking zoom, but never out past the
+// zoom where the map is fully curled (MapLibre draws a half-curled map with a slanted horizon). pad is the top padding
 // as a share of the height: it puts the aircraft in the lower third. During a turnaround (turnAng: the aircraft's angle
 // on screen in radians, turnK: 0..1 through the turn) the camera swings round with it, and the orbit swaps sides.
 export function povCamera(route, rev, rp, { w, h }, turnAng, turnK) {
@@ -175,7 +177,7 @@ export function povCamera(route, rev, rp, { w, h }, turnAng, turnK) {
   let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
   for (let i = 0; i < route.u.length; i++) { u0 = Math.min(u0, route.u[i]); u1 = Math.max(u1, route.u[i]); v0 = Math.min(v0, route.v[i]); v1 = Math.max(v1, route.v[i]); }
   const zg = Math.log2(w / 512) + 6;                                                    // the Chase zoom: about 600 km across
-  const zc = Math.min(zg - 0.85, Math.max(povFitZoom(u1 - u0, v1 - v0, w, h) + 1.3, 3.7));
+  const zc = Math.min(zg - 0.85, Math.max(povFitZoom(u1 - u0, v1 - v0, w, h) + 1.3, 3.7, povEdgeZoom({ w, h }) + 1));
   return {
     u: p[0], v: p[1], zoom: zg + (zc - zg) * cruise,
     pitch: portrait ? 46 - 8 * cruise : 60 - 12 * cruise, bearing: ((bearing % 360) + 360) % 360, pad: 0.3,
@@ -189,6 +191,26 @@ export function povBlend(a, b, k, kPos = k) {
   const l = (x, y) => x + (y - x) * k;
   return { u: a.u + du * kPos, v: a.v + (b.v - a.v) * kPos, zoom: l(a.zoom, b.zoom), pitch: l(a.pitch, b.pitch), bearing: a.bearing + angDiff(b.bearing - a.bearing) * k, pad: l(a.pad, b.pad) };
 }
+
+// The pose mix (0..1) of the way from the flat map to the chase view: the centre moves ahead of the zoom, so a diving
+// camera keeps the aircraft in view.
+export const povEngage = (flat, chase, mix) => { const k = smooth(0, 1, mix); return povBlend(flat, chase, k, 1 - (1 - k) ** 2); };
+
+// The POV map curls from flat Mercator into a globe over one zoom level, from the zoom where a globe first fills the
+// screen, so the earth's edge never shows as a ball against the sky. The camera stands 1.5 screen heights from the
+// point it looks at (MapLibre's field of view); a globe of radius R px shows its edge inside the screen's corners when
+// R / (R + 1.5h) is under the sine of the angle to the corner. MapLibre's globe has a radius of 512 * 2^zoom / (2π cos lat)
+// px; this takes the equator, where it is smallest, so it holds at every latitude.
+export function povEdgeZoom({ w, h }) {
+  const d = 1.5 * h, s = Math.sin(Math.atan(Math.hypot(w, h) / 2 / d));
+  return Math.log2(2 * Math.PI * (d * s / (1 - s)) / 512);
+}
+// How much of a globe the POV map is at a zoom (0 flat, 1 globe), and how flat (1 flat, 0 globe)
+export const povGlobe = (zoom, view) => { const e = povEdgeZoom(view); return Math.max(0, Math.min(1, zoom - e)); };
+export const povFlat = (zoom, view) => 1 - povGlobe(zoom, view);
+// That as a MapLibre projection, which follows the zoom by itself. (MapLibre 6.9 reads a fixed ["vertical-perspective",
+// "mercator", t] as a full globe whatever t is, and every setProjection reloads all tiles, so it is set once per screen size.)
+export const povProjection = edge => ({ type: ["interpolate", ["linear"], ["zoom"], edge, "mercator", edge + 1, "vertical-perspective"] });
 
 // The flat pose that shows two points (a gap between sectors), never closer than a level out from the ground zoom.
 export function povOverview(a, b, { w, h }) {
