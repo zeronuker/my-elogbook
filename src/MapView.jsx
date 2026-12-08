@@ -15,6 +15,7 @@ import MapTimeline, { SPEED_MIN, SPEED_MAX } from "./MapTimeline";
 import MapExportModal from "./MapExportModal";
 import DatePicker from "@brand/DatePicker";
 import DrawnLoader from "@brand/DrawnLoader";
+import { motionOff } from "@brand/motion";
 import { povTiles, flatTiles, fetchTiles } from "./povPrefetch";
 import { useExitAnim } from "./useExitAnim";
 
@@ -206,6 +207,10 @@ function paintSky(E, pose, view, s, rp, sNext, k, lat, lng, now) {
 // Cinematic and Chase (and Tail Cam while its map can't load) do the same with the flat map's CARTO tiles, along the
 // follow camera's own path, with no dive, park or pull-out: the hold ends once the first sector's tiles are in.
 const POV_AHEAD = 10, POV_HOLD_MS = 5000, POV_WALK = 6;
+// The loader stays up at least two of its 2.1 s loops so it can be seen, even when the map is in sooner (looks only;
+// not with animations off, when it is a still picture). POV_HOLD_MS stays the most it waits.
+const LOADER_MIN_MS = 4200;
+const loaderSeen = (E, now) => !E.animate || motionOff() || now - E.pl.hold >= LOADER_MIN_MS;
 const flatBase = E => BASEMAPS[defaultBasemap(E.isLight)];
 const flatAhead = E => E.follow && E.online && !(povOn(E) && E.gl) && !!flatBase(E).url;
 // The follow camera along sector i: its target, plus the offset fading from `from` (where the camera is when play
@@ -268,7 +273,7 @@ function povFeed(E, now) {
     }
   }
   const pf = E.pf;
-  if (pl.hold && (now - pl.hold > POV_HOLD_MS || (pf.start ? pf.ready : pf.next > pf.first && !pf.busy && !pf.walk.length))) povGo(E, now);
+  if (pl.hold && (now - pl.hold > POV_HOLD_MS || (loaderSeen(E, now) && (pf.start ? pf.ready : pf.next > pf.first && !pf.busy && !pf.walk.length)))) povGo(E, now);
   if (pf.busy || (pl.hold && pf.parked)) return;
   if (pf.walk.length) {
     const c = pf.walk.shift();
