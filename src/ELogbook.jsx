@@ -1343,7 +1343,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
       >
         <svg
           width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-          style={{ animation: syncStatus === "syncing" ? "spin 1s linear infinite" : "none" }}
+          style={{ animation: syncStatus === "syncing" ? "cb-spin calc(var(--elb-dur, 260ms) * 3.85) linear infinite" : "none" }}
         >
           <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
           <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
@@ -1429,7 +1429,6 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     }}>
       <style>{`
         .elb-dlgbtn { transition: color 0.15s, background-color 0.15s, border-color 0.15s; }
-        @keyframes spin      { from { transform: rotate(0deg);   } to { transform: rotate(360deg); } }
         @keyframes fadeIn    { from { opacity: 0;                } to { opacity: 1;                } }
         @keyframes blink     { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
         @keyframes elb-mig-stripe { to { background-position: 28px 0; } }

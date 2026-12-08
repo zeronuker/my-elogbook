@@ -969,7 +969,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
         )}
         {mapLoad.mounted && (
           <div className={"mv-load elb-fade" + (mapLoad.closing ? " elb-closing" : "")}>
-            <DrawnLoader art="sync" message="Loading the map" />
+            <DrawnLoader art="route" message="Loading the map" />
           </div>
         )}
         {selExit.mounted && (
