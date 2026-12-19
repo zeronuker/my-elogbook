@@ -807,6 +807,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
       zoomSnap: 0, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false, worldCopyJump: true,
       attributionControl: false, zoomControl: false, minZoom: 1, maxZoom: 19, wheelPxPerZoomLevel: 90,
       maxBounds: [[-85.0511, -1e4], [85.0511, 1e4]], maxBoundsViscosity: 1,
+      bounceAtZoomLimits: false,   // a pinch stops at the zoom limit instead of stretching past it and snapping back
     }).setView([20, 0], 2);
     createBasePanes(map);
     // One Earth on screen: zoom out stops where the world is as wide as the map (and never below level 1). Sideways the
