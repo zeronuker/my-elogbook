@@ -46,6 +46,7 @@ async function loadManifest() {
 // Reads the device and the server and updates the state. Call it when Settings opens and at app start.
 export async function refresh() {
   if (!supported()) return;
+  files.clear();
   manifest = (navigator.onLine && (await loadManifest())) || manifest;   // offline: skip the server, use what is on the device
   for (const id of PACK_IDS) {
     if (busy === id) continue;
@@ -115,10 +116,16 @@ export async function remove(id) {
 }
 
 // The installed pack as a pmtiles Source, for `new PMTiles(packSource("map"))`. It reads straight from the stored file.
+// The File is kept between reads: opening it takes five storage calls, and a view asks for dozens of tiles at once (on an
+// iPad that made the offline map crawl). It is dropped when the pack changes, or when a read fails because the file did.
+const files = new Map();
+const openFile = id => { if (!files.has(id)) files.set(id, dirHandle(false).then(d => d.getFileHandle(id + ".pmtiles")).then(h => h.getFile())); return files.get(id); };
 export const packSource = id => ({
   getKey: () => "elb-pack:" + id,
   async getBytes(offset, length) {
-    const file = await (await (await dirHandle(false)).getFileHandle(id + ".pmtiles")).getFile();
-    return { data: await file.slice(offset, offset + length).arrayBuffer() };
+    for (let again = true; ; again = false) {
+      try { return { data: await (await openFile(id)).slice(offset, offset + length).arrayBuffer() }; }
+      catch (e) { files.delete(id); if (!again) throw e; }
+    }
   },
 });
