@@ -77,6 +77,12 @@ export default defineConfig({
           urlPattern: /^https:\/\/tiles\.claudeborne\.my\/assets\//,
           handler: 'CacheFirst',
           options: { cacheName: 'elb-map-assets', cacheableResponse: { statuses: [200] }, matchOptions: { ignoreVary: true } },
+        }, {
+          // CARTO's flat-map tiles the user has looked at, kept so those places still show offline when no map pack is
+          // installed. CARTO's terms allow caching for 30 days, so that is the limit; the cap is about 30 MB.
+          urlPattern: /^https:\/\/[a-d]\.basemaps\.cartocdn\.com\/(dark_all|light_all)\//,
+          handler: 'CacheFirst',
+          options: { cacheName: 'elb-carto-tiles', expiration: { maxEntries: 1500, maxAgeSeconds: 30 * 24 * 60 * 60 }, cacheableResponse: { statuses: [200] }, matchOptions: { ignoreVary: true } },
         }],
       },
     }),

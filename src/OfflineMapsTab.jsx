@@ -41,7 +41,7 @@ export default function OfflineMapsTab() {
         <SettingsRow label="Kept safe" hint={space?.kept ? "Your device agreed not to clear them." : "We'll ask when you download."}>
           <span className={"om-chip" + (space?.kept ? " ok" : "")}>{space?.kept ? "Yes" : "Not yet"}</span>
         </SettingsRow>
-        <SettingsNote>iOS may clear these files if you don't open the app for a long time. We'll tell you if that happens.</SettingsNote>
+        <SettingsNote>iOS may clear these files if you don't open the app for a long time. We'll tell you if that happens. Without a map, places you looked at recently are kept for 30 days.</SettingsNote>
       </SettingsSection>
       {PACKS.map(p => <Pack key={p.id} {...p} s={state[p.id]} otherBusy={busy && state[p.id].status !== "downloading" && state[p.id].status !== "verifying"} />)}
     </>

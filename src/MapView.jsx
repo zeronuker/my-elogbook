@@ -214,6 +214,7 @@ const POV_AHEAD = 10, POV_HOLD_MS = 5000, POV_WALK = 6;
 // not with animations off, when it is a still picture). POV_HOLD_MS stays the most it waits.
 const LOADER_MIN_MS = 4200;
 const loaderSeen = (E, now) => !E.animate || motionOff() || now - E.pl.hold >= LOADER_MIN_MS;
+const TILE_OPTS = { updateWhenIdle: false, loadPad: 0.5, crossOrigin: true };
 const flatBase = E => BASEMAPS[defaultBasemap(E.isLight)];
 const flatAhead = E => E.follow && E.online && !(povOn(E) && E.gl) && !!flatBase(E).url;
 // The follow camera along sector i: its target, plus the offset fading from `from` (where the camera is when play
@@ -892,7 +893,11 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   // The tile level follows the zoom, so place names stay sharp (following loads the tiles ahead, so a new level is ready).
   // updateWhenIdle: false loads tiles while the camera moves on phones too. crossOrigin: the same kind of request as the
   // loading ahead, so both use one cached copy.
-  useEffect(() => mountBasemap(R.current.map, baseKey, colors, { updateWhenIdle: false, loadPad: 0.5, crossOrigin: true }), [baseKey, colors]);
+  useEffect(() => mountBasemap(R.current.map, baseKey, colors, TILE_OPTS), [baseKey, colors]);
+  // Offline with no map pack: CARTO's tiles drawn over the outline. Places viewed before come from the service worker's cache
+  // (30 days); the outline shows through everywhere else.
+  const keptKey = !online && !mapPack ? (isLight ? "cartoLight" : "carto") : null;
+  useEffect(() => keptKey ? mountBasemap(R.current.map, keptKey, colors, TILE_OPTS) : undefined, [keptKey, colors]);
 
   // A new period: stop, clear what was in the air, fade the routes in and fly the camera to fit them.
   useEffect(() => {
