@@ -13,6 +13,7 @@ import { useEscClose } from "./useEscClose";
 import { useScrollLock } from "./useScrollLock";
 import { ANIM_SPEED_MS } from "./logbookConstants";
 import OfflineMapsTab from "./OfflineMapsTab";
+import { useMapUpdate } from "./useMapUpdate";
 
 // ════════════════════════════════════════════════════════════════════
 //  ClaudeBorne · eLogbook — Settings (the brand kit's shared SettingsWindow)
@@ -98,7 +99,7 @@ const SETTINGS_TABS = [
   { id: "profile",    label: "Profile",    hint: "pilot · licence · airline",     icon: "user" },
   { id: "appearance", label: "Appearance", hint: "theme · text · table · motion", icon: "palette" },
   { id: "logbook",    label: "Logbook",    hint: "display · hours · duty · sync", icon: "logbook" },
-  { id: "maps",       label: "Offline maps", hint: "map · terrain · storage",     icon: "nav" },
+  { id: "maps",       label: "Offline maps", hint: "map · terrain",     icon: "nav" },
   { id: "about",      label: "About",      hint: "help · update · changelog",     icon: "about" },
 ];
 // tab ids used before the Settings redesign
@@ -146,6 +147,7 @@ export default function SettingsModal({ open, onClose, settings, onSave, onPrevi
   const [savedFlash, setSavedFlash] = useState(false);
   const [footState, setFootState]   = useState(null); // null | "ask" | "done" (RESTORE DEFAULTS)
   const { mounted, closing } = useExitAnim(open);
+  const mapUpdate = useMapUpdate();   // a newer offline map is on offer: dot on its tab
   useScrollLock(mounted);
   const dirty = useRef(false);
   const draftRef = useRef(draft);
@@ -226,6 +228,8 @@ export default function SettingsModal({ open, onClose, settings, onSave, onPrevi
   };
 
   const tabLabel = SETTINGS_TABS.find((t) => t.id === tab)?.label || "";
+  const dot = <span role="img" aria-label="new version" style={{ display: "inline-block", width: 7, height: 7, borderRadius: "50%", background: "var(--cb-accent)", marginLeft: 8, verticalAlign: "middle" }} />;
+  const tabs = mapUpdate ? SETTINGS_TABS.map((t) => (t.id === "maps" ? { ...t, label: <>{t.label}{dot}</> } : t)) : SETTINGS_TABS;
   let footer = <span className={savedFlash ? "cbs-ok" : ""}>{savedFlash ? "Saved" : "Changes save as you go"}</span>;
   if (TAB_DEFAULTS[tab]) {
     footer = footState === "ask" ? (
@@ -249,7 +253,7 @@ export default function SettingsModal({ open, onClose, settings, onSave, onPrevi
   return (
     <>
       <style>{settingsCss}</style>
-      <SettingsWindow appName="eLogbook" version={currentVersion(CHANGELOG)} tabs={SETTINGS_TABS} active={tab}
+      <SettingsWindow appName="eLogbook" version={currentVersion(CHANGELOG)} tabs={tabs} active={tab}
         onTab={changeTab} onClose={close} closing={closing} anim={anim} footer={footer} zIndex={2090}>
         {tab === "profile"    && <ProfileTab    d={draft} upd={upd} userEmail={userEmail} onDeleteAccount={onDeleteAccount} onReauthAndDelete={onReauthAndDelete} onReauthAndDeleteGoogle={onReauthAndDeleteGoogle} onReauthAndDeleteGooglePopup={onReauthAndDeleteGooglePopup} userProvider={userProvider} />}
         {tab === "appearance" && <AppearanceTab d={draft} upd={upd} />}

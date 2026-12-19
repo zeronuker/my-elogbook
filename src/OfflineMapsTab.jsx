@@ -18,37 +18,27 @@ const pct = s => (s.total ? Math.min(100, Math.floor((s.bytes / s.total) * 100))
 
 export default function OfflineMapsTab() {
   const state = useSyncExternalStore(packs.subscribe, packs.getState);
-  const [space, setSpace] = useState(null);   // { left, kept }
+  const [kept, setKept] = useState(false);   // the device agreed not to clear the maps
   const busy = packs.PACK_IDS.some(id => state[id].status === "downloading" || state[id].status === "verifying");
-  const used = packs.PACK_IDS.reduce((sum, id) => sum + (state[id].status === "none" ? 0 : state[id].bytes), 0);
 
   useEffect(() => { packs.refresh(); }, []);
   useEffect(() => {   // re-read after every download, check or removal
-    if (!navigator.storage?.estimate) return;
-    Promise.all([navigator.storage.estimate(), navigator.storage.persisted?.() ?? false])
-      .then(([e, kept]) => setSpace({ left: Math.max(0, (e.quota || 0) - (e.usage || 0)), kept }));
+    Promise.resolve(navigator.storage?.persisted?.()).then(p => setKept(!!p));
   }, [busy, state.map.status, state.terrain.status]);
 
   if (!packs.supported()) {
-    return <SettingsSection title="Storage"><SettingsRow hint="This browser can't keep maps on the device. Try Safari 16 or later, or Chrome." full /></SettingsSection>;
+    return <SettingsSection title="Offline maps"><SettingsRow hint="This browser can't keep maps on the device. Try Safari 16 or later, or Chrome." full /></SettingsSection>;
   }
   return (
     <>
       <style>{css}</style>
-      <SettingsSection title="Storage">
-        <SettingsRow label="Used by maps"><span className="om-val">{used ? formatBytes(used) : "0 MB"}</span></SettingsRow>
-        <SettingsRow label="Space left" hint="The most this app can store on the device."><span className="om-val">{space ? formatBytes(space.left) : "…"}</span></SettingsRow>
-        <SettingsRow label="Kept safe" hint={space?.kept ? "Your device agreed not to clear them." : "We'll ask when you download."}>
-          <span className={"om-chip" + (space?.kept ? " ok" : "")}>{space?.kept ? "Yes" : "Not yet"}</span>
-        </SettingsRow>
-        <SettingsNote>iOS may clear these files if you don't open the app for a long time. We'll tell you if that happens. Without a map, places you looked at recently are kept for 30 days.</SettingsNote>
-      </SettingsSection>
-      {PACKS.map(p => <Pack key={p.id} {...p} s={state[p.id]} otherBusy={busy && state[p.id].status !== "downloading" && state[p.id].status !== "verifying"} />)}
+      {PACKS.map(p => <Pack key={p.id} {...p} s={state[p.id]} kept={p.id === "map" ? kept : null} otherBusy={busy && state[p.id].status !== "downloading" && state[p.id].status !== "verifying"} />)}
+      <SettingsNote>iOS may clear downloaded maps if you don't open the app for a long time. We'll tell you if that happens. Without a map, places you looked at recently are kept for 30 days.</SettingsNote>
     </>
   );
 }
 
-function Pack({ id, heading, title, blurb, s, otherBusy }) {
+function Pack({ id, heading, title, blurb, s, kept, otherBusy }) {
   const [armed, setArmed] = useState(false);   // Remove asks for a second tap
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -93,6 +83,14 @@ function Pack({ id, heading, title, blurb, s, otherBusy }) {
             {s.status === "update" && <>{install(`Update · ${size}`)}{removeBtn}</>}
             {s.status === "damaged" && <>{install(`Download again · ${size}`)}{removeBtn}</>}
           </div>
+          {kept !== null && s.status !== "none" && (
+            <div className={"om-kept" + (kept ? " ok" : " warn")}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />{kept ? <path d="M8.5 12l2.5 2.5 4.5-4.5" /> : <path d="M12 8v5M12 16v.5" />}
+              </svg>
+              <span>{kept ? "Kept safe: your device agreed not to clear it." : "Not kept safe yet: iOS may clear it. We'll ask again on the next download."}</span>
+            </div>
+          )}
           {s.status === "none" && !problem && <div className="om-note">{otherBusy ? "Waiting for the other download to finish." : `Needs ${size} of space.`}</div>}
           {s.status === "downloading" && <div className="om-note">Safe to leave this screen. If it stops, tap Continue.</div>}
         </div>
@@ -102,7 +100,10 @@ function Pack({ id, heading, title, blurb, s, otherBusy }) {
 }
 
 const css = `
-  .cbs .om-val { font-family: var(--cb-font-mono); font-size: 12px; letter-spacing: 0.06em; color: var(--cb-ink-2); }
+  .cbs .om-kept { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--cb-line); font-size: 12.5px; line-height: 1.5; color: var(--cb-ink-2); }
+  .cbs .om-kept svg { flex-shrink: 0; }
+  .cbs .om-kept.ok svg { color: var(--cb-ok); }
+  .cbs .om-kept.warn, .cbs .om-kept.warn svg { color: var(--cb-warn); }
   .cbs .om-pack { padding: 12px 0 4px; }
   .cbs .om-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
   .cbs .om-body { animation: cb-fade-in var(--cbs-dur, 260ms) var(--cb-ease) both; }

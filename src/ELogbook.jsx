@@ -3,6 +3,7 @@ import DOMPurify from "dompurify";
 import { db } from "./firebase";
 import { doc, setDoc, getDoc, getDocs, collection } from "firebase/firestore";
 import OfflineMapNotice from "./OfflineMapNotice";
+import { useMapUpdate } from "./useMapUpdate";
 import SettingsModal, { DEFAULT_SETTINGS, ACCENT_MIGRATION } from "./SettingsModal";
 import ExportImportModal from "./ExportImportModal";
 import SearchModal from "./SearchModal";
@@ -90,6 +91,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   const [migrating, setMigrating] = useState(false); // true while pulling existing data from Firestore on first load
   const [migStep, setMigStep] = useState(0); // 0 profile, 1 logbook download, 2 saving locally, 3 done
   const [migYears, setMigYears] = useState(0); // year docs found in the cloud
+  const mapUpdate = useMapUpdate();   // a newer offline map is on offer: dot on the Settings button
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsInitialTab, setSettingsInitialTab] = useState(null); // null → SettingsModal defaults to "profile"
   const [previewSettings, setPreviewSettings] = useState(null); // live preview while settings modal is open
@@ -1222,7 +1224,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     handleSearchJump({ year, monthIdx, rows });
   };
 
-  const settingsButtonTitle = update.needRefresh ? "Settings · update available" : "Settings";
+  const settingsButtonTitle = update.needRefresh ? "Settings · update available" : mapUpdate ? "Settings · new offline map" : "Settings";
 
 
   // ── Header sync chip — ONE chip, driven only by what is really happening (see SyncChip in ELogbookIcons.jsx) ──
@@ -1384,7 +1386,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
           <circle cx="12" cy="12" r="3"/>
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
         </svg>
-        {update.needRefresh && (
+        {(update.needRefresh || mapUpdate) && (
           <span className="elb-fade" style={{
             position: "absolute", top: -3, left: -3,
             width: 9, height: 9, borderRadius: "50%",
@@ -1928,7 +1930,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         </div>
       )}
 
-      <OfflineMapNotice onDownload={() => { setSettingsInitialTab("maps"); setSettingsOpen(true); }} />
+      <OfflineMapNotice onOpen={() => { setSettingsInitialTab("maps"); setSettingsOpen(true); }} />
 
       {/* ── SETTINGS MODAL ── */}
       <SettingsModal
