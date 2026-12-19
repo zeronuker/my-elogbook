@@ -911,10 +911,6 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   // updateWhenIdle: false loads tiles while the camera moves on phones too. crossOrigin: the same kind of request as the
   // loading ahead, so both use one cached copy.
   useEffect(() => mountBasemap(R.current.map, baseKey, colors, TILE_OPTS), [baseKey, colors]);
-  // Offline with no map pack: CARTO's tiles drawn over the outline. Places viewed before come from the service worker's cache
-  // (30 days); the outline shows through everywhere else.
-  const keptKey = !online && !mapPack ? (isLight ? "cartoLight" : "carto") : null;
-  useEffect(() => keptKey ? mountBasemap(R.current.map, keptKey, colors, TILE_OPTS) : undefined, [keptKey, colors]);
 
   // A new period: stop, clear what was in the air, fade the routes in and fly the camera to fit them.
   useEffect(() => {

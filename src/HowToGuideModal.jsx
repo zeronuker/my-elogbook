@@ -700,7 +700,7 @@ function SettingsMockup() {
     { label: "PROFILE",    hint: "pilot · licence · airline" },
     { label: "APPEARANCE", hint: "theme · text · table · motion" },
     { label: "LOGBOOK",    hint: "display · hours · duty · sync" },
-    { label: "OFFLINE MAPS", hint: "map · terrain · storage" },
+    { label: "OFFLINE MAPS", hint: "map · terrain" },
     { label: "ABOUT",      hint: "help · update · changelog" },
   ];
   return (
@@ -1071,10 +1071,10 @@ const SECTIONS = [
         <ul>
           <li>Download the <strong>World map</strong> to keep a detailed map on this device, so the Map view works without a signal. The app shows its size before you start, and you can pause and continue a download</li>
           <li>Add the optional <strong>World terrain</strong> if you want hills and mountains in Tail Cam offline. Without it the ground looks flat</li>
-          <li>Download on Wi-Fi well before a trip. The page also shows how much space the maps use and how much is left</li>
-          <li>When a newer map is available the pack shows <strong>New version</strong>. Tap <strong>Update</strong> on Wi-Fi: the old map can't be used offline until the update finishes</li>
+          <li>Download on Wi-Fi well before a trip</li>
+          <li>When a newer map is available the app tells you when it opens, a dot shows on <strong>Settings</strong>, and the pack shows <strong>New version</strong>. Tap <strong>Update</strong> on Wi-Fi: the old map can't be used offline until the update finishes</li>
           <li>Use <strong>Check files</strong> if a map looks wrong, and <strong>Remove</strong> to free the space (it asks you to tap twice)</li>
-          <li>iOS may clear stored maps if you don't open the app for a long time. Open the app now and then, and check this page before a trip</li>
+          <li>iOS may clear stored maps if you don't open the app for a long time. Open the app now and then, and check this page before a trip. <strong>About → Storage</strong> shows whether your device agreed to keep your data and maps</li>
         </ul>
         <h4>About</h4>
         <ul>

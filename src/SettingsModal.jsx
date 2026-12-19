@@ -738,6 +738,8 @@ function LogbookTab({ d, upd, dutyLogStatus }) {
 //  ABOUT TAB
 // ════════════════════════════════════════════════════════════════════
 function AboutTab({ onFeedback, onGuide, needRefresh, updateServiceWorker, checkForUpdate, checkingUpdate, updateChecked, currentBuildVersion, autoUpdateDisabled, setAutoUpdateDisabled }) {
+  const [kept, setKept] = useState(null);   // the device agreed not to clear this app's storage (null until known)
+  useEffect(() => { Promise.resolve(navigator.storage?.persisted?.()).then(p => setKept(!!p)); }, []);
   return (
     <>
       <SettingsSection title="Support">
@@ -767,6 +769,15 @@ function AboutTab({ onFeedback, onGuide, needRefresh, updateServiceWorker, check
           <Switch label="Disable auto-update" on={!!autoUpdateDisabled} onChange={setAutoUpdateDisabled} />
         </SettingsRow>
       </SettingsSection>
+
+      {kept !== null && (
+        <SettingsSection title="Storage">
+          <SettingsRow label="Kept safe"
+            hint={kept ? "Your device agreed not to clear your data or downloaded maps." : "Your device may clear your data and downloaded maps if you don't open the app for a long time."}>
+            <span className={"cbs-value" + (kept ? " on" : "")}>{kept ? "Yes" : "Not yet"}</span>
+          </SettingsRow>
+        </SettingsSection>
+      )}
 
       <SettingsSection title="Changelog">
         <SettingsRow full>

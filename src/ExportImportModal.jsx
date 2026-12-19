@@ -48,7 +48,6 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
   const [scope, setScope] = useState("all");        // Excel only: "all" | "range"
   const [paper, setPaper] = useState("a4");         // PDF only: "a4" | "letter"
   const [orient, setOrient] = useState("landscape"); // PDF only: "landscape" | "portrait"
-  const [persisted, setPersisted] = useState(null);
   const [backupStatus, setBackupStatus] = useState(null);
   const [restoreFileName, setRestoreFileName] = useState(null);
 
@@ -65,7 +64,6 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
       setExportStatus(null);
       setBackupStatus(null);
       setRestoreFileName(null);
-      navigator.storage?.persisted?.().then(setPersisted);
     }
   }, [open]);
 
@@ -993,12 +991,6 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
 
           {tab === "backup" && (
             <div className="eim-pane">
-              {persisted !== null && (
-                <div className={"eim-note " + (persisted ? "ok" : "warn")}>
-                  {persisted ? "Storage is protected, so the browser won't clear your data." : "Storage isn't protected, so the browser may clear your data."}
-                </div>
-              )}
-
               <div className="eim-sh"><h3 className="eim-sh-title">Full app backup</h3><span className="eim-sh-hint">json</span></div>
               <div className="eim-field">
                 <div className="eim-field-meta">
