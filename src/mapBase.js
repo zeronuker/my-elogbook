@@ -195,7 +195,7 @@ const PaddedTileLayer = L.TileLayer.extend({
 // outline uses bundled public-domain data (Natural Earth) so it needs none.
 export function mountBasemap(map, key, mapColors, tileOptions = {}) {
   const cfg = BASEMAPS[key];
-  let layer = null, attribution = null, cancelled = false, stopDebug = null, unstick = null;
+  let layer = null, attribution = null, cancelled = false, unstick = null;
   // maplibre-gl-leaflet ignores panning while its "zooming" flag is set, and only a zoomend clears it. A two-finger touch that
   // ends at the same zoom fires zoomstart but no zoomend, which froze the map drawing (blank tiles after a pan on an iPad).
   // So when any move ends with the flag still set, finish the zoom.
@@ -220,7 +220,6 @@ export function mountBasemap(map, key, mapColors, tileOptions = {}) {
       layer = maplibreGL({ style: own.ownStyle(maplibre, cfg.light), pane: "basePane" }).addTo(map);
       follow(layer);
       addAttribution();
-      if (own.debugOn()) stopDebug = own.mountDebug(map, layer.getMaplibreMap());
     });
   } else if (cfg.type === "maplibre") {
     loadMaplibreGL().then(maplibreGL => {
@@ -237,7 +236,6 @@ export function mountBasemap(map, key, mapColors, tileOptions = {}) {
   }
   return () => {
     cancelled = true;
-    stopDebug?.();
     unstick?.();
     if (layer) map.removeLayer(layer);
     if (attribution) map.removeControl(attribution);

@@ -45,105 +45,11 @@ const LIGHT = {
   landcover: { ...same(LANDCOVER, "#f2f6f0"), urban_area: "#ededed", glacier: "#fff" }, pois: same(POIS, "#7d9c83"),
 };
 
-// shortcut: temporary diagnostics (Settings > Offline maps > "Show map diagnostics") to find why panning leaves blank tiles on an
-// iPad. Remove with the switch once that is fixed.
-const stats = { req: 0, ok: 0, err: 0, abort: 0, last: "-" };
-export const debugOn = () => localStorage.getItem("elb_map_debug") === "1";
-export function mountDebug(leaflet, gl) {
-  const el = document.createElement("div");
-  el.style.cssText = "position:absolute;left:8px;top:8px;z-index:1000;pointer-events:none;padding:6px 8px;font:11px/1.4 var(--cb-font-mono,monospace);color:var(--cb-ink);background:color-mix(in srgb,var(--cb-surface) 85%,transparent);border:1px solid var(--cb-line-2);white-space:pre;max-width:90%;overflow:hidden";
-  leaflet.getContainer().appendChild(el);
-  let renders = 0, glErrors = 0, lastGl = "-";
-  // fonts and icons (/assets/) come through the service worker's cache: count them, and which one has waited longest
-  const asset = { ask: 0, ok: 0, err: 0, last: "-" }, pending = new Map(), realFetch = window.fetch;
-  const ours = function (input) {
-    const url = typeof input === "string" ? input : input.url;
-    if (!url.includes("/assets/")) return realFetch.apply(this, arguments);
-    const id = Symbol();
-    asset.ask++;
-    pending.set(id, { url, t: Date.now() });
-    return realFetch.apply(this, arguments).then(r => {
-      pending.delete(id);
-      if (r.ok) asset.ok++; else { asset.err++; asset.last = `${r.status} ${url.slice(-34)}`; }
-      return r;
-    }, e => { pending.delete(id); asset.err++; asset.last = `${e.name} ${url.slice(-34)}`; throw e; });
-  };
-  window.fetch = ours;
-  // when each tile was first seen not loaded, so the box can show how long the oldest has been stuck
-  const since = new Map();
-  let slowest = "-";
-  const tileStates = () => {
-    const n = {}, seen = new Set();
-    try {
-      Object.values(gl.style.tileManagers).forEach(tm => {
-        const v = tm._inViewTiles;
-        Object.values(v._tiles || v).forEach(t => {
-          n[t.state] = (n[t.state] || 0) + 1;
-          if (t.state === "loaded") return;
-          const c = t.tileID.canonical, key = `${c.z}/${c.x}/${c.y} ${t.state} ${t.actor?.name || "no worker"}`;
-          seen.add(key);
-          if (!since.has(key)) since.set(key, Date.now());
-        });
-      });
-    } catch { return "?"; }
-    since.forEach((_, k) => { if (!seen.has(k)) since.delete(k); });
-    let w = null;
-    since.forEach((t, k) => { if (!w || t < w[1]) w = [k, t]; });
-    slowest = w ? `${w[0]} for ${((Date.now() - w[1]) / 1000).toFixed(1)}s` : "-";
-    return Object.entries(n).map(([k, v]) => `${k} ${v}`).join("  ") || "none";
-  };
-  // asks every map worker a question that any live worker answers at once; a worker iOS has silenced never does
-  let workers = "-";
-  const pingWorkers = () => {
-    try {
-      const ask = a => Promise.race([a.sendAsync({ type: "__ping__" }).then(() => "ok", () => "ok"), new Promise(r => setTimeout(() => r("DEAD"), 1500))]);
-      Promise.all(gl.style.dispatcher.actors.map(ask)).then(r => { workers = r.map((v, i) => `${i}:${v}`).join("  "); });
-    } catch { workers = "?"; }
-  };
-  const onRender = () => renders++;
-  const onError = e => { glErrors++; lastGl = `${e.sourceId || ""} ${e.error?.message || e.message || "?"}`.slice(0, 80); };
-  gl.on("render", onRender);
-  gl.on("error", onError);
-  const oldest = () => {
-    let w = null;
-    pending.forEach(p => { if (!w || p.t < w.t) w = p; });
-    return w ? `${((Date.now() - w.t) / 1000).toFixed(1)}s ${w.url.slice(-34)}` : "-";
-  };
-  const tick = () => {
-    const c = leaflet.getCenter(), g = gl.getCenter();
-    el.textContent = [
-      `tiles asked ${stats.req}  ok ${stats.ok}  failed ${stats.err}  cancelled ${stats.abort}  waiting ${stats.req - stats.ok - stats.err - stats.abort}`,
-      `last tile error: ${stats.last}`,
-      `map errors ${glErrors}: ${lastGl}`,
-      `leaflet ${c.lat.toFixed(2)},${c.lng.toFixed(2)} z${leaflet.getZoom().toFixed(2)}`,
-      `gl      ${g.lat.toFixed(2)},${g.lng.toFixed(2)} z${gl.getZoom().toFixed(2)}`,
-      `frames ${renders}  tiles loaded ${gl.areTilesLoaded()}  moving ${gl.isMoving()}`,
-      `engine tiles: ${tileStates()}`,
-      `oldest unloaded tile: ${slowest}`,
-      `map workers: ${workers}`,
-      `fonts/icons asked ${asset.ask}  ok ${asset.ok}  failed ${asset.err}  waiting ${pending.size}`,
-      `oldest waiting: ${oldest()}`,
-      `last font/icon error: ${asset.last}`,
-    ].join("\n");
-  };
-  const timer = setInterval(tick, 400), pinger = setInterval(pingWorkers, 3000);
-  pingWorkers();
-  tick();
-  return () => { clearInterval(timer); clearInterval(pinger); if (window.fetch === ours) window.fetch = realFetch; gl.off("render", onRender); gl.off("error", onError); el.remove(); };
-}
-
 let protocol = null;
-const counted = (params, ctl) => {
-  stats.req++;
-  return protocol.tile(params, ctl).then(r => { stats.ok++; return r; }, e => {
-    if (e?.name === "AbortError") stats.abort++; else { stats.err++; stats.last = `${e?.name}: ${e?.message}`.slice(0, 80); }
-    throw e;
-  });
-};
 // Points MapLibre's pmtiles protocol at the downloaded pack, as "pmtiles://elb-pack:<id>". A new PMTiles each time, so a pack
 // that was updated or removed since is read afresh. maplibre is the module loadMaplibre() gives.
 function pointAtPack(maplibre, id) {
-  if (!protocol) { protocol = new Protocol(); maplibre.addProtocol("pmtiles", counted); }
+  if (!protocol) { protocol = new Protocol(); maplibre.addProtocol("pmtiles", protocol.tile); }
   const source = packSource(id);
   protocol.add(new PMTiles(source));
   return `pmtiles://${source.getKey()}`;
