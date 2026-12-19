@@ -35,10 +35,15 @@ export const BASEMAPS = {
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     maxZoom: 19, attribution: "© Esri" },
   vector: { label: "VECTOR (NO WATERMARK)", type: "vector" },
+  // Our own tiles (src/ownMap.js): the map that can work offline
+  own:      { label: "OWN DARK", type: "own", light: false, attribution: "© OpenStreetMap contributors, © Protomaps" },
+  ownLight: { label: "OWN LIGHT", type: "own", light: true, attribution: "© OpenStreetMap contributors, © Protomaps" },
 };
 
 // Online: CARTO for the theme. Offline: the bundled vector outline, since tiles can't load.
-export const defaultBasemap = isLight => !navigator.onLine ? "vector" : isLight ? "cartoLight" : "carto";
+// shortcut: localStorage "elb_own_map" = "1" switches on our own map for testing; remove when the offline pack takes over.
+export const defaultBasemap = isLight => localStorage.getItem("elb_own_map") === "1" ? (isLight ? "ownLight" : "own")
+  : !navigator.onLine ? "vector" : isLight ? "cartoLight" : "carto";
 
 // MapLibre (needed only for the CARTO Vector basemap) adds ~900KB to the
 // bundle, so it's loaded on demand instead of bundled into the main chunk.
@@ -194,6 +199,12 @@ export function mountBasemap(map, key, mapColors, tileOptions = {}) {
       pane: "basePane",
       style: { fillColor: mapColors.landFill, fillOpacity: 1, color: mapColors.landStroke, weight: 0.6 },
     }).addTo(map);
+  } else if (cfg.type === "own") {
+    Promise.all([loadMaplibreGL(), loadMaplibre(), import("./ownMap")]).then(([maplibreGL, maplibre, own]) => {
+      if (cancelled) return;
+      layer = maplibreGL({ style: own.ownStyle(maplibre, cfg.light), pane: "basePane" }).addTo(map);
+      addAttribution();
+    });
   } else if (cfg.type === "maplibre") {
     loadMaplibreGL().then(maplibreGL => {
       // Bail if the user switched away from this basemap (or closed the

@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@maplibre/maplibre-gl-leaflet": "^0.1.4",
+    "@protomaps/basemaps": "^5.7.2",
     "country-flag-icons": "^1.6.20",
     "dompurify": "^3.2.6",
     "exceljs": "^4.4.0",
@@ -26,6 +27,7 @@
     "jspdf": "^4.2.1",
     "leaflet": "^1.9.4",
     "maplibre-gl": "^6.9.0",
+    "pmtiles": "^4.5.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "suncalc": "^1.9.0",
