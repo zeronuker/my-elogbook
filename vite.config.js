@@ -71,6 +71,12 @@ export default defineConfig({
           urlPattern: /\/assets\/(sky-[^/]*\.jpg|[A-Z]{2}-[^/]*\.(svg|js))$/,
           handler: 'CacheFirst',
           options: { cacheName: 'story-media', expiration: { maxEntries: 80 }, cacheableResponse: { statuses: [200] } },
+        }, {
+          // The offline map's fonts and icons. src/offlinePacks.js fills this cache when a map pack is installed; with no
+          // expiry, so they stay as long as the pack does (Settings removes both together).
+          urlPattern: /^https:\/\/tiles\.claudeborne\.my\/assets\//,
+          handler: 'CacheFirst',
+          options: { cacheName: 'elb-map-assets', cacheableResponse: { statuses: [200] }, matchOptions: { ignoreVary: true } },
         }],
       },
     }),
