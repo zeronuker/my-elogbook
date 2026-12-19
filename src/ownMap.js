@@ -80,7 +80,7 @@ export function mountDebug(leaflet, gl) {
         Object.values(v._tiles || v).forEach(t => {
           n[t.state] = (n[t.state] || 0) + 1;
           if (t.state === "loaded") return;
-          const c = t.tileID.canonical, key = `${c.z}/${c.x}/${c.y} ${t.state}`;
+          const c = t.tileID.canonical, key = `${c.z}/${c.x}/${c.y} ${t.state} ${t.actor?.name || "no worker"}`;
           seen.add(key);
           if (!since.has(key)) since.set(key, Date.now());
         });
@@ -91,6 +91,14 @@ export function mountDebug(leaflet, gl) {
     since.forEach((t, k) => { if (!w || t < w[1]) w = [k, t]; });
     slowest = w ? `${w[0]} for ${((Date.now() - w[1]) / 1000).toFixed(1)}s` : "-";
     return Object.entries(n).map(([k, v]) => `${k} ${v}`).join("  ") || "none";
+  };
+  // asks every map worker a question that any live worker answers at once; a worker iOS has silenced never does
+  let workers = "-";
+  const pingWorkers = () => {
+    try {
+      const ask = a => Promise.race([a.sendAsync({ type: "__ping__" }).then(() => "ok", () => "ok"), new Promise(r => setTimeout(() => r("DEAD"), 1500))]);
+      Promise.all(gl.style.dispatcher.actors.map(ask)).then(r => { workers = r.map((v, i) => `${i}:${v}`).join("  "); });
+    } catch { workers = "?"; }
   };
   const onRender = () => renders++;
   const onError = e => { glErrors++; lastGl = `${e.sourceId || ""} ${e.error?.message || e.message || "?"}`.slice(0, 80); };
@@ -112,14 +120,16 @@ export function mountDebug(leaflet, gl) {
       `frames ${renders}  tiles loaded ${gl.areTilesLoaded()}  moving ${gl.isMoving()}`,
       `engine tiles: ${tileStates()}`,
       `oldest unloaded tile: ${slowest}`,
+      `map workers: ${workers}`,
       `fonts/icons asked ${asset.ask}  ok ${asset.ok}  failed ${asset.err}  waiting ${pending.size}`,
       `oldest waiting: ${oldest()}`,
       `last font/icon error: ${asset.last}`,
     ].join("\n");
   };
-  const timer = setInterval(tick, 400);
+  const timer = setInterval(tick, 400), pinger = setInterval(pingWorkers, 3000);
+  pingWorkers();
   tick();
-  return () => { clearInterval(timer); if (window.fetch === ours) window.fetch = realFetch; gl.off("render", onRender); gl.off("error", onError); el.remove(); };
+  return () => { clearInterval(timer); clearInterval(pinger); if (window.fetch === ours) window.fetch = realFetch; gl.off("render", onRender); gl.off("error", onError); el.remove(); };
 }
 
 let protocol = null;
