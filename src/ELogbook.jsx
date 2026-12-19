@@ -13,8 +13,6 @@ import ChamferFrame from "@brand/ChamferFrame";
 import { useScrollLock } from "./useScrollLock";
 import FeedbackModal from "./FeedbackModal";
 import BrandBanner from "@brand/BrandBanner";
-import TitleBarPill from "@brand/TitleBarPill";
-import { useTitleBarHidden } from "@brand/useTitleBarHidden";
 import UpdatePrompt from "@brand/UpdatePrompt";
 import { CHANGELOG } from "./changelog";
 import { currentVersion } from "@brand/Changelog";
@@ -95,7 +93,6 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   const [migYears, setMigYears] = useState(0); // year docs found in the cloud
   const mapUpdate = useMapUpdate();   // a newer offline map is on offer: dot on the Settings button
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [barHidden, setBarHidden] = useTitleBarHidden("elb_titlebar_hidden");
   const [settingsInitialTab, setSettingsInitialTab] = useState(null); // null → SettingsModal defaults to "profile"
   const [previewSettings, setPreviewSettings] = useState(null); // live preview while settings modal is open
   const [exportImportOpen, setExportImportOpen] = useState(false);
@@ -1545,8 +1542,6 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
             letter-spacing: 0.06em !important; white-space: normal !important; text-align: center;
           }
         }
-        /* Hidden title bar: the pill floats over the top centre, which a phone-width title runs under. */
-        @media (max-width: 640px) { .elb-pageheader-pill { padding-top: 52px !important; } }
         /* Desktop-only sticky footer: pins the footer to the bottom of the
            viewport instead of it trailing after a block of empty space when
            the table content doesn't fill a tall screen. iPad/tablet (up to
@@ -1561,22 +1556,21 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
           bottom of the viewport instead of leaving it stranded above a block of
           empty space when the table content is shorter than the screen. Tablet
           (iPad) and phone are unaffected — see .elb-app-main media query below. */}
-      <div className="elb-app-main" style={{ "--elb-bar-h": barHidden ? "env(safe-area-inset-top, 0px)" : "60px" }}>
+      <div className="elb-app-main">
 
       {/* ── TOPBAR ── */}
       <div className="elb-topbar" style={{
         background: "var(--cb-surface-0, #0a1020)",
-        borderBottom: barHidden ? "none" : "1px solid rgba(255,255,255,0.07)",
-        height: "calc(var(--elb-bar-h) + var(--ios-edge, 0px))",
+        borderBottom: "1px solid rgba(255,255,255,0.07)",
+        height: "calc(60px + var(--ios-edge, 0px))",
         paddingTop: "calc(env(safe-area-inset-top, 0px) + var(--ios-edge, 0px))",
         display: "flex",
         alignItems: "center",
         flexShrink: 0,
       }}>
-        {!barHidden && <>
         {/* LEFT: Brand banner with corner chevrons */}
         <div className="elb-topbar-brand" style={{ alignSelf: "stretch", display: "flex", alignItems: "center", flexShrink: 0 }}>
-          <BrandBanner subtitle="PILOT eLOGBOOK" onLogoTap={() => setBarHidden(true)} />
+          <BrandBanner subtitle="PILOT eLOGBOOK" />
         </div>
 
         {/* RIGHT: User info + avatar */}
@@ -1612,12 +1606,10 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
             </div>
           )}
         </div>
-        </>}
       </div>
-      {barHidden && <TitleBarPill onShow={() => setBarHidden(false)} />}
 
       {/* ── PAGE HEADER ── */}
-      <div className={`elb-pageheader${barHidden ? " elb-pageheader-pill" : ""}`} style={{
+      <div className="elb-pageheader" style={{
         background: "linear-gradient(135deg, var(--elb-bghd,#0d1117) 0%, var(--elb-bgalt,#161d2a) 100%)",
         borderBottom: "1px solid var(--elb-bdr,#1e3a5f)",
         padding: "18px 24px",

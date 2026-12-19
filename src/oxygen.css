@@ -137,7 +137,7 @@ button[style*="var(--elb-key)"]:disabled { --elb-key: 0 0 0 transparent; }
   .elb-app-root { overflow-x: clip !important; }
   .elb-topbar { position: sticky; top: 0; z-index: 30; }
   .elb-tabsbar {
-    position: sticky; top: calc(var(--elb-bar-h, 60px) + var(--ios-edge, 0px)); z-index: 29;
+    position: sticky; top: calc(60px + var(--ios-edge, 0px)); z-index: 29;
     background: color-mix(in srgb, var(--cb-surface-0) calc(25% + min(var(--oxy-scroll, 0) / 3, 60) * 1%), transparent);
     backdrop-filter: blur(calc(min(var(--oxy-scroll, 0) / 6, 14) * 1px)) saturate(160%);
     -webkit-backdrop-filter: blur(calc(min(var(--oxy-scroll, 0) / 6, 14) * 1px)) saturate(160%);
