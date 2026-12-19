@@ -18,6 +18,9 @@ export const SKY_COLORS = {
 export const ROUTE_COLOR_DEP = [236, 72, 153];  // #ec4899 magenta — departure end
 export const ROUTE_COLOR_ARR = { dark: [250, 204, 21], light: [245, 158, 11] };  // yellow / amber (yellow washes out on light maps)
 
+// The offline map's credit. Mapterhorn is the terrain under Tail Cam; its licences ask for "© Mapterhorn" linked to its credits page.
+const OWN_CREDIT = '© OpenStreetMap contributors, © Protomaps, <a href="https://mapterhorn.com/attribution/" target="_blank" rel="noopener">© Mapterhorn</a>';
+
 export const BASEMAPS = {
   carto:  { label: "CARTO DARK", type: "tile",
     url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_3i3x_1_c753f0b8edbf6bd3a0226da6",
@@ -36,8 +39,8 @@ export const BASEMAPS = {
     maxZoom: 19, attribution: "© Esri" },
   vector: { label: "VECTOR (NO WATERMARK)", type: "vector" },
   // Our own tiles (src/ownMap.js): the map that can work offline
-  own:      { label: "OWN DARK", type: "own", light: false, attribution: "© OpenStreetMap contributors, © Protomaps" },
-  ownLight: { label: "OWN LIGHT", type: "own", light: true, attribution: "© OpenStreetMap contributors, © Protomaps" },
+  own:      { label: "OWN DARK", type: "own", light: false, attribution: OWN_CREDIT },
+  ownLight: { label: "OWN LIGHT", type: "own", light: true, attribution: OWN_CREDIT },
 };
 
 // Online: CARTO for the theme. Offline: the bundled vector outline, since tiles can't load (MapView picks our own map instead
