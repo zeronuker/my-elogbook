@@ -195,7 +195,7 @@ const PaddedTileLayer = L.TileLayer.extend({
 // outline uses bundled public-domain data (Natural Earth) so it needs none.
 export function mountBasemap(map, key, mapColors, tileOptions = {}) {
   const cfg = BASEMAPS[key];
-  let layer = null, attribution = null, cancelled = false;
+  let layer = null, attribution = null, cancelled = false, stopDebug = null;
   const addAttribution = () => {
     attribution = L.control.attribution({ prefix: false }).addTo(map);
     attribution.addAttribution(cfg.attribution);
@@ -211,6 +211,7 @@ export function mountBasemap(map, key, mapColors, tileOptions = {}) {
       if (cancelled) return;
       layer = maplibreGL({ style: own.ownStyle(maplibre, cfg.light), pane: "basePane" }).addTo(map);
       addAttribution();
+      if (own.debugOn()) stopDebug = own.mountDebug(map, layer.getMaplibreMap());
     });
   } else if (cfg.type === "maplibre") {
     loadMaplibreGL().then(maplibreGL => {
@@ -226,6 +227,7 @@ export function mountBasemap(map, key, mapColors, tileOptions = {}) {
   }
   return () => {
     cancelled = true;
+    stopDebug?.();
     if (layer) map.removeLayer(layer);
     if (attribution) map.removeControl(attribution);
   };

@@ -45,11 +45,47 @@ const LIGHT = {
   landcover: { ...same(LANDCOVER, "#f2f6f0"), urban_area: "#ededed", glacier: "#fff" }, pois: same(POIS, "#7d9c83"),
 };
 
+// shortcut: temporary diagnostics (Settings > Offline maps > "Show map diagnostics") to find why panning leaves blank tiles on an
+// iPad. Remove with the switch once that is fixed.
+const stats = { req: 0, ok: 0, err: 0, abort: 0, last: "-" };
+export const debugOn = () => localStorage.getItem("elb_map_debug") === "1";
+export function mountDebug(leaflet, gl) {
+  const el = document.createElement("div");
+  el.style.cssText = "position:absolute;left:8px;top:8px;z-index:1000;pointer-events:none;padding:6px 8px;font:11px/1.4 var(--cb-font-mono,monospace);color:var(--cb-ink);background:color-mix(in srgb,var(--cb-surface) 85%,transparent);border:1px solid var(--cb-line-2);white-space:pre;max-width:90%;overflow:hidden";
+  leaflet.getContainer().appendChild(el);
+  let renders = 0, glErrors = 0, lastGl = "-";
+  const onRender = () => renders++;
+  const onError = e => { glErrors++; lastGl = `${e.sourceId || ""} ${e.error?.message || e.message || "?"}`.slice(0, 80); };
+  gl.on("render", onRender);
+  gl.on("error", onError);
+  const tick = () => {
+    const c = leaflet.getCenter(), g = gl.getCenter();
+    el.textContent = [
+      `tiles asked ${stats.req}  ok ${stats.ok}  failed ${stats.err}  cancelled ${stats.abort}  waiting ${stats.req - stats.ok - stats.err - stats.abort}`,
+      `last tile error: ${stats.last}`,
+      `map errors ${glErrors}: ${lastGl}`,
+      `leaflet ${c.lat.toFixed(2)},${c.lng.toFixed(2)} z${leaflet.getZoom().toFixed(2)}`,
+      `gl      ${g.lat.toFixed(2)},${g.lng.toFixed(2)} z${gl.getZoom().toFixed(2)}`,
+      `frames ${renders}  tiles loaded ${gl.areTilesLoaded()}  moving ${gl.isMoving()}`,
+    ].join("\n");
+  };
+  const timer = setInterval(tick, 400);
+  tick();
+  return () => { clearInterval(timer); gl.off("render", onRender); gl.off("error", onError); el.remove(); };
+}
+
 let protocol = null;
+const counted = (params, ctl) => {
+  stats.req++;
+  return protocol.tile(params, ctl).then(r => { stats.ok++; return r; }, e => {
+    if (e?.name === "AbortError") stats.abort++; else { stats.err++; stats.last = `${e?.name}: ${e?.message}`.slice(0, 80); }
+    throw e;
+  });
+};
 // Points MapLibre's pmtiles protocol at the downloaded pack, as "pmtiles://elb-pack:<id>". A new PMTiles each time, so a pack
 // that was updated or removed since is read afresh. maplibre is the module loadMaplibre() gives.
 function pointAtPack(maplibre, id) {
-  if (!protocol) { protocol = new Protocol(); maplibre.addProtocol("pmtiles", protocol.tile); }
+  if (!protocol) { protocol = new Protocol(); maplibre.addProtocol("pmtiles", counted); }
   const source = packSource(id);
   protocol.add(new PMTiles(source));
   return `pmtiles://${source.getKey()}`;

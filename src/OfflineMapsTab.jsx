@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { SettingsSection, SettingsRow, SettingsNote } from "@brand/SettingsWindow";
+import { SettingsSection, SettingsRow, SettingsNote, Switch } from "@brand/SettingsWindow";
 import * as packs from "./offlinePacks";
 import { formatBytes } from "./offlinePacksCore";
 
@@ -19,6 +19,7 @@ const pct = s => (s.total ? Math.min(100, Math.floor((s.bytes / s.total) * 100))
 export default function OfflineMapsTab() {
   const state = useSyncExternalStore(packs.subscribe, packs.getState);
   const [space, setSpace] = useState(null);   // { left, kept }
+  const [debug, setDebug] = useState(() => localStorage.getItem("elb_map_debug") === "1");
   const busy = packs.PACK_IDS.some(id => state[id].status === "downloading" || state[id].status === "verifying");
   const used = packs.PACK_IDS.reduce((sum, id) => sum + (state[id].status === "none" ? 0 : state[id].bytes), 0);
 
@@ -44,6 +45,10 @@ export default function OfflineMapsTab() {
         <SettingsNote>iOS may clear these files if you don't open the app for a long time. We'll tell you if that happens. Without a map, places you looked at recently are kept for 30 days.</SettingsNote>
       </SettingsSection>
       {PACKS.map(p => <Pack key={p.id} {...p} s={state[p.id]} otherBusy={busy && state[p.id].status !== "downloading" && state[p.id].status !== "verifying"} />)}
+      <SettingsSection title="Diagnostics">
+        <Switch label="Show map diagnostics" on={debug} onChange={v => { setDebug(v); localStorage.setItem("elb_map_debug", v ? "1" : "0"); }} />
+        <SettingsNote>A small box on the map showing how tiles are loading. It starts the next time you open the Map.</SettingsNote>
+      </SettingsSection>
     </>
   );
 }
