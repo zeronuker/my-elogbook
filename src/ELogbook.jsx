@@ -1474,12 +1474,6 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         .elb-topbar {
           overflow: hidden;
         }
-        /* Title bar hide/show (tap the logo): the bar's height, the tab strip under it and the title's top
-           space all glide together, 1x; hidden content can't be tabbed to. */
-        .elb-topbar, .elb-tabsbar { transition: height var(--cb-dur) var(--cb-ease), top var(--cb-dur) var(--cb-ease); }
-        .elb-pageheader { transition: padding-top var(--cb-dur) var(--cb-ease); }
-        .elb-app-main[data-bar-hidden="true"] :is(.elb-topbar, .elb-tabsbar, .elb-pageheader) { transition-timing-function: var(--cb-ease-in); }
-        .elb-app-main[data-bar-hidden="true"] .elb-topbar > * { visibility: hidden; transition: visibility 0s linear var(--cb-dur); }
         .elb-topbar-brand {
           flex: 0 0 auto;
           min-width: 0;
@@ -1567,7 +1561,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
           bottom of the viewport instead of leaving it stranded above a block of
           empty space when the table content is shorter than the screen. Tablet
           (iPad) and phone are unaffected — see .elb-app-main media query below. */}
-      <div className="elb-app-main" data-bar-hidden={barHidden} style={{ "--elb-bar-h": barHidden ? "env(safe-area-inset-top, 0px)" : "60px" }}>
+      <div className="elb-app-main" style={{ "--elb-bar-h": barHidden ? "env(safe-area-inset-top, 0px)" : "60px" }}>
 
       {/* ── TOPBAR ── */}
       <div className="elb-topbar" style={{
@@ -1579,6 +1573,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         alignItems: "center",
         flexShrink: 0,
       }}>
+        {!barHidden && <>
         {/* LEFT: Brand banner with corner chevrons */}
         <div className="elb-topbar-brand" style={{ alignSelf: "stretch", display: "flex", alignItems: "center", flexShrink: 0 }}>
           <BrandBanner subtitle="PILOT eLOGBOOK" onLogoTap={() => setBarHidden(true)} />
@@ -1617,8 +1612,9 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
             </div>
           )}
         </div>
+        </>}
       </div>
-      <TitleBarPill shown={barHidden} onShow={() => setBarHidden(false)} />
+      {barHidden && <TitleBarPill onShow={() => setBarHidden(false)} />}
 
       {/* ── PAGE HEADER ── */}
       <div className={`elb-pageheader${barHidden ? " elb-pageheader-pill" : ""}`} style={{
