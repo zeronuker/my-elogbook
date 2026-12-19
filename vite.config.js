@@ -60,7 +60,7 @@ export default defineConfig({
       workbox: {
         // Cache app shell + all static assets
         // airportCoords.json is bundled into JS by Vite — no separate cache entry needed
-        globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff,woff2,ttf,webmanifest}'],
+        globPatterns: ['**/*.{js,mjs,css,html,ico,png,jpg,svg,woff,woff2,ttf,webmanifest}'],
         // Main bundle is ~2.4MB — raise limit to accommodate
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024, // 3 MiB
         // The Year in Review story's photos (~10 MB) and country flags are not downloaded when the app installs. They are
