@@ -12,6 +12,7 @@ import DatePicker from "@brand/DatePicker";
 import { useEscClose } from "./useEscClose";
 import { useScrollLock } from "./useScrollLock";
 import { ANIM_SPEED_MS } from "./logbookConstants";
+import OfflineMapsTab from "./OfflineMapsTab";
 
 // ════════════════════════════════════════════════════════════════════
 //  ClaudeBorne · eLogbook — Settings (the brand kit's shared SettingsWindow)
@@ -97,6 +98,7 @@ const SETTINGS_TABS = [
   { id: "profile",    label: "Profile",    hint: "pilot · licence · airline",     icon: "user" },
   { id: "appearance", label: "Appearance", hint: "theme · text · table · motion", icon: "palette" },
   { id: "logbook",    label: "Logbook",    hint: "display · hours · duty · sync", icon: "logbook" },
+  { id: "maps",       label: "Offline maps", hint: "map · terrain · storage",     icon: "nav" },
   { id: "about",      label: "About",      hint: "help · update · changelog",     icon: "about" },
 ];
 // tab ids used before the Settings redesign
@@ -252,6 +254,7 @@ export default function SettingsModal({ open, onClose, settings, onSave, onPrevi
         {tab === "profile"    && <ProfileTab    d={draft} upd={upd} userEmail={userEmail} onDeleteAccount={onDeleteAccount} onReauthAndDelete={onReauthAndDelete} onReauthAndDeleteGoogle={onReauthAndDeleteGoogle} onReauthAndDeleteGooglePopup={onReauthAndDeleteGooglePopup} userProvider={userProvider} />}
         {tab === "appearance" && <AppearanceTab d={draft} upd={upd} />}
         {tab === "logbook"    && <LogbookTab    d={draft} upd={upd} dutyLogStatus={dutyLogStatus} />}
+        {tab === "maps"       && <OfflineMapsTab />}
         {tab === "about"      && <AboutTab onFeedback={onFeedback} onGuide={onGuide} needRefresh={needRefresh} updateServiceWorker={updateServiceWorker} checkForUpdate={checkForUpdate} checkingUpdate={checkingUpdate} updateChecked={updateChecked} currentBuildVersion={currentBuildVersion} autoUpdateDisabled={autoUpdateDisabled} setAutoUpdateDisabled={setAutoUpdateDisabled} />}
       </SettingsWindow>
     </>

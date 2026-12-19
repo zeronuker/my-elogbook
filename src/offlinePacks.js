@@ -49,7 +49,7 @@ export async function refresh() {
     if (busy === id) continue;
     const offer = manifest?.packs[id] || null, meta = await readMeta(id);
     const bytes = meta ? Math.min(meta.done * CHUNK, meta.size) : 0;
-    set(id, { ...blank(), error: state[id].error, status: packStatus(meta, offer, meta ? await fileSize(id) : 0), version: meta?.version || null, offered: offer?.version || null, size: offer?.size || meta?.size || 0, bytes, total: meta?.size || 0 });
+    set(id, { ...blank(), error: state[id].error, status: packStatus(meta, offer, meta ? await fileSize(id) : 0), version: meta?.version || null, offered: offer?.version || null, size: offer?.size || meta?.size || 0, bytes, total: offer ? offer.size + (offer.assets || []).reduce((s, a) => s + a.size, 0) : meta?.size || 0 });
   }
 }
 
@@ -77,7 +77,7 @@ export async function install(id) {
     if (!pack) throw new Error("Can't reach the map server. Connect to the internet and try again.");
     const meta = await readMeta(id), have = meta && !meta.complete ? meta.done * CHUNK : 0;
     const need = pack.size + (pack.assets || []).reduce((s, a) => s + a.size, 0);
-    if (!enoughSpace(await navigator.storage.estimate(), need, have)) throw new Error(`Not enough free space. This download needs ${formatBytes(need)}.`);
+    if (!enoughSpace(await navigator.storage.estimate(), need, have)) throw new Error(`Not enough space. You need ${formatBytes(need)} free.`);
     await navigator.storage.persist?.();   // asks the browser not to clear the pack when the device runs low on space
     set(id, { status: "downloading", error: null, total: need });
     const result = await run(id, { cmd: "install", pack, meta });
@@ -96,7 +96,7 @@ export async function verify(id) {
   set(id, { status: "verifying", error: null, bytes: 0 });
   try {
     const result = await run(id, { cmd: "verify", pack: manifest.packs[id], meta: await readMeta(id) });
-    if (result !== "ok" && result !== "paused") set(id, { error: "The pack is damaged. Download it again to repair it." });
+    if (result !== "ok" && result !== "paused") set(id, { error: "This download is damaged. Tap Continue to fix it." });
   } catch (e) { set(id, { error: e.message }); }
   await refresh();
 }
