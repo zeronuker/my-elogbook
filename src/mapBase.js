@@ -18,16 +18,17 @@ export const SKY_COLORS = {
 export const ROUTE_COLOR_DEP = [236, 72, 153];  // #ec4899 magenta — departure end
 export const ROUTE_COLOR_ARR = { dark: [250, 204, 21], light: [245, 158, 11] };  // yellow / amber (yellow washes out on light maps)
 
-// The offline map's credit. Mapterhorn is the terrain under Tail Cam; its licences ask for "© Mapterhorn" linked to its credits page.
-const OWN_CREDIT = '© OpenStreetMap contributors, © Protomaps, <a href="https://mapterhorn.com/attribution/" target="_blank" rel="noopener">© Mapterhorn</a>';
+// Mapterhorn is the terrain under Tail Cam, online and offline; its licences ask for "© Mapterhorn" linked to its credits page.
+const MAPTERHORN = '<a href="https://mapterhorn.com/attribution/" target="_blank" rel="noopener">© Mapterhorn</a>';
+const OWN_CREDIT = `© OpenStreetMap contributors, © Protomaps, ${MAPTERHORN}`;
 
 export const BASEMAPS = {
   carto:  { label: "CARTO DARK", type: "tile",
     url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_3i3x_1_c753f0b8edbf6bd3a0226da6",
-    subdomains: "abcd", maxZoom: 19, attribution: "© OpenStreetMap, © CARTO" },
+    subdomains: "abcd", maxZoom: 19, attribution: `© OpenStreetMap, © CARTO, ${MAPTERHORN}` },
   cartoLight: { label: "CARTO LIGHT", type: "tile",
     url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=cb1_3i3x_1_c753f0b8edbf6bd3a0226da6",
-    subdomains: "abcd", maxZoom: 19, attribution: "© OpenStreetMap, © CARTO" },
+    subdomains: "abcd", maxZoom: 19, attribution: `© OpenStreetMap, © CARTO, ${MAPTERHORN}` },
   cartoVector: { label: "CARTO VECTOR", type: "maplibre",
     styleUrl: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
     attribution: "© OpenStreetMap, © CARTO" },
