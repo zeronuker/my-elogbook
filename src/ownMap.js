@@ -54,10 +54,35 @@ export function mountDebug(leaflet, gl) {
   el.style.cssText = "position:absolute;left:8px;top:8px;z-index:1000;pointer-events:none;padding:6px 8px;font:11px/1.4 var(--cb-font-mono,monospace);color:var(--cb-ink);background:color-mix(in srgb,var(--cb-surface) 85%,transparent);border:1px solid var(--cb-line-2);white-space:pre;max-width:90%;overflow:hidden";
   leaflet.getContainer().appendChild(el);
   let renders = 0, glErrors = 0, lastGl = "-";
+  // fonts and icons (/assets/) come through the service worker's cache: count them, and which one has waited longest
+  const asset = { ask: 0, ok: 0, err: 0, last: "-" }, pending = new Map(), realFetch = window.fetch;
+  const ours = function (input) {
+    const url = typeof input === "string" ? input : input.url;
+    if (!url.includes("/assets/")) return realFetch.apply(this, arguments);
+    const id = Symbol();
+    asset.ask++;
+    pending.set(id, { url, t: Date.now() });
+    return realFetch.apply(this, arguments).then(r => {
+      pending.delete(id);
+      if (r.ok) asset.ok++; else { asset.err++; asset.last = `${r.status} ${url.slice(-34)}`; }
+      return r;
+    }, e => { pending.delete(id); asset.err++; asset.last = `${e.name} ${url.slice(-34)}`; throw e; });
+  };
+  window.fetch = ours;
+  const tileStates = () => {
+    const n = {};
+    try { Object.values(gl.style.tileManagers).forEach(tm => { const v = tm._inViewTiles; Object.values(v._tiles || v).forEach(t => { n[t.state] = (n[t.state] || 0) + 1; }); }); } catch { return "?"; }
+    return Object.entries(n).map(([k, v]) => `${k} ${v}`).join("  ") || "none";
+  };
   const onRender = () => renders++;
   const onError = e => { glErrors++; lastGl = `${e.sourceId || ""} ${e.error?.message || e.message || "?"}`.slice(0, 80); };
   gl.on("render", onRender);
   gl.on("error", onError);
+  const oldest = () => {
+    let w = null;
+    pending.forEach(p => { if (!w || p.t < w.t) w = p; });
+    return w ? `${((Date.now() - w.t) / 1000).toFixed(1)}s ${w.url.slice(-34)}` : "-";
+  };
   const tick = () => {
     const c = leaflet.getCenter(), g = gl.getCenter();
     el.textContent = [
@@ -67,11 +92,15 @@ export function mountDebug(leaflet, gl) {
       `leaflet ${c.lat.toFixed(2)},${c.lng.toFixed(2)} z${leaflet.getZoom().toFixed(2)}`,
       `gl      ${g.lat.toFixed(2)},${g.lng.toFixed(2)} z${gl.getZoom().toFixed(2)}`,
       `frames ${renders}  tiles loaded ${gl.areTilesLoaded()}  moving ${gl.isMoving()}`,
+      `engine tiles: ${tileStates()}`,
+      `fonts/icons asked ${asset.ask}  ok ${asset.ok}  failed ${asset.err}  waiting ${pending.size}`,
+      `oldest waiting: ${oldest()}`,
+      `last font/icon error: ${asset.last}`,
     ].join("\n");
   };
   const timer = setInterval(tick, 400);
   tick();
-  return () => { clearInterval(timer); gl.off("render", onRender); gl.off("error", onError); el.remove(); };
+  return () => { clearInterval(timer); if (window.fetch === ours) window.fetch = realFetch; gl.off("render", onRender); gl.off("error", onError); el.remove(); };
 }
 
 let protocol = null;
