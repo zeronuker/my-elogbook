@@ -57,18 +57,19 @@ function pointAtPack(maplibre, id) {
 // The ground for Tail Cam's 3D terrain, from the terrain pack
 export const ownTerrain = maplibre => ({ type: "raster-dem", url: pointAtPack(maplibre, "terrain"), encoding: "terrarium", tileSize: 512 });
 
-// A label shows the English name, and under it the local name when that is in another script. The Devanagari font for that second
-// line is not in the offline assets, so it drew boxes. This makes "has a script" false for Devanagari names, which leaves the English
-// name only. shortcut: a place with two Devanagari name lines still shows one; other scripts keep their second line.
-const noDevanagari = n => Array.isArray(n)
-  ? n.length === 2 && n[0] === "has" && /^script[23]?$/.test(n[1]) ? ["all", n, ["!=", ["get", n[1]], "Devanagari"]] : n.map(noDevanagari)
+// A label shows the English name, and under it the local name when that is in another script (Chinese, Thai, Arabic, Devanagari...).
+// The user wants Roman letters only, and the Devanagari font is not in the offline assets (it drew boxes). This makes "has a script"
+// false, and so are the extra name segments (name2, name3), so every label is the English name alone.
+// shortcut: a place with no English name still shows its local name.
+const romanOnly = n => Array.isArray(n)
+  ? n.length === 2 && n[0] === "has" && /^(script[23]?|(pgf:)?name[23])$/.test(n[1]) ? false : n.map(romanOnly)
   : n;
 
 // The MapLibre style for the theme, reading the map pack.
 export function ownStyle(maplibre, isLight) {
   const name = isLight ? "light" : "dark";
   const flavor = { ...namedFlavor(name), ...(isLight ? LIGHT : DARK) };
-  const styled = layers("protomaps", flavor, { lang: "en" }).map(l => l.layout?.["text-field"] ? { ...l, layout: { ...l.layout, "text-field": noDevanagari(l.layout["text-field"]) } } : l);
+  const styled = layers("protomaps", flavor, { lang: "en" }).map(l => l.layout?.["text-field"] ? { ...l, layout: { ...l.layout, "text-field": romanOnly(l.layout["text-field"]) } } : l);
   return {
     version: 8,
     glyphs: `${TILES_HOST}/assets/fonts/{fontstack}/{range}.pbf`,
