@@ -69,9 +69,27 @@ export function mountDebug(leaflet, gl) {
     }, e => { pending.delete(id); asset.err++; asset.last = `${e.name} ${url.slice(-34)}`; throw e; });
   };
   window.fetch = ours;
+  // when each tile was first seen not loaded, so the box can show how long the oldest has been stuck
+  const since = new Map();
+  let slowest = "-";
   const tileStates = () => {
-    const n = {};
-    try { Object.values(gl.style.tileManagers).forEach(tm => { const v = tm._inViewTiles; Object.values(v._tiles || v).forEach(t => { n[t.state] = (n[t.state] || 0) + 1; }); }); } catch { return "?"; }
+    const n = {}, seen = new Set();
+    try {
+      Object.values(gl.style.tileManagers).forEach(tm => {
+        const v = tm._inViewTiles;
+        Object.values(v._tiles || v).forEach(t => {
+          n[t.state] = (n[t.state] || 0) + 1;
+          if (t.state === "loaded") return;
+          const c = t.tileID.canonical, key = `${c.z}/${c.x}/${c.y} ${t.state}`;
+          seen.add(key);
+          if (!since.has(key)) since.set(key, Date.now());
+        });
+      });
+    } catch { return "?"; }
+    since.forEach((_, k) => { if (!seen.has(k)) since.delete(k); });
+    let w = null;
+    since.forEach((t, k) => { if (!w || t < w[1]) w = [k, t]; });
+    slowest = w ? `${w[0]} for ${((Date.now() - w[1]) / 1000).toFixed(1)}s` : "-";
     return Object.entries(n).map(([k, v]) => `${k} ${v}`).join("  ") || "none";
   };
   const onRender = () => renders++;
@@ -93,6 +111,7 @@ export function mountDebug(leaflet, gl) {
       `gl      ${g.lat.toFixed(2)},${g.lng.toFixed(2)} z${gl.getZoom().toFixed(2)}`,
       `frames ${renders}  tiles loaded ${gl.areTilesLoaded()}  moving ${gl.isMoving()}`,
       `engine tiles: ${tileStates()}`,
+      `oldest unloaded tile: ${slowest}`,
       `fonts/icons asked ${asset.ask}  ok ${asset.ok}  failed ${asset.err}  waiting ${pending.size}`,
       `oldest waiting: ${oldest()}`,
       `last font/icon error: ${asset.last}`,
