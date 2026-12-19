@@ -29,9 +29,13 @@ export const BASEMAPS = {
   cartoLight: { label: "CARTO LIGHT", type: "tile",
     url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=cb1_3i3x_1_c753f0b8edbf6bd3a0226da6",
     subdomains: "abcd", maxZoom: 19, attribution: `© OpenStreetMap, © CARTO, ${MAPTERHORN}` },
+  // The online map: CARTO's vector style drawn by MapLibre, like our own offline map (smooth zoom and pan, no tile swaps).
   cartoVector: { label: "CARTO VECTOR", type: "maplibre",
     styleUrl: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
-    attribution: "© OpenStreetMap, © CARTO" },
+    attribution: `© OpenStreetMap, © CARTO, ${MAPTERHORN}` },
+  cartoVectorLight: { label: "CARTO VECTOR LIGHT", type: "maplibre",
+    styleUrl: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+    attribution: `© OpenStreetMap, © CARTO, ${MAPTERHORN}` },
   stadia: { label: "STADIA DARK", type: "tile",
     url: "https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png",
     maxZoom: 20, attribution: "© Stadia Maps, © OpenMapTiles, © OpenStreetMap" },
@@ -46,7 +50,7 @@ export const BASEMAPS = {
 
 // Online: CARTO for the theme. Offline: the bundled vector outline, since tiles can't load (MapView picks our own map instead
 // when the user has downloaded the map pack).
-export const defaultBasemap = isLight => !navigator.onLine ? "vector" : isLight ? "cartoLight" : "carto";
+export const defaultBasemap = isLight => !navigator.onLine ? "vector" : isLight ? "cartoVectorLight" : "cartoVector";
 
 // MapLibre (needed only for the CARTO Vector basemap) adds ~900KB to the
 // bundle, so it's loaded on demand instead of bundled into the main chunk.
@@ -111,15 +115,8 @@ export async function mountPovMap(container, isLight, own = null) {
   // map. Above the horizon the map is see-through: the sky canvas under it (src/povSky.js) shows there.
   map.setSky({ "sky-color": "transparent", "horizon-color": "transparent", "fog-color": c.horizon, "sky-horizon-blend": 0.5, "horizon-fog-blend": 0.4, "fog-ground-blend": 0.9,
     "atmosphere-blend": 0 });
-  // On top of everything: the flat map's own CARTO tiles, the same URLs Leaflet asks for (Leaflet and MapLibre both pick
-  // the subdomain by (x + y) % 4), so the hand-over from the flat map can't be seen. MapView fades it out as the map
-  // curls and the camera dives, and back in on the way out.
-  if (!own) {
-    const flat = BASEMAPS[isLight ? "cartoLight" : "carto"];
-    map.addSource("pov-flat", { type: "raster", tileSize: 256, maxzoom: flat.maxZoom,
-      tiles: flat.subdomains.split("").map(s => flat.url.replace("{s}", s).replace("{r}", L.Browser.retina ? "@2x" : "")) });
-    map.addLayer({ id: "pov-flat", type: "raster", source: "pov-flat", paint: { "raster-fade-duration": 0 } });
-  }
+  // No flat-map overlay for the hand-over: the flat map is CARTO's vector style too (or our own map offline), the same style as
+  // this one, so nothing shows when it hands over.
   // shortcut: MapLibre 6.9 throws "Out of range source coordinates for DEM data" when it samples the ground at zoom 0 on
   // the globe, from inside jumpTo and its render loop, which freezes the camera. Read 0 there instead. Recheck when
   // maplibre-gl is upgraded. Patched on the class, since the terrain reads it at once.
@@ -200,6 +197,18 @@ const PaddedTileLayer = L.TileLayer.extend({
 const GL_OPTS = { pane: "basePane", updateInterval: 16, cancelPendingTileRequestsWhileZooming: false, maxTileCacheZoomLevels: 8, refreshExpiredTiles: false };
 const glOptions = style => ({ ...GL_OPTS, style, pixelRatio: Math.min(window.devicePixelRatio || 1, 2) });
 
+// CARTO's style with the label text cut down to the English name (else the local one), so no second line in Chinese, Thai and
+// so on, and with the source's own credit taken out because the map adds its credit line itself (else it showed twice).
+// Falls back to the style address if the style can't be fetched, which is then the style as CARTO makes it.
+const romanStyle = async url => {
+  try {
+    const style = await (await fetch(url)).json();
+    for (const l of style.layers) if (JSON.stringify(l.layout?.["text-field"] ?? "").includes('["get","name"]')) l.layout["text-field"] = ["coalesce", ["get", "name:en"], ["get", "name"]];
+    for (const src of Object.values(style.sources)) delete src.attribution;
+    return style;
+  } catch { return url; }
+};
+
 // Puts the chosen basemap on the map and returns a function that takes it off again.
 // Tile providers require visible attribution per their terms; the vector
 // outline uses bundled public-domain data (Natural Earth) so it needs none.
@@ -236,11 +245,11 @@ export function mountBasemap(map, key, mapColors, tileOptions = {}) {
       addAttribution();
     });
   } else if (cfg.type === "maplibre") {
-    loadMaplibreGL().then(maplibreGL => {
+    Promise.all([loadMaplibreGL(), romanStyle(cfg.styleUrl)]).then(([maplibreGL, style]) => {
       // Bail if the user switched away from this basemap (or closed the
       // map) while the chunk was still downloading.
       if (cancelled) return;
-      layer = maplibreGL(glOptions(cfg.styleUrl)).addTo(map);
+      layer = maplibreGL(glOptions(style)).addTo(map);
       follow(layer);
       addAttribution();
     });
