@@ -7,7 +7,6 @@ import { Protocol, PMTiles } from "pmtiles";
 import { packSource } from "./offlinePacks";
 
 export const TILES_HOST = "https://tiles.claudeborne.my";   // the fonts and icons; the service worker keeps them for offline
-const ATTRIBUTION = "© OpenStreetMap contributors, © Protomaps";
 
 const same = (keys, v) => Object.fromEntries(keys.map(k => [k, v]));
 const LANDCOVER = ["barren", "farmland", "forest", "glacier", "grassland", "scrub", "urban_area"];
@@ -74,7 +73,7 @@ export function ownStyle(maplibre, isLight) {
     version: 8,
     glyphs: `${TILES_HOST}/assets/fonts/{fontstack}/{range}.pbf`,
     sprite: `${TILES_HOST}/assets/sprites/v4/${name}`,
-    sources: { protomaps: { type: "vector", url: pointAtPack(maplibre, "map"), attribution: ATTRIBUTION } },
+    sources: { protomaps: { type: "vector", url: pointAtPack(maplibre, "map") } },
     layers: styled,
   };
 }
