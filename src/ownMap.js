@@ -1,12 +1,12 @@
-// Our own basemap: OpenStreetMap vector tiles (Protomaps, ODbL) in a PMTiles file on our own storage, drawn with MapLibre.
-// It is the map that can work offline, so it never asks CARTO for anything. The colours follow CARTO's open style
+// Our own basemap: OpenStreetMap vector tiles (Protomaps, ODbL) from the map pack the user downloaded (src/offlinePacks.js),
+// drawn with MapLibre. It is the map that works offline, so it never asks CARTO for anything. The colours follow CARTO's open style
 // definitions for Dark Matter and Positron (github.com/CartoDB/basemap-styles, BSD-3-Clause, Copyright (c) 2018 CartoDB Inc.).
 // Loaded on demand (see mapBase.js): it brings in the pmtiles and Protomaps style packages.
 import { layers, namedFlavor } from "@protomaps/basemaps";
-import { Protocol } from "pmtiles";
+import { Protocol, PMTiles } from "pmtiles";
+import { packSource } from "./offlinePacks";
 
-export const TILES_HOST = "https://tiles.claudeborne.my";
-export const MAP_FILE = "world-z8-20261218.pmtiles";   // the whole world to zoom 8
+export const TILES_HOST = "https://tiles.claudeborne.my";   // the fonts and icons; the service worker keeps them for offline
 const ATTRIBUTION = "© OpenStreetMap contributors, © Protomaps";
 
 const same = (keys, v) => Object.fromEntries(keys.map(k => [k, v]));
@@ -45,17 +45,27 @@ const LIGHT = {
   landcover: { ...same(LANDCOVER, "#f2f6f0"), urban_area: "#ededed", glacier: "#fff" }, pois: same(POIS, "#7d9c83"),
 };
 
-let registered = false;
-// The MapLibre style for the theme. maplibre is the module loadMaplibre() gives; the pmtiles protocol is registered once.
+let protocol = null;
+// Points MapLibre's pmtiles protocol at the downloaded pack, as "pmtiles://elb-pack:<id>". A new PMTiles each time, so a pack
+// that was updated or removed since is read afresh. maplibre is the module loadMaplibre() gives.
+function pointAtPack(maplibre, id) {
+  if (!protocol) { protocol = new Protocol(); maplibre.addProtocol("pmtiles", protocol.tile); }
+  const source = packSource(id);
+  protocol.add(new PMTiles(source));
+  return `pmtiles://${source.getKey()}`;
+}
+// The ground for Tail Cam's 3D terrain, from the terrain pack
+export const ownTerrain = maplibre => ({ type: "raster-dem", url: pointAtPack(maplibre, "terrain"), encoding: "terrarium", tileSize: 512 });
+
+// The MapLibre style for the theme, reading the map pack.
 export function ownStyle(maplibre, isLight) {
-  if (!registered) { maplibre.addProtocol("pmtiles", new Protocol().tile); registered = true; }
   const name = isLight ? "light" : "dark";
   const flavor = { ...namedFlavor(name), ...(isLight ? LIGHT : DARK) };
   return {
     version: 8,
     glyphs: `${TILES_HOST}/assets/fonts/{fontstack}/{range}.pbf`,
     sprite: `${TILES_HOST}/assets/sprites/v4/${name}`,
-    sources: { protomaps: { type: "vector", url: `pmtiles://${TILES_HOST}/${MAP_FILE}`, attribution: ATTRIBUTION } },
+    sources: { protomaps: { type: "vector", url: pointAtPack(maplibre, "map"), attribution: ATTRIBUTION } },
     layers: layers("protomaps", flavor, { lang: "en" }),
   };
 }

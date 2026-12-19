@@ -1,7 +1,7 @@
 // Checks the offline map packs' pure logic: piece sizes, resume point, free-space test, pack state, manifest validation.
 // Run: npm run check:packs
 import assert from "node:assert/strict";
-import { CHUNK, SPACE_MARGIN, chunkCount, chunkRange, resumeFrom, enoughSpace, formatBytes, packStatus, validateManifest } from "../src/offlinePacksCore.js";
+import { CHUNK, SPACE_MARGIN, chunkCount, chunkRange, resumeFrom, enoughSpace, formatBytes, packStatus, packUsable, validateManifest } from "../src/offlinePacksCore.js";
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("ok  ", name); };
@@ -53,6 +53,10 @@ check("pack state: none, partial, ready, update, damaged", () => {
   assert.equal(packStatus({ version: "1", size, done: 3, complete: true }, offer, size), "update");
   assert.equal(packStatus({ version: "1", size, done: 3, complete: true }, offer, size - 1), "damaged");
   assert.equal(packStatus({ version: "1", size, done: 3, complete: true }, offer, 0), "damaged");
+});
+
+check("the map reads a pack only while it is whole (an old version still counts)", () => {
+  assert.deepEqual(["none", "partial", "downloading", "verifying", "ready", "update", "damaged"].filter(packUsable), ["ready", "update"]);
 });
 
 check("manifest: a good one passes, each kind of mistake is caught", () => {

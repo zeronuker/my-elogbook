@@ -40,10 +40,9 @@ export const BASEMAPS = {
   ownLight: { label: "OWN LIGHT", type: "own", light: true, attribution: "© OpenStreetMap contributors, © Protomaps" },
 };
 
-// Online: CARTO for the theme. Offline: the bundled vector outline, since tiles can't load.
-// shortcut: localStorage "elb_own_map" = "1" switches on our own map for testing; remove when the offline pack takes over.
-export const defaultBasemap = isLight => localStorage.getItem("elb_own_map") === "1" ? (isLight ? "ownLight" : "own")
-  : !navigator.onLine ? "vector" : isLight ? "cartoLight" : "carto";
+// Online: CARTO for the theme. Offline: the bundled vector outline, since tiles can't load (MapView picks our own map instead
+// when the user has downloaded the map pack).
+export const defaultBasemap = isLight => !navigator.onLine ? "vector" : isLight ? "cartoLight" : "carto";
 
 // MapLibre (needed only for the CARTO Vector basemap) adds ~900KB to the
 // bundle, so it's loaded on demand instead of bundled into the main chunk.
@@ -68,16 +67,18 @@ export function loadMaplibre() {
 // The POV camera's tilted map: CARTO's vector style for the theme over 3D terrain from Mapterhorn (free, no key), with
 // a faint hillshade so the hills read, drawn as a globe. All of CARTO's labels stay, at CARTO's own zooms, fading in.
 // Resolves once the style has loaded. Nothing on it takes touch: the camera drives it.
+// Offline (own = { terrain }) it draws our own map from the downloaded pack instead, with the terrain pack's ground if that
+// is installed (flat ground if not), and no flat-map overlay: both maps are then the same style.
 const POV_STYLE = {
   dark: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
   light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
 };
 const DEM = { type: "raster-dem", tiles: ["https://tiles.mapterhorn.com/{z}/{x}/{y}.webp"], encoding: "terrarium", tileSize: 512, maxzoom: 12 };
-export async function mountPovMap(container, isLight) {
-  const maplibre = await loadMaplibre();
+export async function mountPovMap(container, isLight, own = null) {
+  const [maplibre, ownMap] = await Promise.all([loadMaplibre(), own && import("./ownMap")]);
   const c = MAP_COLORS[isLight ? "light" : "dark"];
   const map = new maplibre.Map({
-    container, style: POV_STYLE[isLight ? "light" : "dark"], interactive: false, attributionControl: false,
+    container, style: own ? ownMap.ownStyle(maplibre, isLight) : POV_STYLE[isLight ? "light" : "dark"], interactive: false, attributionControl: false,
     center: [0, 20], zoom: 1, maxPitch: 70, cancelPendingTileRequestsWhileZooming: false,
   });
   await new Promise(res => map.once("load", res));
@@ -85,19 +86,23 @@ export async function mountPovMap(container, isLight) {
   // CARTO draws land as its background showing through the sea, so a tile still loading showed as a dark square, even
   // far out to sea and at the horizon. Instead the background is the sea, and land is drawn from the tiles' own "earth"
   // shapes (unused by the style), over a coarse world outline that stands in where a tile hasn't arrived yet.
-  const style = map.getStyle(), sea = style.layers.find(l => l.id === "water");
-  const landColor = style.layers.find(l => l.type === "background").paint["background-color"];
+  // (our own style is already drawn that way: its background is the sea, and it has an "earth" layer)
+  const style = map.getStyle(), sea = style.layers.find(l => l.id === "water"), bg = style.layers.find(l => l.type === "background");
+  const landColor = own ? style.layers.find(l => l.id === "earth").paint["fill-color"] : bg.paint["background-color"];
   const above = style.layers.find(l => l.type !== "background").id;
-  map.setPaintProperty("background", "background-color", sea.paint["fill-color"]);
+  map.setPaintProperty(bg.id, "background-color", sea.paint["fill-color"]);
   map.addSource("pov-land", { type: "geojson", data: unwrapAntimeridian(feature(landTopology, landTopology.objects.land)) });
   map.addLayer({ id: "pov-land", type: "fill", source: "pov-land", paint: { "fill-color": landColor } }, above);
   map.addLayer({ id: "pov-earth", type: "fill", source: sea.source, "source-layer": "earth", paint: { "fill-color": landColor } }, above);
-  map.addSource("pov-dem", DEM);
-  map.setTerrain({ source: "pov-dem", exaggeration: 1.45 });
-  map.addSource("pov-hill", DEM);   // its own source: MapLibre advises against sharing one with the terrain
-  const label = map.getStyle().layers.find(l => l.type === "symbol");
-  map.addLayer({ id: "pov-hill", type: "hillshade", source: "pov-hill",
-    paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": c.hillShadow, "hillshade-highlight-color": c.hillLight, "hillshade-accent-color": c.hillShadow } }, label?.id);
+  const dem = own ? (own.terrain ? ownMap.ownTerrain(maplibre) : null) : DEM;
+  if (dem) {
+    map.addSource("pov-dem", dem);
+    map.setTerrain({ source: "pov-dem", exaggeration: 1.45 });
+    map.addSource("pov-hill", dem);   // its own source: MapLibre advises against sharing one with the terrain
+    const label = map.getStyle().layers.find(l => l.type === "symbol");
+    map.addLayer({ id: "pov-hill", type: "hillshade", source: "pov-hill",
+      paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": c.hillShadow, "hillshade-highlight-color": c.hillLight, "hillshade-accent-color": c.hillShadow } }, label?.id);
+  }
   // No glow round the earth (on by default): MapLibre draws it at a full globe's edge, so it sat inside a partly curled
   // map. Above the horizon the map is see-through: the sky canvas under it (src/povSky.js) shows there.
   map.setSky({ "sky-color": "transparent", "horizon-color": "transparent", "fog-color": c.horizon, "sky-horizon-blend": 0.5, "horizon-fog-blend": 0.4, "fog-ground-blend": 0.9,
@@ -105,10 +110,12 @@ export async function mountPovMap(container, isLight) {
   // On top of everything: the flat map's own CARTO tiles, the same URLs Leaflet asks for (Leaflet and MapLibre both pick
   // the subdomain by (x + y) % 4), so the hand-over from the flat map can't be seen. MapView fades it out as the map
   // curls and the camera dives, and back in on the way out.
-  const flat = BASEMAPS[isLight ? "cartoLight" : "carto"];
-  map.addSource("pov-flat", { type: "raster", tileSize: 256, maxzoom: flat.maxZoom,
-    tiles: flat.subdomains.split("").map(s => flat.url.replace("{s}", s).replace("{r}", L.Browser.retina ? "@2x" : "")) });
-  map.addLayer({ id: "pov-flat", type: "raster", source: "pov-flat", paint: { "raster-fade-duration": 0 } });
+  if (!own) {
+    const flat = BASEMAPS[isLight ? "cartoLight" : "carto"];
+    map.addSource("pov-flat", { type: "raster", tileSize: 256, maxzoom: flat.maxZoom,
+      tiles: flat.subdomains.split("").map(s => flat.url.replace("{s}", s).replace("{r}", L.Browser.retina ? "@2x" : "")) });
+    map.addLayer({ id: "pov-flat", type: "raster", source: "pov-flat", paint: { "raster-fade-duration": 0 } });
+  }
   // shortcut: MapLibre 6.9 throws "Out of range source coordinates for DEM data" when it samples the ground at zoom 0 on
   // the globe, from inside jumpTo and its render loop, which freezes the camera. Read 0 there instead. Recheck when
   // maplibre-gl is upgraded. Patched on the class, since the terrain reads it at once.

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import DOMPurify from "dompurify";
 import { db } from "./firebase";
 import { doc, setDoc, getDoc, getDocs, collection } from "firebase/firestore";
+import OfflineMapNotice from "./OfflineMapNotice";
 import SettingsModal, { DEFAULT_SETTINGS, ACCENT_MIGRATION } from "./SettingsModal";
 import ExportImportModal from "./ExportImportModal";
 import SearchModal from "./SearchModal";
@@ -1926,6 +1927,8 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
           </ChamferFrame>
         </div>
       )}
+
+      <OfflineMapNotice onDownload={() => { setSettingsInitialTab("maps"); setSettingsOpen(true); }} />
 
       {/* ── SETTINGS MODAL ── */}
       <SettingsModal

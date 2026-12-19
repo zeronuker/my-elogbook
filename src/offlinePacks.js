@@ -4,12 +4,13 @@
 //
 // On the device, in the browser's private storage (OPFS) under "elb-packs/":  <id>.pmtiles  the pack,  <id>.json  how far it got.
 // Fonts and icons for the map go into the Cache Storage "elb-map-assets", which the service worker serves.
-import { CHUNK, packStatus, enoughSpace, formatBytes, validateManifest } from "./offlinePacksCore";
+import { CHUNK, packStatus, enoughSpace, formatBytes, validateManifest, packUsable } from "./offlinePacksCore";
 
 export const PACK_IDS = ["map", "terrain"];
 const DIR = "elb-packs";
 const ASSET_CACHE = "elb-map-assets";
 const MANIFEST_URL = "https://tiles.claudeborne.my/manifest.json";
+const HAD_KEY = "elb_map_pack";   // set once the map pack is installed: iOS clearing storage removes the pack and its notes, this is how we know it was there
 
 // status: none | partial | downloading | verifying | ready | update | damaged
 const blank = () => ({ status: "none", version: null, offered: null, size: 0, bytes: 0, total: 0, error: null });
@@ -17,6 +18,7 @@ let state = { map: blank(), terrain: blank() };
 let manifest = null, worker = null, busy = null;
 const subs = new Set();
 
+export const wasInstalled = () => localStorage.getItem(HAD_KEY) === "1";
 export const getState = () => state;   // a new object after every change, so it works with useSyncExternalStore
 export const subscribe = fn => (subs.add(fn), () => subs.delete(fn));
 function set(id, patch) { state = { ...state, [id]: { ...state[id], ...patch } }; subs.forEach(f => f()); }
@@ -44,12 +46,14 @@ async function loadManifest() {
 // Reads the device and the server and updates the state. Call it when Settings opens and at app start.
 export async function refresh() {
   if (!supported()) return;
-  manifest = (await loadManifest()) || manifest;
+  manifest = (navigator.onLine && (await loadManifest())) || manifest;   // offline: skip the server, use what is on the device
   for (const id of PACK_IDS) {
     if (busy === id) continue;
     const offer = manifest?.packs[id] || null, meta = await readMeta(id);
     const bytes = meta ? Math.min(meta.done * CHUNK, meta.size) : 0;
-    set(id, { ...blank(), error: state[id].error, status: packStatus(meta, offer, meta ? await fileSize(id) : 0), version: meta?.version || null, offered: offer?.version || null, size: offer?.size || meta?.size || 0, bytes, total: offer ? offer.size + (offer.assets || []).reduce((s, a) => s + a.size, 0) : meta?.size || 0 });
+    const status = packStatus(meta, offer, meta ? await fileSize(id) : 0);
+    if (id === "map" && packUsable(status)) localStorage.setItem(HAD_KEY, "1");
+    set(id, { ...blank(), error: state[id].error, status, version: meta?.version || null, offered: offer?.version || null, size: offer?.size || meta?.size || 0, bytes, total: offer ? offer.size + (offer.assets || []).reduce((s, a) => s + a.size, 0) : meta?.size || 0 });
   }
 }
 
@@ -106,7 +110,7 @@ export async function remove(id) {
   set(id, { error: null });
   const dir = await dirHandle(true);
   for (const name of [id + ".pmtiles", id + ".json"]) { try { await dir.removeEntry(name); } catch { /* not there */ } }
-  if (id === "map") await caches.delete(ASSET_CACHE);
+  if (id === "map") { await caches.delete(ASSET_CACHE); localStorage.removeItem(HAD_KEY); }
   await refresh();
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "./mapView.css";
@@ -17,6 +17,8 @@ import DatePicker from "@brand/DatePicker";
 import DrawnLoader from "@brand/DrawnLoader";
 import { motionOff } from "@brand/motion";
 import { povTiles, flatTiles, fetchTiles } from "./povPrefetch";
+import * as packs from "./offlinePacks";
+import { packUsable } from "./offlinePacksCore";
 import { useExitAnim } from "./useExitAnim";
 
 // Logbook MAP view: where you flew in a month, a year or a range of dates. Leaflet draws the basemap; one canvas on top draws the routes,
@@ -38,8 +40,9 @@ const store = {
 // ── engine ──────────────────────────────────────────────────────────────────
 
 const request = E => { if (!E.raf) E.raf = requestAnimationFrame(t => frame(E, t)); };
-// POV: the chase view on the tilted map, while following with the POV camera picked (it needs the map tiles online).
-const povOn = E => E.follow && E.followStyle === "pov" && E.online;
+// POV: the chase view on the tilted map, while following with the POV camera picked (it needs the map tiles: online, or the
+// downloaded map pack).
+const povOn = E => E.follow && E.followStyle === "pov" && E.povOk;
 // How long sector s plays at the current speed: longer routes get longer slots (the same curve the map export uses).
 // In POV each sector plays longer, by its own distance.
 const slotMs = (lenMax, speed, s, pov) => pov ? povSlotMs(s.km, speed) : (450 + 1550 * Math.sqrt(s.route.len / lenMax)) / speed;
@@ -302,9 +305,11 @@ function povFeed(E, now) {
 function povFlatLayer(E, op) {
   const pv = E.pv, gl = E.gl;
   if (op === pv.flatOp) return;
-  if (!op !== !pv.flatOp) gl.setLayoutProperty("pov-flat", "visibility", op ? "visible" : "none");
-  if (op) gl.setPaintProperty("pov-flat", "raster-opacity", op);
+  const was = pv.flatOp;
   pv.flatOp = op;
+  if (!gl.getLayer("pov-flat")) return;   // offline: both maps are our own style, so there is nothing to hand over
+  if (!op !== !was) gl.setLayoutProperty("pov-flat", "visibility", op ? "visible" : "none");
+  if (op) gl.setPaintProperty("pov-flat", "raster-opacity", op);
 }
 function povStep(E, now) {
   const dt = Math.min(64, now - (E.pvLast || now) || 16);
@@ -755,6 +760,11 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   const [mapLoading, setMapLoading] = useState(false);   // following: the first tiles are loading before take-off
   const [selected, setSelected] = useState(null);
   const [online, setOnline] = useState(() => navigator.onLine);
+  // The offline map packs the user downloaded: with them the map works without a signal (online it is still CARTO).
+  const packState = useSyncExternalStore(packs.subscribe, packs.getState);
+  const mapPack = packUsable(packState.map.status), terrainPack = packUsable(packState.terrain.status);
+  const povOk = online || mapPack;
+  useEffect(() => { packs.refresh(); }, []);
   const mapEl = useRef(null), glEl = useRef(null), skyEl = useRef(null), canvasEl = useRef(null), tipEl = useRef(null);
 
   const earliest = useMemo(() => collectSectors(data, "0000-01-01", "9999-12-31", getCoords).sectors[0]?.date, [data]);
@@ -784,10 +794,10 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   useLayoutEffect(() => {
     const E = R.current;
     E.sectors = sectors; E.lenMax = lenMax; E.scene = scene; E.cut = cut; E.speed = speed; E.follow = follow; E.followStyle = followMode;
-    E.sel = selected; E.colors = colors; E.isLight = isLight; E.animate = animate; E.online = online;
+    E.sel = selected; E.colors = colors; E.isLight = isLight; E.animate = animate; E.online = online; E.povOk = povOk;
     E.arrColor = ROUTE_COLOR_ARR[isLight ? "light" : "dark"]; E.flyColor = isLight ? "#f59e0b" : "#ffe27a";
     E.ui = { setCut: setCutState, setPlaying, setLoading: setMapLoading };
-  }, [sectors, lenMax, scene, cut, speed, follow, followMode, selected, colors, isLight, animate, online]);
+  }, [sectors, lenMax, scene, cut, speed, follow, followMode, selected, colors, isLight, animate, online, povOk]);
 
   // The map, once.
   useEffect(() => {
@@ -871,14 +881,14 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
     };
   }, []);
 
-  // Basemap: CARTO for the theme, or the bundled outline when offline.
+  // Basemap: CARTO for the theme; offline, our own map from the downloaded pack, or the bundled outline without one.
   useEffect(() => {
     const on = () => setOnline(true), off = () => setOnline(false);
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, []);
-  const baseKey = online ? defaultBasemap(isLight) : "vector";
+  const baseKey = online ? defaultBasemap(isLight) : mapPack ? (isLight ? "ownLight" : "own") : "vector";
   // The tile level follows the zoom, so place names stay sharp (following loads the tiles ahead, so a new level is ready).
   // updateWhenIdle: false loads tiles while the camera moves on phones too. crossOrigin: the same kind of request as the
   // loading ahead, so both use one cached copy.
@@ -900,13 +910,14 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
 
   useEffect(() => { request(R.current); }, [theme, followMode, selected]);
 
-  // The POV camera's tilted map, made when POV is picked (online) and again for a new theme
-  const povMap = followMode === "pov" && online;
+  // The POV camera's tilted map, made when POV is picked (online, or with the map pack) and again for a new theme or when
+  // the connection comes or goes (online it is CARTO's map, offline ours)
+  const povMap = followMode === "pov" && povOk;
   useEffect(() => {
     if (!povMap) return;
     const E = R.current;
     let dead = false;
-    mountPovMap(glEl.current, isLight)
+    mountPovMap(glEl.current, isLight, online ? null : { terrain: terrainPack })
       .then(gl => { if (dead) gl.remove(); else { E.gl = gl; request(E); } })
       .catch(() => { /* tiles unreachable: POV follows like Chase on the flat map */ });
     return () => {
@@ -919,7 +930,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
       E.gl?.remove();
       E.gl = null;
     };
-  }, [povMap, isLight]);
+  }, [povMap, isLight, online, terrainPack]);
 
   // a selected item that is no longer on the map (scrubbed back) clears itself
   const selData = useMemo(() => {
@@ -934,7 +945,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   const mapLoad = useExitAnim(mapLoading);
   const rangeBar = useExitAnim(scope === "range");   // keeps the FROM/TO bar on screen while it slides out
   const changeScope = s => { setScope(s); store.set("elb_map_scope", s); };
-  const pov = follow && followMode === "pov" && online;
+  const pov = follow && followMode === "pov" && povOk;
   const avail = playing && cut > 0 ? slotMs(lenMax, speed, sectors[cut - 1], pov) : Infinity;
   // Time left: while playing, the rest of the sector in the air plus every one after it; idle, from where Play would start.
   // In POV the dive in and the wait on the ground count too (while loading, and from idle).

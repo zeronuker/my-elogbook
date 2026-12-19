@@ -36,6 +36,9 @@ export function packStatus(meta, pack, fileSize) {
   return fileSize < meta.done * CHUNK ? "none" : "partial";   // a partial file shorter than it should be cannot resume
 }
 
+// Can the map read this pack? An old version still works until its update starts.
+export const packUsable = status => status === "ready" || status === "update";
+
 // A manifest that does not add up (missing piece hashes, odd sizes) must never reach the downloader.
 export function validateManifest(m) {
   if (!m || m.schema !== 1 || !m.base || !m.packs) return "manifest is not in the expected format";
