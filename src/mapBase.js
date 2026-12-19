@@ -246,7 +246,12 @@ export function mountBasemap(map, key, mapColors, tileOptions = {}) {
     const hold = e => { tiles.options.updateWhenZooming = e.touches.length < 2; };
     const box = map.getContainer();
     L.DomEvent.on(box, "touchstart touchend touchcancel", hold);
-    unstick = () => L.DomEvent.off(box, "touchstart touchend touchcancel", hold);
+    // Crossing the date line moves the map layer a world width at once; ask for that side's tiles now, not on the next throttled
+    // update (200 ms later), which showed blank squares.
+    let lng = map.getCenter().lng;
+    const wrap = () => { const now = map.getCenter().lng; if (Math.abs(now - lng) > 180) tiles._update(); lng = now; };
+    map.on("move", wrap);
+    unstick = () => { L.DomEvent.off(box, "touchstart touchend touchcancel", hold); map.off("move", wrap); };
     addAttribution();
   }
   return () => {

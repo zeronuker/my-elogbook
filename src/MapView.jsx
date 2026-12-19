@@ -845,6 +845,10 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
     E.dpr = window.devicePixelRatio || 1;
     const redraw = () => { E.labelDirty = true; if (!E.inFrame) request(E); };
     map.on("moveend zoomend resize", redraw);
+    // Leaflet wraps a drag past the date line by the world's width, but only re-measures that width on zoomend. A pinch (zoomSnap 0)
+    // ends without a zoomend, so the next drag wrapped by the old width and threw the view to a random longitude (and the routes
+    // with it). Re-measure whenever a move ends. shortcut: calls Leaflet's private Drag._onZoomEnd, check it on a Leaflet upgrade.
+    map.on("moveend", () => map.dragging?._onZoomEnd?.());
     map.on("move", () => { if (!E.inFrame) request(E); });
     // touching the map hands the camera to you
     const box = map.getContainer();
