@@ -195,7 +195,15 @@ const PaddedTileLayer = L.TileLayer.extend({
 // outline uses bundled public-domain data (Natural Earth) so it needs none.
 export function mountBasemap(map, key, mapColors, tileOptions = {}) {
   const cfg = BASEMAPS[key];
-  let layer = null, attribution = null, cancelled = false, stopDebug = null;
+  let layer = null, attribution = null, cancelled = false, stopDebug = null, unstick = null;
+  // maplibre-gl-leaflet ignores panning while its "zooming" flag is set, and only a zoomend clears it. A two-finger touch that
+  // ends at the same zoom fires zoomstart but no zoomend, which froze the map drawing (blank tiles after a pan on an iPad).
+  // So when any move ends with the flag still set, finish the zoom.
+  const follow = glLayer => {
+    const fix = () => { if (glLayer._zooming) glLayer._zoomEnd(); };
+    map.on("moveend", fix);
+    unstick = () => map.off("moveend", fix);
+  };
   const addAttribution = () => {
     attribution = L.control.attribution({ prefix: false }).addTo(map);
     attribution.addAttribution(cfg.attribution);
@@ -210,6 +218,7 @@ export function mountBasemap(map, key, mapColors, tileOptions = {}) {
     Promise.all([loadMaplibreGL(), loadMaplibre(), import("./ownMap")]).then(([maplibreGL, maplibre, own]) => {
       if (cancelled) return;
       layer = maplibreGL({ style: own.ownStyle(maplibre, cfg.light), pane: "basePane" }).addTo(map);
+      follow(layer);
       addAttribution();
       if (own.debugOn()) stopDebug = own.mountDebug(map, layer.getMaplibreMap());
     });
@@ -219,6 +228,7 @@ export function mountBasemap(map, key, mapColors, tileOptions = {}) {
       // map) while the chunk was still downloading.
       if (cancelled) return;
       layer = maplibreGL({ style: cfg.styleUrl, pane: "basePane" }).addTo(map);
+      follow(layer);
       addAttribution();
     });
   } else {
@@ -228,6 +238,7 @@ export function mountBasemap(map, key, mapColors, tileOptions = {}) {
   return () => {
     cancelled = true;
     stopDebug?.();
+    unstick?.();
     if (layer) map.removeLayer(layer);
     if (attribution) map.removeControl(attribution);
   };
