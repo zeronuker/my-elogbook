@@ -668,7 +668,7 @@ function CarryForwardMockup() {
       </div>
       {/* 4-tab bar */}
       <div style={{ display: "flex", borderBottom: `1px solid ${BDR}`, background: "var(--cb-surface-0)" }}>
-        {["PROFILE", "APPEARANCE", "LOGBOOK", "ABOUT"].map((t, i) => (
+        {["PROFILE", "APPEARANCE", "LOGBOOK", "OFFLINE MAPS", "ABOUT"].map((t, i) => (
           <div key={t} style={{ flex: 1, padding: "7px 4px", fontSize: 8, fontFamily: F, letterSpacing: "0.06em", color: i === 2 ? A : DIM, borderBottom: i === 2 ? `2px solid ${A}` : "none", textAlign: "center", fontWeight: i === 2 ? 700 : 400 }}>{t}</div>
         ))}
       </div>
@@ -700,6 +700,7 @@ function SettingsMockup() {
     { label: "PROFILE",    hint: "pilot · licence · airline" },
     { label: "APPEARANCE", hint: "theme · text · table · motion" },
     { label: "LOGBOOK",    hint: "display · hours · duty · sync" },
+    { label: "OFFLINE MAPS", hint: "map · terrain · storage" },
     { label: "ABOUT",      hint: "help · update · changelog" },
   ];
   return (
@@ -860,6 +861,7 @@ const SECTIONS = [
           <li>The map shows where you flew in the selected <strong>MONTH</strong> or <strong>YEAR</strong>, or between any two dates with <strong>RANGE</strong> (set FROM and TO). Press play to fly the sectors one at a time in the order you logged them, or drag the timeline to step through them. Each bar on the timeline is one sector, and a taller bar is a longer flight (hover to see the route and time).</li>
           <li>Longer flights play for longer. The countdown under the route shows how much time is left, and it recalculates when you change the period or the speed. Tap the speed button for a slider from 0.25× to 2×. Tap the crosshair to make the camera follow the aircraft, and the small arrow beside it to choose the camera: Cinematic (close for take-off and landing, wide in between), Chase (stays close on the aircraft) or Tail Cam (flies behind the aircraft over a 3D globe with terrain).</li>
           <li>Tap an airport or route to list its flights, then tap one to open it in Sectors.</li>
+          <li>With no signal, the map uses the World map from Settings → Offline maps if you downloaded it. Otherwise it shows a simple outline of the countries.</li>
           <li>Tap the <strong>download</strong> button next to the crosshair to export the map. Pick a FROM / TO range (it starts as the period on the map), choose Image, PDF or Interactive, optionally include stats, then tap <strong>Export</strong> to download it.</li>
         </ul>
         <h4>Adding a flight</h4>
@@ -1043,7 +1045,7 @@ const SECTIONS = [
     id: 11, title: "Settings",
     Content: () => (
       <div className="htg-content">
-        <p>Open Settings with the <strong>⚙ Settings</strong> icon in the toolbar to manage your pilot profile, display and app behaviour. The tabs are down the left (a column of icons on a phone); the chosen tab's settings show on the right. Changes save as you go, and <strong>Restore defaults</strong> at the bottom of Appearance and Logbook puts that tab back as it came (it asks first).</p>
+        <p>Open Settings with the <strong>⚙ Settings</strong> icon in the toolbar to manage your pilot profile, display, offline maps and app behaviour. The tabs are down the left (a column of icons on a phone); the chosen tab's settings show on the right. Changes save as you go, and <strong>Restore defaults</strong> at the bottom of Appearance and Logbook puts that tab back as it came (it asks first).</p>
         <SettingsMockup />
         <h4>Profile</h4>
         <ul>
@@ -1064,6 +1066,15 @@ const SECTIONS = [
           <li><strong>Duty buffers</strong>: pre-flight and post-flight time added around each sector for cumulative duty (FTL) calculations. Toggle off to set duty = flight time exactly</li>
           <li><strong>Duty Log Link</strong>: enter a sync code from the companion Duty Log app (Duty Log → Backup) to pull in crew and remarks automatically. It matches sectors by date and departure/arrival and is read-only, so it never overwrites your own entries</li>
           <li><strong>Date format</strong> and <strong>rows per page</strong> defaults</li>
+        </ul>
+        <h4>Offline maps</h4>
+        <ul>
+          <li>Download the <strong>World map</strong> to keep a detailed map on this device, so the Map view works without a signal. The app shows its size before you start, and you can pause and continue a download</li>
+          <li>Add the optional <strong>World terrain</strong> if you want hills and mountains in Tail Cam offline. Without it the ground looks flat</li>
+          <li>Download on Wi-Fi well before a trip. The page also shows how much space the maps use and how much is left</li>
+          <li>When a newer map is available the pack shows <strong>New version</strong>. Tap <strong>Update</strong> on Wi-Fi: the old map can't be used offline until the update finishes</li>
+          <li>Use <strong>Check files</strong> if a map looks wrong, and <strong>Remove</strong> to free the space (it asks you to tap twice)</li>
+          <li>iOS may clear stored maps if you don't open the app for a long time. Open the app now and then, and check this page before a trip</li>
         </ul>
         <h4>About</h4>
         <ul>
