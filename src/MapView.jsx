@@ -214,7 +214,7 @@ const POV_AHEAD = 10, POV_HOLD_MS = 5000, POV_WALK = 6;
 // not with animations off, when it is a still picture). POV_HOLD_MS stays the most it waits.
 const LOADER_MIN_MS = 4200;
 const loaderSeen = (E, now) => !E.animate || motionOff() || now - E.pl.hold >= LOADER_MIN_MS;
-const TILE_OPTS = { updateWhenIdle: false, loadPad: 0.5, crossOrigin: true };
+const TILE_OPTS = { updateWhenIdle: false, loadPad: 0.5, keepBuffer: 4, crossOrigin: true };   // keepBuffer: more tiles kept around the screen to fall back on
 const flatBase = E => BASEMAPS[defaultBasemap(E.isLight)];
 const flatAhead = E => E.follow && E.online && !(povOn(E) && E.gl) && !!flatBase(E).url;
 // The follow camera along sector i: its target, plus the offset fading from `from` (where the camera is when play
@@ -678,6 +678,12 @@ function frame(E, now) {
   E.raf = 0;
   if (!E.map) return;
   E.inFrame = true;
+  try { frameStep(E, now); } finally { E.inFrame = false; }   // an error inside must not leave inFrame set, which stops the map's move handlers asking for a redraw
+  const ramping = E.animate && now - E.rampT0 < 600;
+  if (E.pl || E.flyers.length || E.tween || E.camMoved || ramping || E.labelDirty || E.pv.mix > 0) request(E);
+}
+
+function frameStep(E, now) {
   E.camMoved = false;
   // the next sector leaves when the previous one has landed
   povFeed(E, now);
@@ -708,9 +714,6 @@ function frame(E, now) {
   if ((E.camMoved || pov) && now - E.lastLayout > 600) E.labelDirty = true;
   draw(E, now);
   if (!E.camMoved && E.camBusy) { E.camBusy = false; E.map.fire("viewreset"); E.map._moveEnd(true); }   // viewreset: tiles settle on the final view and stale ones go
-  E.inFrame = false;
-  const ramping = E.animate && now - E.rampT0 < 600;
-  if (E.pl || E.flyers.length || E.tween || E.camMoved || ramping || E.labelDirty || E.pv.mix > 0) request(E);
 }
 
 // ── hit testing: the airport or route under the pointer ──
@@ -894,10 +897,14 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
 
   // Basemap: CARTO for the theme; offline, our own map from the downloaded pack, or the bundled outline without one.
   useEffect(() => {
-    const on = () => setOnline(true), off = () => setOnline(false);
+    // An iPad on weak Wi-Fi reports offline and online again within seconds, and each flip swapped the whole basemap (a blank
+    // flash while you touch the map). So "offline" only counts if it still holds after a few seconds.
+    let timer = 0;
+    const on = () => { clearTimeout(timer); setOnline(true); };
+    const off = () => { clearTimeout(timer); timer = setTimeout(() => { if (!navigator.onLine) setOnline(false); }, 3000); };
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
-    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
+    return () => { clearTimeout(timer); window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, []);
   const baseKey = online ? defaultBasemap(isLight) : mapPack ? (isLight ? "ownLight" : "own") : "vector";
   // The tile level follows the zoom, so place names stay sharp (following loads the tiles ahead, so a new level is ready).
@@ -919,7 +926,8 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
     const first = !E.fitted;
     E.fitted = true;
     if (first) E.view = { w: E.map.getSize().x, h: E.map.getSize().y };
-    flyTo(E, fitView(E), animate && !first);
+    // not while a finger is on the map: a data refresh would drag the camera away from under it
+    if (E.idleUntil !== Infinity) flyTo(E, fitView(E), animate && !first);
     request(E);
   }, [sectors, scene, animate]);
 

@@ -194,6 +194,12 @@ const PaddedTileLayer = L.TileLayer.extend({
   },
 });
 
+// MapLibre settings for the GL base layers (own map, CARTO vector): follow Leaflet every frame (16 ms, not 32), keep tile requests going
+// while zooming (cancelling them left blanks until they were asked for again), remember more zoom levels, and cap the pixel ratio
+// (a 3x phone screen costs 2.25x the drawing for little to see). refreshExpiredTiles: off, a local pack never goes stale.
+const GL_OPTS = { pane: "basePane", updateInterval: 16, cancelPendingTileRequestsWhileZooming: false, maxTileCacheZoomLevels: 8, refreshExpiredTiles: false };
+const glOptions = style => ({ ...GL_OPTS, style, pixelRatio: Math.min(window.devicePixelRatio || 1, 2) });
+
 // Puts the chosen basemap on the map and returns a function that takes it off again.
 // Tile providers require visible attribution per their terms; the vector
 // outline uses bundled public-domain data (Natural Earth) so it needs none.
@@ -225,7 +231,7 @@ export function mountBasemap(map, key, mapColors, tileOptions = {}) {
   } else if (cfg.type === "own") {
     Promise.all([loadMaplibreGL(), loadMaplibre(), import("./ownMap")]).then(([maplibreGL, maplibre, own]) => {
       if (cancelled) return;
-      layer = maplibreGL({ style: own.ownStyle(maplibre, cfg.light), pane: "basePane" }).addTo(map);
+      layer = maplibreGL(glOptions(own.ownStyle(maplibre, cfg.light))).addTo(map);
       follow(layer);
       addAttribution();
     });
@@ -234,7 +240,7 @@ export function mountBasemap(map, key, mapColors, tileOptions = {}) {
       // Bail if the user switched away from this basemap (or closed the
       // map) while the chunk was still downloading.
       if (cancelled) return;
-      layer = maplibreGL({ style: cfg.styleUrl, pane: "basePane" }).addTo(map);
+      layer = maplibreGL(glOptions(cfg.styleUrl)).addTo(map);
       follow(layer);
       addAttribution();
     });
@@ -257,8 +263,11 @@ export function mountBasemap(map, key, mapColors, tileOptions = {}) {
   return () => {
     cancelled = true;
     unstick?.();
-    if (layer) map.removeLayer(layer);
     if (attribution) map.removeControl(attribution);
+    // The next basemap is added on top of this one (same pane, later in the page), so keep this one underneath for a moment and
+    // drop it once the new one has had time to draw. Removing it at once left the map blank until the new tiles came in.
+    const old = layer;
+    if (old) setTimeout(() => { try { if (map.hasLayer(old)) map.removeLayer(old); } catch { /* the map itself was removed first */ } }, 1500);
   };
 }
 
