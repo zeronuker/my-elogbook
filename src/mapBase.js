@@ -203,10 +203,14 @@ export function mountBasemap(map, key, mapColors, tileOptions = {}) {
   // maplibre-gl-leaflet ignores panning while its "zooming" flag is set, and only a zoomend clears it. A two-finger touch that
   // ends at the same zoom fires zoomstart but no zoomend, which froze the map drawing (blank tiles after a pan on an iPad).
   // So when any move ends with the flag still set, finish the zoom.
+  // Also, crossing the date line moves Leaflet's map layer a whole world width in one step, but the drawing only follows on its next
+  // throttled update (up to 32 ms later), which showed as a blank flash. So when the centre jumps across the line, follow at once.
   const follow = glLayer => {
+    let lng = map.getCenter().lng;
     const fix = () => { if (glLayer._zooming) glLayer._zoomEnd(); };
-    map.on("moveend", fix);
-    unstick = () => map.off("moveend", fix);
+    const wrap = () => { const now = map.getCenter().lng; if (Math.abs(now - lng) > 180) glLayer._update(); lng = now; };
+    map.on("moveend", fix).on("move", wrap);
+    unstick = () => map.off("moveend", fix).off("move", wrap);
   };
   const addAttribution = () => {
     attribution = L.control.attribution({ prefix: false }).addTo(map);
@@ -235,7 +239,14 @@ export function mountBasemap(map, key, mapColors, tileOptions = {}) {
       addAttribution();
     });
   } else {
-    layer = new PaddedTileLayer(cfg.url, { pane: "basePane", subdomains: cfg.subdomains || "abc", maxZoom: cfg.maxZoom, ...tileOptions }).addTo(map);
+    const tiles = layer = new PaddedTileLayer(cfg.url, { pane: "basePane", subdomains: cfg.subdomains || "abc", maxZoom: cfg.maxZoom, ...tileOptions }).addTo(map);
+    // While two fingers are down, keep the tiles on screen steady (scaled, then sharp when the fingers lift) instead of swapping
+    // zoom levels under them, which flashed blank squares. Only for real touches: the follow camera zooms through the same Leaflet
+    // path as a pinch and still needs its tiles to load as it goes.
+    const hold = e => { tiles.options.updateWhenZooming = e.touches.length < 2; };
+    const box = map.getContainer();
+    L.DomEvent.on(box, "touchstart touchend touchcancel", hold);
+    unstick = () => L.DomEvent.off(box, "touchstart touchend touchcancel", hold);
     addAttribution();
   }
   return () => {
