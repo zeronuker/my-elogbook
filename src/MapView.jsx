@@ -806,8 +806,13 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
     const map = L.map(mapEl.current, {
       zoomSnap: 0, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false, worldCopyJump: true,
       attributionControl: false, zoomControl: false, minZoom: 1, maxZoom: 19, wheelPxPerZoomLevel: 90,
+      maxBounds: [[-85.0511, -1e4], [85.0511, 1e4]], maxBoundsViscosity: 1,
     }).setView([20, 0], 2);
     createBasePanes(map);
+    // One Earth on screen: zoom out stops where the world is as wide as the map (and never below level 1). Sideways the
+    // world still wraps for ever; up and down it stops at the poles. The width changes with the window, so redo it on resize.
+    const limitZoom = () => map.setMinZoom(Math.max(1, Math.log2(map.getSize().x / 256) + 0.005));
+    limitZoom();
     L.control.zoom({ position: "topright" }).addTo(map);
     // fit all routes: a button under the zoom buttons
     const Fit = L.Control.extend({
@@ -867,7 +872,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
     });
     map.on("mouseout", () => { tip.style.display = "none"; });
     map.on("click", e => { const hit = pick(E, e.containerPoint.x, e.containerPoint.y); setSelected(hit ? { t: hit.t, k: hit.k } : null); });
-    const ro = new ResizeObserver(() => { map.invalidateSize(); E.gl?.resize(); });
+    const ro = new ResizeObserver(() => { map.invalidateSize(); limitZoom(); E.gl?.resize(); });
     ro.observe(mapEl.current);
     request(E);
     return () => {
