@@ -1613,10 +1613,37 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
           .elb-app-main[data-bar-hidden="true"] .elb-iconrow-desktop { margin-top: 4px; }
           .elb-app-main[data-bar-hidden="true"] .elb-chiprow-flash { margin-top: 4px; }
         }
+        /* Wider phones (480 to 639px): room for the sync chip in the same row, between the selector and the icons */
+        @media (min-width: 480px) and (max-width: 639px) {
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader {
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            grid-template-areas: "title title title" "period chips icons" "offl offl offl";
+            grid-template-rows: calc(61px + var(--ios-edge, 0px)) auto auto;
+          }
+          .elb-app-main[data-bar-hidden="true"] .elb-chiprow-flash { margin-top: 4px; }
+        }
         /* Wide enough (landscape iPad): title, selector and icons share one row */
         @media (min-width: 960px) {
+          /* The logo is the anchor: --elb-logo-top is its distance from the top of the bar (below the notch strip) and
+             --elb-logo-h its height. Title, selector and icons are centred on the logo from these two numbers, so moving
+             the logo means changing --elb-logo-top and nothing else. */
+          .elb-app-main[data-bar-hidden="true"] { --elb-logo-top: 10px; --elb-logo-h: 60px; --elb-logo-bottom: 10px; }
+          .elb-app-main[data-bar-hidden="true"] .elb-topbar-brand { height: var(--elb-logo-h); align-self: flex-start !important; margin-top: var(--elb-logo-top); }
           .elb-app-main[data-bar-hidden="true"] .elb-pageheader {
-            grid-template-columns: auto auto 1fr; grid-template-areas: "title period icons" "title period chips";
+            grid-template-columns: auto auto 1fr; grid-template-areas: "title period icons" ". . chips";
+            /* title, selector and icons share one row, 30px tall, centred on the logo; the chip hangs under the icons */
+            grid-template-rows: 30px auto;
+            padding-top: calc(env(safe-area-inset-top, 0px) + var(--ios-edge, 0px) + var(--elb-logo-top) + (var(--elb-logo-h) - 30px) / 2) !important;
+            padding-bottom: 4px !important;
+          }
+        }
+        /* 1180px and up: room for the sync chip in the same row, just left of the icons. The bar is then only as tall as the logo
+           plus --elb-logo-top above and --elb-logo-bottom below. */
+        @media (min-width: 1180px) {
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader {
+            grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "title period chips icons";
+            grid-template-rows: 30px;
+            padding-bottom: calc((var(--elb-logo-h) - 30px) / 2 + var(--elb-logo-bottom)) !important;
           }
         }
         .elb-topbar-right {
