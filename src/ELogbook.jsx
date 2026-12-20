@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import DOMPurify from "dompurify";
 import { db } from "./firebase";
 import { doc, setDoc, getDoc, getDocs, collection } from "firebase/firestore";
@@ -1174,6 +1174,49 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     setConfirmDeleteRowIdx(null);
   };
   // Annual Overview is a whole-year view, so the picker drops the month and the arrows step by year.
+  // iPad title bar: tap the logo and the navigation block moves up into the bar. Device-local, not synced.
+  const [barHidden, setBarHidden] = useState(() => { try { return localStorage.getItem("elb_titlebar_hidden") === "1"; } catch { return false; } });
+  const headElRef = useRef(null);
+  const flipRef = useRef(null);
+  const barAnimsRef = useRef([]);
+  const toggleBar = () => {
+    const next = !barHidden;
+    const head = headElRef.current;
+    // Remember where things are now; the layout effect below glides them from here to their new spot.
+    flipRef.current = head ? { h: head.getBoundingClientRect().height, ph: head.querySelector(".elb-pageheader").getBoundingClientRect().top } : null;
+    setBarHidden(next);
+    try { next ? localStorage.setItem("elb_titlebar_hidden", "1") : localStorage.removeItem("elb_titlebar_hidden"); } catch { /* storage blocked */ }
+  };
+  // Publishes the pinned header's height so the tab strip sticks right under it.
+  const headRO = useRef(null);
+  const headRef = useCallback((el) => {
+    headRO.current?.disconnect();
+    headElRef.current = el;
+    if (!el) return;
+    const root = el.parentElement;
+    const sync = () => root.style.setProperty("--elb-head-h", `${el.getBoundingClientRect().height}px`);
+    sync();
+    headRO.current = new ResizeObserver(sync);
+    headRO.current.observe(el);
+  }, []);
+  // The layout changes in one step, then the navigation block and everything below it glide from where they were.
+  useLayoutEffect(() => {
+    const f = flipRef.current;
+    flipRef.current = null;
+    const head = headElRef.current;
+    barAnimsRef.current.forEach((a) => a.cancel());
+    barAnimsRef.current = [];
+    if (!f || !head || !window.matchMedia("(min-width: 641px)").matches) return;
+    const cs = getComputedStyle(document.documentElement);
+    const duration = parseFloat(cs.getPropertyValue("--elb-dur"));
+    if (!(duration > 0)) return; // animations off
+    const ease = cs.getPropertyValue("--cb-ease").trim();
+    const opts = { duration, easing: ease.startsWith("cubic-bezier") ? ease : "ease" };
+    const glide = (el, dy) => { if (el && Math.abs(dy) > 0.5) barAnimsRef.current.push(el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], opts)); };
+    glide(head.querySelector(".elb-pageheader"), f.ph - head.querySelector(".elb-pageheader").getBoundingClientRect().top);
+    const dH = f.h - head.getBoundingClientRect().height;
+    for (let s = head.nextElementSibling; s; s = s.nextElementSibling) glide(s, dH);
+  }, [barHidden]);
   const yearOnly = activeTab === "summary" && summarySubTab === "annual";
   // Grand Total and Compliance don't depend on the selected month/year, so the picker is hidden there.
   // visibility (not display) keeps the header height and the sync chips in place when switching tabs.
@@ -1474,6 +1517,48 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         .elb-topbar-brand {
           flex: 0 0 auto;
           min-width: 0;
+          position: relative;
+        }
+        /* Transparent tap target over the logo mark (banner padding 20px + 64px mark) */
+        .elb-logotap { display: none; position: absolute; left: 20px; top: 0; bottom: 0; width: 64px; padding: 0; border: 0; background: none; cursor: pointer; }
+        /* iPad and up: header + navigation block pinned together; tap the logo and the navigation block moves into the bar */
+        @media (min-width: 641px) {
+          .elb-logotap { display: block; }
+          .elb-app-main .elb-headwrap { position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr); }
+          .elb-app-main .elb-topbar { position: static; }
+          .elb-app-main .elb-tabsbar { top: var(--elb-head-h, 168px); }
+          .elb-app-main[data-bar-hidden="true"] .elb-topbar,
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader { grid-area: 1 / 1; }
+          .elb-app-main[data-bar-hidden="true"] .elb-topbar { height: auto !important; }
+          .elb-app-main[data-bar-hidden="true"] .elb-topbar-brand { height: 60px; align-self: center !important; }
+          /* Name, subtitle and avatar fade out (and back); the header is laid over them */
+          .elb-topbar .cb-banner > div:nth-child(2), .elb-topbar-right { transition: opacity var(--elb-dur, 260ms) var(--cb-ease), visibility 0s; }
+          .elb-app-main[data-bar-hidden="true"] .elb-topbar .cb-banner > div:nth-child(2),
+          .elb-app-main[data-bar-hidden="true"] .elb-topbar-right { opacity: 0; visibility: hidden; transition: opacity var(--elb-dur, 260ms) var(--cb-ease-in), visibility 0s linear var(--elb-dur, 260ms); }
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader { position: relative; z-index: 31; }
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader {
+            background: transparent !important; border-bottom: 0 !important; box-sizing: border-box;
+            margin-left: 100px;
+            min-height: calc(61px + var(--ios-edge, 0px) + env(safe-area-inset-top, 0px));
+            padding: calc(env(safe-area-inset-top, 0px) + var(--ios-edge, 0px) + 8px) 24px 8px 0 !important;
+            display: grid !important; align-items: center; gap: 4px 20px;
+            grid-template-columns: auto 1fr; grid-template-areas: "title icons" "period chips";
+          }
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader-top,
+          .elb-app-main[data-bar-hidden="true"] .elb-title-col,
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader-right { display: contents !important; }
+          .elb-app-main[data-bar-hidden="true"] .elb-title-col > :first-child { grid-area: title; }
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader-period { display: contents; }
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader-period > :first-child { grid-area: period; }
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader-period > :last-child { grid-area: chips; justify-self: end; }
+          .elb-app-main[data-bar-hidden="true"] .elb-iconrow-desktop { grid-area: icons; justify-self: end; }
+          .elb-app-main[data-bar-hidden="true"] .elb-title-text { font-size: 30px !important; }
+        }
+        /* Wide enough (landscape iPad): title, selector and icons share one row */
+        @media (min-width: 960px) {
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader {
+            grid-template-columns: auto auto 1fr; grid-template-areas: "title period icons" "title period chips";
+          }
         }
         .elb-topbar-right {
           flex: 0 0 auto;
@@ -1556,8 +1641,9 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
           bottom of the viewport instead of leaving it stranded above a block of
           empty space when the table content is shorter than the screen. Tablet
           (iPad) and phone are unaffected — see .elb-app-main media query below. */}
-      <div className="elb-app-main">
+      <div className="elb-app-main" data-bar-hidden={barHidden}>
 
+      <div className="elb-headwrap" ref={headRef}>
       {/* ── TOPBAR ── */}
       <div className="elb-topbar" style={{
         background: "var(--cb-surface-0, #0a1020)",
@@ -1571,6 +1657,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         {/* LEFT: Brand banner with corner chevrons */}
         <div className="elb-topbar-brand" style={{ alignSelf: "stretch", display: "flex", alignItems: "center", flexShrink: 0 }}>
           <BrandBanner subtitle="PILOT eLOGBOOK" />
+          <button type="button" className="elb-logotap" aria-label={barHidden ? "Show title bar" : "Hide title bar"} onClick={toggleBar} />
         </div>
 
         {/* RIGHT: User info + avatar */}
@@ -1685,6 +1772,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         </div>
 
         </div>
+      </div>
 
         {/* ── TABS ── */}
         <MainTabs
