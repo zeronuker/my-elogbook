@@ -1010,6 +1010,43 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     jumpTimersRef.current.forEach(clearTimeout);
   }, []);
 
+  // Title bar: tap the logo and the navigation block moves up into the bar. Device-local, not synced.
+  // These hooks sit above the `!user` early return so the hook count never changes between renders.
+  const [barHidden, setBarHidden] = useState(() => { try { return localStorage.getItem("elb_titlebar_hidden") === "1"; } catch { return false; } });
+  const headElRef = useRef(null);
+  const flipRef = useRef(null);
+  const barAnimsRef = useRef([]);
+  // Publishes the pinned header's height so the tab strip sticks right under it.
+  const headRO = useRef(null);
+  const headRef = useCallback((el) => {
+    headRO.current?.disconnect();
+    headElRef.current = el;
+    if (!el) return;
+    const root = el.parentElement;
+    const sync = () => root.style.setProperty("--elb-head-h", `${el.getBoundingClientRect().height}px`);
+    sync();
+    headRO.current = new ResizeObserver(sync);
+    headRO.current.observe(el);
+  }, []);
+  // The layout changes in one step, then the navigation block and everything below it glide from where they were.
+  useLayoutEffect(() => {
+    const f = flipRef.current;
+    flipRef.current = null;
+    const head = headElRef.current;
+    barAnimsRef.current.forEach((a) => a.cancel());
+    barAnimsRef.current = [];
+    if (!f || !head) return;
+    const cs = getComputedStyle(document.documentElement);
+    const duration = parseFloat(cs.getPropertyValue("--elb-dur"));
+    if (!(duration > 0)) return; // animations off
+    const ease = cs.getPropertyValue("--cb-ease").trim();
+    const opts = { duration, easing: ease.startsWith("cubic-bezier") ? ease : "ease" };
+    const glide = (el, dy) => { if (el && Math.abs(dy) > 0.5) barAnimsRef.current.push(el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], opts)); };
+    glide(head.querySelector(".elb-pageheader"), f.ph - head.querySelector(".elb-pageheader").getBoundingClientRect().top);
+    const dH = f.h - head.getBoundingClientRect().height;
+    for (let s = head.nextElementSibling; s; s = s.nextElementSibling) glide(s, dH);
+  }, [barHidden]);
+
   if (!user) {
     return (
       <>
@@ -1173,12 +1210,6 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     setExpandedRowIdx(null);
     setConfirmDeleteRowIdx(null);
   };
-  // Annual Overview is a whole-year view, so the picker drops the month and the arrows step by year.
-  // iPad title bar: tap the logo and the navigation block moves up into the bar. Device-local, not synced.
-  const [barHidden, setBarHidden] = useState(() => { try { return localStorage.getItem("elb_titlebar_hidden") === "1"; } catch { return false; } });
-  const headElRef = useRef(null);
-  const flipRef = useRef(null);
-  const barAnimsRef = useRef([]);
   const toggleBar = () => {
     const next = !barHidden;
     // Phone: the shown bar scrolls with the page, so go back to the top to actually see it.
@@ -1189,36 +1220,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     setBarHidden(next);
     try { next ? localStorage.setItem("elb_titlebar_hidden", "1") : localStorage.removeItem("elb_titlebar_hidden"); } catch { /* storage blocked */ }
   };
-  // Publishes the pinned header's height so the tab strip sticks right under it.
-  const headRO = useRef(null);
-  const headRef = useCallback((el) => {
-    headRO.current?.disconnect();
-    headElRef.current = el;
-    if (!el) return;
-    const root = el.parentElement;
-    const sync = () => root.style.setProperty("--elb-head-h", `${el.getBoundingClientRect().height}px`);
-    sync();
-    headRO.current = new ResizeObserver(sync);
-    headRO.current.observe(el);
-  }, []);
-  // The layout changes in one step, then the navigation block and everything below it glide from where they were.
-  useLayoutEffect(() => {
-    const f = flipRef.current;
-    flipRef.current = null;
-    const head = headElRef.current;
-    barAnimsRef.current.forEach((a) => a.cancel());
-    barAnimsRef.current = [];
-    if (!f || !head) return;
-    const cs = getComputedStyle(document.documentElement);
-    const duration = parseFloat(cs.getPropertyValue("--elb-dur"));
-    if (!(duration > 0)) return; // animations off
-    const ease = cs.getPropertyValue("--cb-ease").trim();
-    const opts = { duration, easing: ease.startsWith("cubic-bezier") ? ease : "ease" };
-    const glide = (el, dy) => { if (el && Math.abs(dy) > 0.5) barAnimsRef.current.push(el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], opts)); };
-    glide(head.querySelector(".elb-pageheader"), f.ph - head.querySelector(".elb-pageheader").getBoundingClientRect().top);
-    const dH = f.h - head.getBoundingClientRect().height;
-    for (let s = head.nextElementSibling; s; s = s.nextElementSibling) glide(s, dH);
-  }, [barHidden]);
+  // Annual Overview is a whole-year view, so the picker drops the month and the arrows step by year.
   const yearOnly = activeTab === "summary" && summarySubTab === "annual";
   // Grand Total and Compliance don't depend on the selected month/year, so the picker is hidden there.
   // visibility (not display) keeps the header height and the sync chips in place when switching tabs.
@@ -1524,8 +1526,10 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         /* Transparent tap target over the logo mark (banner padding 20px + 64px mark) */
         .elb-logotap { display: none; position: absolute; left: 20px; top: 0; bottom: 0; width: 64px; padding: 0; border: 0; background: none; cursor: pointer; }
         /* iPad and up: header + navigation block pinned together; tap the logo and the navigation block moves into the bar */
-        @media (min-width: 641px) {
+        @media (min-width: 640px) {
           .elb-logotap { display: block; }
+          /* clip (not hidden) so sticky works; oxygen.css only sets this from 641px, and 640px must not fall in a gap */
+          .elb-app-root { overflow-x: clip !important; }
           .elb-app-main .elb-headwrap { position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr); }
           .elb-app-main .elb-topbar { position: static; }
           .elb-app-main .elb-tabsbar { top: var(--elb-head-h, 168px); }
@@ -1555,6 +1559,11 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
           .elb-app-main[data-bar-hidden="true"] .elb-pageheader-period > :last-child { grid-area: chips; justify-self: end; }
           .elb-app-main[data-bar-hidden="true"] .elb-iconrow-desktop { grid-area: icons; justify-self: end; }
           .elb-app-main[data-bar-hidden="true"] .elb-title-text { font-size: 30px !important; }
+        }
+        /* Small tablets (640 to 700px): title column + icon row would run past the screen edge, so tighten the spacing */
+        @media (min-width: 640px) and (max-width: 700px) {
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader { gap: 4px 8px; margin-left: 90px; padding-right: 12px !important; }
+          .elb-app-main[data-bar-hidden="true"] .elb-iconrow-desktop { gap: 3px !important; }
         }
         /* Phone: tap the logo and the month/year title moves up beside it; selector and icons share one row, sync chip under the icons.
            The hidden block is pinned; the shown view scrolls away as before. */
