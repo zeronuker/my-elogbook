@@ -1181,6 +1181,8 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   const barAnimsRef = useRef([]);
   const toggleBar = () => {
     const next = !barHidden;
+    // Phone: the shown bar scrolls with the page, so go back to the top to actually see it.
+    if (!next && window.matchMedia("(max-width: 639px)").matches) window.scrollTo(0, 0);
     const head = headElRef.current;
     // Remember where things are now; the layout effect below glides them from here to their new spot.
     flipRef.current = head ? { h: head.getBoundingClientRect().height, ph: head.querySelector(".elb-pageheader").getBoundingClientRect().top } : null;
@@ -1206,7 +1208,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     const head = headElRef.current;
     barAnimsRef.current.forEach((a) => a.cancel());
     barAnimsRef.current = [];
-    if (!f || !head || !window.matchMedia("(min-width: 641px)").matches) return;
+    if (!f || !head) return;
     const cs = getComputedStyle(document.documentElement);
     const duration = parseFloat(cs.getPropertyValue("--elb-dur"));
     if (!(duration > 0)) return; // animations off
@@ -1553,6 +1555,54 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
           .elb-app-main[data-bar-hidden="true"] .elb-pageheader-period > :last-child { grid-area: chips; justify-self: end; }
           .elb-app-main[data-bar-hidden="true"] .elb-iconrow-desktop { grid-area: icons; justify-self: end; }
           .elb-app-main[data-bar-hidden="true"] .elb-title-text { font-size: 30px !important; }
+        }
+        /* Phone: tap the logo and the month/year title moves up beside it; selector and icons share one row, sync chip under the icons.
+           The hidden block is pinned; the shown view scrolls away as before. */
+        @media (max-width: 639px) {
+          .elb-logotap { display: block; }
+          /* clip (not hidden) so position: sticky works against the page scroll, as on iPad (oxygen.css) */
+          .elb-app-root { overflow-x: clip !important; }
+          .elb-app-main[data-bar-hidden="true"] .elb-chiprow-phone { justify-content: flex-end !important; }
+          .elb-app-main[data-bar-hidden="true"] .elb-headwrap {
+            position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr);
+            background: linear-gradient(135deg, var(--elb-bghd,#0d1117) 0%, var(--elb-bgalt,#161d2a) 100%);
+            border-bottom: 1px solid var(--elb-bdr,#1e3a5f);
+          }
+          .elb-app-main[data-bar-hidden="true"] .elb-topbar,
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader { grid-area: 1 / 1; }
+          .elb-app-main[data-bar-hidden="true"] .elb-topbar { align-self: start; }
+          .elb-app-main[data-bar-hidden="true"] .elb-topbar .cb-banner > div:nth-child(2),
+          .elb-app-main[data-bar-hidden="true"] .elb-topbar-right { opacity: 0; visibility: hidden; transition: opacity var(--elb-dur, 260ms) var(--cb-ease-in), visibility 0s linear var(--elb-dur, 260ms); }
+          .elb-topbar .cb-banner > div:nth-child(2), .elb-topbar-right { transition: opacity var(--elb-dur, 260ms) var(--cb-ease), visibility 0s; }
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader {
+            position: relative; z-index: 31; box-sizing: border-box;
+            background: transparent !important; border-bottom: 0 !important;
+            padding: calc(env(safe-area-inset-top, 0px) + var(--ios-edge, 0px)) 12px 3px !important;
+            display: grid !important; align-items: center; gap: 0 6px;
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-rows: calc(61px + var(--ios-edge, 0px)) auto auto auto;
+            grid-template-areas: "title title" "period icons" "chips chips" "offl offl";
+          }
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader-top { display: contents !important; }
+          /* The header lies over the whole bar, logo included: let taps fall through to the logo button, keep the controls tappable */
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader { pointer-events: none; }
+          .elb-app-main[data-bar-hidden="true"] .elb-merged-phone,
+          .elb-app-main[data-bar-hidden="true"] .elb-iconrow-desktop,
+          .elb-app-main[data-bar-hidden="true"] .elb-chiprow-phone { pointer-events: auto; }
+          .elb-app-main[data-bar-hidden="true"] .elb-title-col > :first-child { grid-area: title; margin-left: 80px; white-space: nowrap; }
+          .elb-app-main[data-bar-hidden="true"] .elb-title-text { font-size: clamp(22px, 7.6vw, 30px) !important; }
+          .elb-app-main[data-bar-hidden="true"] .elb-merged-phone { grid-area: period; min-width: 0; margin-top: 4px; }
+          .elb-app-main[data-bar-hidden="true"] .elb-iconrow-desktop { grid-area: icons; flex-wrap: nowrap; justify-content: flex-end !important; gap: 4px !important; }
+          .elb-app-main[data-bar-hidden="true"] .elb-iconrow-desktop button { padding: 3px 4px !important; }
+          .elb-app-main[data-bar-hidden="true"] .elb-iconrow-desktop svg { width: 18px !important; height: 18px !important; }
+          .elb-app-main[data-bar-hidden="true"] .elb-chiprow-flash { grid-area: chips; }
+          .elb-app-main[data-bar-hidden="true"] .elb-chiprow-phone:not(.elb-chiprow-flash) { grid-area: offl; }
+        }
+        /* Very narrow phones (320 to 359px): selector and icons no longer fit side by side, so the icons drop under the selector */
+        @media (max-width: 359px) {
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader { grid-template-areas: "title title" "period period" "icons icons" "chips chips" "offl offl"; grid-template-rows: calc(61px + var(--ios-edge, 0px)) auto auto auto auto; }
+          .elb-app-main[data-bar-hidden="true"] .elb-iconrow-desktop { margin-top: 4px; }
+          .elb-app-main[data-bar-hidden="true"] .elb-chiprow-flash { margin-top: 4px; }
         }
         /* Wide enough (landscape iPad): title, selector and icons share one row */
         @media (min-width: 960px) {
