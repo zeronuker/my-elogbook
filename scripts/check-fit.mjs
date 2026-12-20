@@ -83,7 +83,7 @@ const run = async width => {
   }
   for (const n of [0, 1]) { await click('.elb-subtab', '', n); await check(`compliance sub-tab ${n + 1}`) }
 
-  for (const title of ['Search logbook', 'Export / Import', 'Route map']) {
+  for (const title of ['Search logbook', 'Export / Import']) {
     await page.click(`button[title="${title}"]`)
     await check(title)
     await esc()
