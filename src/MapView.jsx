@@ -477,7 +477,7 @@ function draw(E, now) {
   ctx.clearRect(0, 0, size.x, size.y);
   const z = map.getZoom(), S = 256 * 2 ** z, c = map.project(map.getCenter(), z);
   const ox = c.x - size.x / 2, oy = c.y - size.y / 2, w = size.x, h = size.y;
-  // P: unit space to screen. Flat, it is Leaflet's Mercator; in POV, the tilted map's own projection (over the terrain).
+  // P: unit space to screen. Flat, it is Leaflet's Mercator; in POV, the tilted map's own projection.
   // vis: whether a box in unit space can be on screen.
   const pov = E.pv.mix > 0;
   // how tilted the Tail Cam view is (0 flat), eased like the camera: the height, the shadows and the hidden route line
@@ -490,8 +490,11 @@ function draw(E, now) {
     const sees = E.pv.proj < 0.5 ? povViewer(E.pv.pose, h) : () => true;   // the far side only hides while it is mostly a globe
     P = (u, v) => {
       if (!sees(u, v)) return null;
-      const [lat, lng] = fromUnit(u, v), q = gl.project([lng, lat]);
-      return [q.x, q.y];
+      // project() lifts a point onto the terrain, so a line bent over every hill. With no terrain set it uses the level
+      // surface through the middle of the view.
+      const [lat, lng] = fromUnit(u, v), terrain = gl.terrain;
+      gl.terrain = null;
+      try { const q = gl.project([lng, lat]); return [q.x, q.y]; } finally { gl.terrain = terrain; }
     };
     vis = (x0, x1, y0, y1) => x1 >= u0 && x0 <= u1 && y1 >= v0 && y0 <= v1;
     const g = gl.getCenter();
@@ -583,12 +586,12 @@ function draw(E, now) {
     const s = ease(Math.min(1, u));
     const k = Math.round(cu - posOn(F.r, F.rev, s)[0]);   // the copy of the world on screen
     const at = t => { const p = posOn(F.r, F.rev, t); return P(p[0] + k, p[1]); };
-    // Tail Cam: the trail and the aircraft are raised by their height (up the screen, 7% of it at cruise, more for
+    // Tail Cam: the trail and the aircraft are raised by their height (up the screen, 4.5% of it halfway, more for
     // points nearer the camera) over a soft shadow cast to the side, as by a low sun, so it shows beside the trail even
     // when the camera looks straight along it
     let up = at, shade = at;
     if (pov) {
-      const H = 0.07 * h * tilt, near = t => { const p = posOn(F.r, F.rev, t), a = P(p[0] + k, p[1]), b = P(p[0] + k, p[1] + 1e-4); return a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0; };
+      const H = 0.045 * h * tilt, near = t => { const p = posOn(F.r, F.rev, t), a = P(p[0] + k, p[1]), b = P(p[0] + k, p[1] + 1e-4); return a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0; };
       const n0 = near(s) || 1;
       const off = (t, x, y) => { const q = at(t), a = povAltitude(t); if (!q || !a) return q; const L = H * a * Math.min(3, near(t) / n0); return [q[0] + x * L, q[1] + y * L]; };
       up = t => off(t, 0, -1);
@@ -646,7 +649,7 @@ function draw(E, now) {
   ctx.globalAlpha = 1;
 }
 // The aircraft at screen point p, pointing ang (radians on screen). Tail Cam fakes the height: with alt (0 on the
-// ground, 1 at cruise) the aircraft, drawn raised, grows a little, over a dark shadow on the ground at g (pointing
+// ground, 1 halfway) the aircraft, drawn raised, grows a little, over a dark shadow on the ground at g (pointing
 // gAng) that softens with height; wing narrows it.
 function drawPlane(E, p, ang, pov, alt = 0, wing = 1, g = p, gAng = ang) {
   const { ctx, colors } = E, d = E.dpr;

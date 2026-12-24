@@ -1,7 +1,7 @@
 // Checks the Logbook MAP view's sector order, return legs, routes and projection (the parts a typo would silently break).
 // Run: npm run check:mapview
 import assert from "node:assert/strict";
-import { collectSectors, periodRange, rowDate, buildScene, posOn, heading, countUpTo, toUnit, fromUnit, povSlotMs, povCamera, povBlend, povOverview, povViewer, povSkyTime, povSkyLight, povSkyMix, povSectorPoses, povGlobe, povFlat, povEdgeZoom, povProjection, povEngage } from "../src/mapViewData.js";
+import { collectSectors, periodRange, rowDate, buildScene, posOn, heading, countUpTo, toUnit, fromUnit, povSlotMs, povCamera, povBlend, povOverview, povViewer, povSkyTime, povSkyLight, povSkyMix, povSectorPoses, povGlobe, povFlat, povEdgeZoom, povProjection, povEngage, povAltitude } from "../src/mapViewData.js";
 import { tileUrl, flatTiles, fetchTiles } from "../src/povPrefetch.js";
 
 let passed = 0;
@@ -260,6 +260,16 @@ check("POV curl: flat when zoomed out, a globe at the chase zoom, and only once 
   assert.ok(Math.abs(Math.asin(R / (R + d)) - Math.atan(Math.hypot(VIEW.w, VIEW.h) / 2 / d)) < 1e-9, "the earth's edge is just off the screen");
   assert.ok(povEdgeZoom({ w: 2400, h: 1400 }) > edge, "a bigger screen waits for a closer zoom");
   assert.deepEqual(povProjection(3).type, ["interpolate", ["linear"], ["zoom"], 3, "mercator", 4, "vertical-perspective"]);
+});
+
+check("POV height: one continuous arc, on the ground at both ends and highest halfway, with no level part", () => {
+  assert.equal(povAltitude(0), 0);
+  assert.ok(Math.abs(povAltitude(1)) < 1e-9);
+  assert.equal(povAltitude(0.5), 1);
+  for (let i = 1; i <= 50; i++) {
+    assert.ok(povAltitude(i / 100) > povAltitude((i - 1) / 100), "climbs all the way to the middle");
+    assert.ok(Math.abs(povAltitude(i / 100) - povAltitude(1 - i / 100)) < 1e-9, "comes down the way it went up");
+  }
 });
 
 check("POV dive: starts on the flat view and ends on the chase pose, the centre ahead of the zoom", () => {

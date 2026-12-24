@@ -152,9 +152,10 @@ export const POV_GROUND_MS = 1000;  // after the dive in, the aircraft waits thi
 // The zoom that fits a span of du x dv (unit space) on a w x h screen, with MapMyFlight's overview margins.
 export const povFitZoom = (du, dv, w, h) => Math.log2(Math.min(w * 0.84 / (Math.max(du, 1e-9) * 512), h * 0.64 / (Math.max(dv, 1e-9) * 512)));
 
-// 0 on the ground, 1 at cruise: drives the crane-out, the plane's size and its shadow.
+// 0 on the ground, 1 at cruise: drives the crane-out.
 export const povCruise = rp => smooth(0, 0.4, rp) * smooth(1, 0.6, rp);
-export const povAltitude = rp => smooth(0, 0.14, rp) * smooth(1, 0.86, rp);
+// The height of the aircraft and its trail, 0 on the ground to 1 halfway: one arc from departure to arrival.
+export const povAltitude = rp => Math.sin(Math.PI * rp);
 
 // The chase pose at eased position rp along a sector. Take-off and landing sit at one ground zoom on every route, so
 // chained sectors meet without a jump; cruise cranes out toward the route's own tracking zoom, but never out past the
