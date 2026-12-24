@@ -586,12 +586,12 @@ function draw(E, now) {
     const s = ease(Math.min(1, u));
     const k = Math.round(cu - posOn(F.r, F.rev, s)[0]);   // the copy of the world on screen
     const at = t => { const p = posOn(F.r, F.rev, t); return P(p[0] + k, p[1]); };
-    // Tail Cam: the trail and the aircraft are raised by their height (up the screen, 4.5% of it halfway, more for
+    // Tail Cam: the trail and the aircraft are raised by their height (up the screen, 6.5% of it halfway, more for
     // points nearer the camera) over a soft shadow cast to the side, as by a low sun, so it shows beside the trail even
     // when the camera looks straight along it
     let up = at, shade = at;
     if (pov) {
-      const H = 0.045 * h * tilt, near = t => { const p = posOn(F.r, F.rev, t), a = P(p[0] + k, p[1]), b = P(p[0] + k, p[1] + 1e-4); return a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0; };
+      const H = 0.065 * h * tilt, near = t => { const p = posOn(F.r, F.rev, t), a = P(p[0] + k, p[1]), b = P(p[0] + k, p[1] + 1e-4); return a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0; };
       const n0 = near(s) || 1;
       const off = (t, x, y) => { const q = at(t), a = povAltitude(t); if (!q || !a) return q; const L = H * a * Math.min(3, near(t) / n0); return [q[0] + x * L, q[1] + y * L]; };
       up = t => off(t, 0, -1);
