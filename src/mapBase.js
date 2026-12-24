@@ -73,7 +73,7 @@ export function loadMaplibre() {
   return maplibrePromise;
 }
 // The POV camera's tilted map: CARTO's vector style for the theme over 3D terrain from Mapterhorn (free, no key), with
-// a faint hillshade so the hills read, drawn as a globe. All of CARTO's labels stay, at CARTO's own zooms, fading in.
+// a faint hillshade so the hills read, drawn as a globe. Only the main place names show (POV_NAMES), fading in.
 // Resolves once the style has loaded. Nothing on it takes touch: the camera drives it.
 // Offline (own = { terrain }) it draws our own map from the downloaded pack instead, with the terrain pack's ground if that
 // is installed (flat ground if not), and no flat-map overlay: both maps are then the same style.
@@ -81,6 +81,9 @@ const POV_STYLE = {
   dark: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
   light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
 };
+// The names Tail Cam keeps, in CARTO's style and in our own: countries, seas and oceans, and big cities. The flat map has them all.
+const POV_NAMES = ["place_country_1", "place_country_2", "watername_ocean", "watername_sea", "place_city_dot_r2",
+  "places_country", "water_label_ocean", "places_locality"];
 const DEM = { type: "raster-dem", tiles: ["https://tiles.mapterhorn.com/{z}/{x}/{y}.webp"], encoding: "terrarium", tileSize: 512, maxzoom: 12 };
 export async function mountPovMap(container, isLight, own = null) {
   const [maplibre, ownMap] = await Promise.all([loadMaplibre(), own && import("./ownMap")]);
@@ -98,6 +101,9 @@ export async function mountPovMap(container, isLight, own = null) {
   const style = map.getStyle(), sea = style.layers.find(l => l.id === "water"), bg = style.layers.find(l => l.type === "background");
   const landColor = own ? style.layers.find(l => l.id === "earth").paint["fill-color"] : bg.paint["background-color"];
   const above = style.layers.find(l => l.type !== "background").id;
+  style.layers.filter(l => l.type === "symbol" && !POV_NAMES.includes(l.id)).forEach(l => map.setLayoutProperty(l.id, "visibility", "none"));
+  if (own) map.setFilter("places_locality", ["all", ["==", ["get", "kind"], "locality"], ["<=", ["coalesce", ["get", "min_zoom"], 0], 3]]);
+  else map.setLayerZoomRange("place_city_dot_r2", 4, 24);   // CARTO stops it at zoom 7, where its smaller cities take over
   map.setPaintProperty(bg.id, "background-color", sea.paint["fill-color"]);
   map.addSource("pov-land", { type: "geojson", data: unwrapAntimeridian(feature(landTopology, landTopology.objects.land)) });
   map.addLayer({ id: "pov-land", type: "fill", source: "pov-land", paint: { "fill-color": landColor } }, above);
