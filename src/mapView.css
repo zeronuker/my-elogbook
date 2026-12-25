@@ -30,7 +30,7 @@
   border-radius: 0; font: inherit; font-size: 12px; padding: 4px 8px; line-height: 16px; }
 
 /* ── map ── */
-.mv-box { position: relative; height: clamp(380px, 64vh, 640px); border: 1px solid var(--elb-border, rgba(255,255,255,0.12)); overflow: hidden; }
+.mv-box { position: relative; height: clamp(380px, 64vh, 640px); container-type: inline-size; border: 1px solid var(--elb-border, rgba(255,255,255,0.12)); overflow: hidden; }
 .mv-map { position: absolute; inset: 0; }
 .mv-box .leaflet-container { font-family: inherit; background: transparent; }   /* tiles still loading show the ocean colour, not Leaflet's grey */
 /* POV: the tilted map sits over the flat one (Leaflet panes stop at 400) and under the canvas (.mv-box: outranks maplibre-gl.css). It fades in and out the same way;
@@ -42,6 +42,19 @@
 .mv-box .leaflet-top { transition: opacity var(--elb-dur, 150ms) ease; }
 .mv-pov .mv-map { pointer-events: none; }
 .mv-pov .leaflet-top { opacity: 0; pointer-events: none; }
+/* the map credit: a small ⓘ, and the words slide out to its left. Shut, the links cannot be reached by keyboard. */
+.mv-box .mv-credit { display: flex; align-items: flex-end; margin: 0 8px 8px 0; background: var(--elb-bg2, #141a2e); border: 1px solid var(--elb-border, rgba(255,255,255,0.12)); border-radius: 4px;
+  font-family: var(--cb-font-body); font-size: 10px; line-height: 14px; color: var(--elb-txt, #e8ecf5); }
+.mv-credit .tx { display: grid; grid-template: 0fr / 0fr; opacity: 0; visibility: hidden;
+  transition: grid-template-columns var(--elb-dur, 150ms) ease, grid-template-rows var(--elb-dur, 150ms) ease, opacity var(--elb-dur, 150ms) ease, visibility 0s linear var(--elb-dur, 150ms); }
+.mv-credit.open .tx { grid-template: 1fr / 1fr; opacity: 1; visibility: visible; transition-delay: 0s; }
+.mv-credit .tx > div { min-width: 0; min-height: 0; overflow: hidden; }
+.mv-credit p { width: max-content; max-width: calc(100cqw - 60px); margin: 0; padding: 5px 0 5px 8px; }
+.mv-credit a { color: inherit; text-decoration: underline; white-space: nowrap; }
+.mv-credit button { position: relative; flex: none; width: 24px; height: 24px; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.mv-credit button::after { content: ""; position: absolute; inset: -12px -9px -9px -12px; }   /* a finger-sized tap area */
+.mv-credit.open button::after { left: 0; }   /* clear of the links */
+@media (prefers-reduced-motion: reduce) { .mv-credit .tx { transition: none; } }
 .mv-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 450; }
 .mv-tip { position: absolute; z-index: 700; pointer-events: none; display: none; white-space: nowrap; font-size: 12px; padding: 5px 9px;
   background: var(--elb-bg2, #141a2e); border: 1px solid var(--mv-acc); color: var(--elb-txt, #e8ecf5); }

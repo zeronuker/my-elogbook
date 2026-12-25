@@ -215,8 +215,23 @@ const romanStyle = async url => {
   } catch { return url; }
 };
 
+// The credit the map providers require, folded into a small ⓘ in the corner so it does not cover the map: a tap slides it out or back.
+function creditControl(html) {
+  const control = L.control({ position: "bottomright" });
+  control.onAdd = () => {
+    const box = L.DomUtil.create("div", "mv-credit leaflet-control");
+    box.innerHTML = `<div class="tx"><div><p>${html}</p></div></div><button type="button" aria-expanded="false" aria-label="Map credits" title="Map credits">`
+      + '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="6"/><path d="M7 6.5v3.5M7 4v.01"/></svg></button>';
+    const button = box.querySelector("button");
+    L.DomEvent.disableClickPropagation(box);
+    L.DomEvent.on(button, "click", () => button.setAttribute("aria-expanded", box.classList.toggle("open")));
+    return box;
+  };
+  return control;
+}
+
 // Puts the chosen basemap on the map and returns a function that takes it off again.
-// Tile providers require visible attribution per their terms; the vector
+// Tile providers require attribution per their terms; the vector
 // outline uses bundled public-domain data (Natural Earth) so it needs none.
 export function mountBasemap(map, key, mapColors, tileOptions = {}) {
   const cfg = BASEMAPS[key];
@@ -234,8 +249,7 @@ export function mountBasemap(map, key, mapColors, tileOptions = {}) {
     unstick = () => map.off("moveend", fix).off("move", wrap);
   };
   const addAttribution = () => {
-    attribution = L.control.attribution({ prefix: false }).addTo(map);
-    attribution.addAttribution(cfg.attribution);
+    attribution = creditControl(cfg.attribution).addTo(map);
   };
   if (cfg.type === "vector") {
     const land = unwrapAntimeridian(feature(landTopology, landTopology.objects.land));
