@@ -49,12 +49,14 @@ export function plane(ctx, x, y, angle, scale, fill = "white", stroke = "rgba(6,
   ctx.restore();
 }
 // Brand sign-off: the frame-and-C mark with the app's name.
+export const LOGO_FONT = "900 464px Tourney";   // brand-ok: the logo is always in the brand's own font
 export function signOff(ctx, y, a, color = INK) {
   if (a <= 0) return;
-  ctx.save(); ctx.globalAlpha *= a; ctx.translate(W / 2 - 40, y);
-  const g = grad(ctx, 0, 0, 80, 80);
-  ctx.strokeStyle = g; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(5, 14); ctx.lineTo(5, 3); ctx.lineTo(77, 3); ctx.lineTo(77, 77); ctx.lineTo(40, 77); ctx.stroke();
-  text(ctx, "C", 40, 60, { size: 52, color: g });
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(W / 2 - 50, y - 14); ctx.scale(100 / 512, 100 / 512);   // the logo in the app's header (@brand/BrandBanner), in its units
+  ctx.strokeStyle = MINT; ctx.lineJoin = "miter";
+  for (const [width, line] of [[10, "M50 334V86L86 50H426L462 86V426L426 462H178"], [6, "M66 330V102L102 66H410L446 102V410L410 446H190"]]) { ctx.lineWidth = width; ctx.stroke(new Path2D(line)); }
+  ctx.font = LOGO_FONT; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.lineWidth = 16;
+  const c = ctx.measureText("C"); ctx.strokeText("C", 256, 256 + (c.actualBoundingBoxAscent - c.actualBoundingBoxDescent) / 2);
   ctx.restore();
   ctx.save(); ctx.globalAlpha *= a; text(ctx, "CLAUDEBORNE eLOGBOOK", W / 2, y + 128, { size: fit(ctx, "CLAUDEBORNE eLOGBOOK", 420, 26), track: 5, color }); ctx.restore();
 }

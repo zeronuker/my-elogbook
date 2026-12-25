@@ -5,7 +5,7 @@ import DrawnLoader from "@brand/DrawnLoader";
 import { getCoords } from "./airportCoords";
 import { FONT_FAMILIES } from "./logbookConstants";
 import cities from "./airportCities.json";
-import { H, W } from "./yearFilm/lib.js";
+import { H, LOGO_FONT, W } from "./yearFilm/lib.js";
 import { freePlanets, holdPlanets, loadPlanets } from "./yearFilm/gl.js";
 import { makeFilm } from "./yearFilm/film.js";
 import { makeMusic } from "./yearFilm/music.js";
@@ -99,7 +99,7 @@ export default function YearFilm({ st, year, settings, audio, closing, onClose }
     const was = document.body.style.overflow; document.body.style.overflow = "hidden";
     globalThis.caches?.delete("story-media").catch(() => {});   // the old story's photos, kept on the device until now
     const words = [year, ...film.words, "0123456789"].join("");   // so letters outside plain Latin are fetched too
-    Promise.all([loadPlanets(PLANETS), makeMusic(film), document.fonts.load(`500 40px ${face}`, words), loadFlags(st.away.countries.map(c => c.name)).then(got => got.forEach((v, k) => flags.set(k, v)))])
+    Promise.all([loadPlanets(PLANETS), makeMusic(film), document.fonts.load(`500 40px ${face}`, words), document.fonts.load(LOGO_FONT, "C"), loadFlags(st.away.countries.map(c => c.name)).then(got => got.forEach((v, k) => flags.set(k, v)))])
       .then(([, music]) => { if (!live) return; p.music = music; if (still) go(0); else { paint(); play(); } })
       .catch(err => { console.error("Year in Review film:", err); if (live) setPhase("failed"); });
     const away = () => { if (document.hidden) pause(); };
