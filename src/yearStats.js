@@ -5,7 +5,7 @@
 //   homeBase    the Settings "Home base" text (optional), used to leave home out of the "away" figures
 //   getPax      (row, monthIdx) => passengers on that sector (a number), or null when not known (optional)
 import { greatCircleKm } from "./routeMapStats.js";
-import { countryOf, isoOf } from "./icaoCountries.js";
+import { countryOf } from "./icaoCountries.js";
 
 export const KM_PER_NM = 1.852;
 export const EARTH_KM = 40075;        // one lap round the equator
@@ -20,7 +20,7 @@ export function computeYearStats(data, year, getMinutes, getCoords, homeBase = "
   const s = {
     year, sectors: 0, dayMins: 0, nightMins: 0, totalMins: 0, daysFlown: 0, pf: 0, pm: 0,
     km: 0, notCounted: 0, longest: null, shortest: null, longestTime: null, busiestDay: null,
-    routes: [], airports: 0, busiest: null, countries: [], types: [], months: Array(12).fill(0),
+    routes: [], network: [], airports: 0, busiest: null, countries: [], types: [], months: Array(12).fill(0),
     away: { base: null, airports: 0, busiest: null, countries: [] },
     pax: { total: 0, sectors: 0, months: Array(12).fill(0), avgSector: 0, avgMonth: 0 },   // sectors = those with a passenger count
   };
@@ -71,8 +71,8 @@ export function computeYearStats(data, year, getMinutes, getCoords, homeBase = "
       const km = greatCircleKm(from, to);
       s.km += km;
       if (km > 0) {   // a circuit (same airport) has no distance, so it cannot be the shortest
-        if (!s.longest || km > s.longest.km) s.longest = { a: dep, b: arr, km };
-        if (!s.shortest || km < s.shortest.km) s.shortest = { a: dep, b: arr, km };
+        if (!s.longest || km > s.longest.km) s.longest = { a: dep, b: arr, km, mins };
+        if (!s.shortest || km < s.shortest.km) s.shortest = { a: dep, b: arr, km, mins };
       }
     }
   }
@@ -81,7 +81,8 @@ export function computeYearStats(data, year, getMinutes, getCoords, homeBase = "
   s.daysFlown = days.size;
   const best = [...days.values()].sort((a, b) => b.n - a.n || b.mins - a.mins || a.m - b.m || a.d - b.d)[0];
   if (best) s.busiestDay = best;
-  s.routes = top(routes, e => e[1]).slice(0, 5).map(([key, n]) => { const [a, b] = key.split("-"); return { a, b, n }; });
+  s.network = top(routes, e => e[1]).map(([key, n]) => { const [a, b] = key.split("-"); return { a, b, n }; });   // every pair flown, busiest first
+  s.routes = s.network.slice(0, 5);
   s.airports = moves.size;
   const busiest = top(moves, e => e[1])[0];
   if (busiest) s.busiest = { icao: busiest[0], n: busiest[1] };
@@ -101,7 +102,7 @@ export function computeYearStats(data, year, getMinutes, getCoords, homeBase = "
     base,
     airports: awayAirports.length,
     busiest: awayAirports[0] ? { icao: awayAirports[0][0], n: awayAirports[0][1] } : null,
-    countries: top(new Map([...landings].filter(([c]) => c !== baseCountry)), e => e[1]).map(([name, n]) => ({ name, iso: isoOf(name), n })),
+    countries: top(new Map([...landings].filter(([c]) => c !== baseCountry)), e => e[1]).map(([name, n]) => ({ name, n })),
   };
 
   const blockDays = s.totalMins / 1440, dy = daysInYear(year);
@@ -110,17 +111,4 @@ export function computeYearStats(data, year, getMinutes, getCoords, homeBase = "
     blockDays, daysInYear: dy, yearShare: Math.min(1, blockDays / dy),
   };
   return s;
-}
-
-// ── wording shared by the Year in Review card and the story ──
-export const nf = n => Math.round(n).toLocaleString("en-US");
-export const plural = (n, word) => `${nf(n)} ${word}${n === 1 ? "" : "s"}`;
-
-// The sentences under the Moon flight, for a year that stops short of the Moon, on the way home, or beyond a full round trip.
-// Each line is [null, text]; the story draws it as a plain sentence.
-export function moonLines(km) {
-  const P = km / ROUND_KM;
-  if (P < 0.5) return [[null, `You covered ${nf(km)} km this year, about ${Math.round(P / 0.5 * 100)}% of the way to the Moon.`], [null, `A full round trip would be ${nf(ROUND_KM)} km.`]];
-  if (P < 1) return [[null, `You made it to the Moon, and you're ${Math.round((P - 0.5) / 0.5 * 100)}% of the way back home.`], [null, `That's ${Math.round(P * 100)}% of the full ${nf(ROUND_KM)} km round trip.`]];
-  return [[null, `That's ${P.toFixed(1)} round trips to the Moon.`], [null, `One round trip is ${nf(ROUND_KM)} km.`]];
 }

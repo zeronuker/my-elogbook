@@ -5,13 +5,15 @@ import { calcFlightTimes, parseHHMM } from "./logbookCalculations";
 import { getCoords } from "./airportCoords";
 import { computeYearStats } from "./yearStats.js";
 
-// Year in Review: the Annual Overview heading of a finished year, styled as a button that opens the full-screen story.
-// The story (with its photos and flags) loads only when someone presses play, so it adds nothing to the app's start-up.
-const YearStory = lazy(() => import("./YearStory.jsx"));
+// Year in Review: the Annual Overview heading of a finished year, styled as a button that opens the full-screen film.
+// The film loads only when someone presses play, so it adds nothing to the app's start-up.
+const YearFilm = lazy(() => import("./YearFilm.jsx"));
 
 function Entry({ data, year, settings, paxOf, children }) {
-  const [playing, setPlaying] = useState(false);
-  const story = useExitAnim(playing); // keeps the story on screen while it fades out
+  const [open, setOpen] = useState(null);   // { audio, id } while the film shows. iPad and iPhone allow sound only when it starts inside the press.
+  const film = useExitAnim(!!open, open); // keeps the film on screen while it fades out
+  const play = () => { const ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); setOpen({ audio: ac, id: Date.now() }); };
+  const close = () => { open?.audio.close(); setOpen(null); };
   const st = useMemo(() => computeYearStats(data, year, (row, m) => {
     const ft = calcFlightTimes(row, settings.dayNightMethod, year, m);
     const mins = keys => keys.reduce((t, k) => t + parseHHMM(ft[k] || ""), 0);
@@ -20,19 +22,19 @@ function Entry({ data, year, settings, paxOf, children }) {
   if (!st.sectors) return <div className="yir-title">{children}</div>;
   return (
     <>
-      <button className="yir-play" type="button" aria-label={`Play your ${year} story`} onClick={() => setPlaying(true)}>
+      <button className="yir-play" type="button" aria-label={`Play your ${year} story`} onClick={play}>
         <span className="yir-title">{children}</span>
         <span className="yir-hint">
           <svg viewBox="0 0 24 24" width="8" height="8" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor" /></svg>
           CLICK TO PLAY
         </span>
       </button>
-      <Suspense fallback={null}>{story.mounted && <YearStory st={st} year={year} settings={settings} closing={story.closing} onClose={() => setPlaying(false)} />}</Suspense>
+      <Suspense fallback={null}>{film.mounted && <YearFilm key={film.payload.id} st={st} year={year} settings={settings} audio={film.payload.audio} closing={film.closing} onClose={close} />}</Suspense>
     </>
   );
 }
 
-// If anything in the story fails, the rest of Flight Summary keeps working.
+// If anything in the film fails, the rest of Flight Summary keeps working.
 class Boundary extends Component {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }

@@ -1,0 +1,29 @@
+/* Year in Review film: a 9:16 stage in the middle of the screen, the full width of a phone. Always dark, in both themes, so the
+   brand's dark tokens are set again here for everything inside. */
+.yf { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; outline: none; overflow: hidden; background: #050914; color: var(--cb-ink); color-scheme: dark;   /* brand-ok: the film's night sky */
+  --cb-surface-1: #141a2e; --cb-surface-2: #1b2340; --cb-surface-3: #232c4d; --cb-ink: #e8ecf5; --cb-ink-2: #b8c0d4;   /* brand-ok: the brand's dark tokens */
+  --cb-line-2: rgba(255,255,255,0.12); --cb-edge: #03050b; --cb-on-acc: #0a1020;   /* brand-ok: the brand's dark tokens */
+  --cb-accent: #3FE0C5; --cb-pri: linear-gradient(135deg, #3FE0C5 0%, #3B8DFF 55%, #5B6BFF 100%); --cb-pri-edge: #1e4780;   /* brand-ok: the brand's dark tokens */
+  --cb-sh1: 0 1px 2px rgba(0,0,0,0.3), 0 4px 14px rgba(0,0,0,0.28);   /* brand-ok: the brand's dark tokens */ }
+.yf-stage { position: relative; width: min(100vw, calc(100dvh * 9 / 16)); aspect-ratio: 9 / 16; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.yf-stage canvas { display: block; width: 100%; height: 100%; }
+@media (min-width: 600px) and (min-height: 600px) { .yf-stage { width: min(calc(100vw - 32px), calc((100dvh - 32px) * 9 / 16)); } }
+
+.yf-bar { position: absolute; inset: 0 0 auto; height: 4px; background: var(--cb-line-2); }
+.yf-bar i, .yf-make i { display: block; height: 100%; background: var(--cb-accent); transform: scaleX(0); transform-origin: left; }
+.yf-head { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
+/* the stage touches the top of the screen only on short phones; there the buttons and the bar move clear of the notch */
+@media (max-aspect-ratio: 10 / 16) and (max-height: 700px) { .yf-head { top: calc(8px + env(safe-area-inset-top, 0px)); } }
+.yf-head button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--cb-radius-sm); background: transparent; color: var(--cb-ink-2); cursor: pointer; }
+.yf-head button:hover { color: var(--cb-ink); }
+.yf button:focus-visible { outline: 2px solid var(--cb-accent); outline-offset: 2px; }
+
+.yf-mid { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; pointer-events: none; }
+.yf-mid button { pointer-events: auto; min-height: 48px; }
+.yf p { margin: 0; font-family: var(--cb-font-body); font-size: calc(13px * var(--fs, 1)); line-height: 1.45; color: var(--cb-ink-2); }
+
+.yf-panel { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 16px max(16px, env(safe-area-inset-bottom, 0px)); background: var(--cb-surface-1); border-top: 1px solid var(--cb-line-2); animation: cb-sheet-up calc(var(--elb-dur, 260ms) * 1.15) var(--cb-ease) both; }
+.yf-panel p:empty { display: none; }
+.yf-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.yf-btns .cb-btn { flex: 1 1 130px; justify-content: center; min-height: 44px; padding: 10px 12px; letter-spacing: 0.1em; white-space: nowrap; }
+.yf-make { height: 4px; background: var(--cb-line-2); }

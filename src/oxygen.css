@@ -22,7 +22,7 @@
 /* ── Buttons, everywhere: lift on hover, spring back on release, press squish.
    Uses the individual translate/scale properties so inline `transform`s keep working.
    Main tabs never move (their highlight glides, see .elb-tabind) and the Year story has its own look. ── */
-button:not(.elb-maintab, .elb-cal-btn, .ys button, .mv-sel li button),
+button:not(.elb-maintab, .elb-cal-btn, .yf button, .mv-sel li button),
 .cbsel-btn {
   transition: translate calc(var(--elb-dur, 260ms) * 1.5) var(--oxy-spring), scale calc(var(--elb-dur, 260ms) * 1.5) var(--oxy-spring),
               box-shadow calc(var(--elb-dur, 260ms) * 1.15) var(--oxy-ease),
@@ -36,10 +36,10 @@ button:not(.elb-maintab, .elb-cal-btn, .ys button, .mv-sel li button),
 }
 /* Lift only where a pointer can hover, so a tap on iPad/phone doesn't leave a button stuck raised */
 @media (hover: hover) {
-  button:not(.elb-maintab, .elb-cal-btn, .ys button, .mv-sel li button):hover:not(:disabled):not(:active),
+  button:not(.elb-maintab, .elb-cal-btn, .yf button, .mv-sel li button):hover:not(:disabled):not(:active),
   .cbsel-btn:hover:not(:active) { translate: 0 -1px; }
 }
-button:not(.elb-maintab, .elb-cal-btn, .ys button, .mv-sel li button):active:not(:disabled),
+button:not(.elb-maintab, .elb-cal-btn, .yf button, .mv-sel li button):active:not(:disabled),
 .cbsel-btn:active { translate: 0 0; scale: .95; transition-duration: calc(var(--elb-dur, 260ms) * .4) !important; }
 
 /* ── Keycaps (the brand button look, as .cb-btn in brand.css): a solid face on a 2px edge that

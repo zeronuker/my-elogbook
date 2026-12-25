@@ -70,4 +70,3 @@ const ISO = {
   "Bolivia": "BO", "Paraguay": "PY", "Suriname": "SR", "Guyana": "GY",
 };
 export const isoOf = country => ISO[country] || null;
-export const isoOfAirport = icao => isoOf(countryOf(icao));

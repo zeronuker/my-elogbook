@@ -1,5 +1,5 @@
 /* The Annual Overview heading of a finished year doubles as the Year in Review play button: the heading is the button
-   and a tiny "click to play" hint sits under it (it opens the full-screen story, see yearStory.css).
+   and a tiny "click to play" hint sits under it (it opens the full-screen film, see yearFilm.css).
    Surfaces and text come from the app theme variables. */
 .yir-title { font-size: 13px; color: #4fc3f7; letter-spacing: 0.15em; text-align: center; }
 .yir-play { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 2px 22px; line-height: 1.15; cursor: pointer; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--elb-acc, #3FE0C5) 55%, transparent); background: color-mix(in srgb, var(--elb-acc, #3FE0C5) 10%, transparent); }
