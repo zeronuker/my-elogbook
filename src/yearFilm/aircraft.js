@@ -118,14 +118,24 @@ function flap(ctx, char, x, y, w, h, p, color) {   // one letter of the board, t
   const size = Math.min(h * 0.74, w * 1.25); text(ctx, p >= 1 ? char : ABC[k], x + w / 2, y + h / 2 + size * 0.35, { size, color: p >= 1 ? color : INK });
   ctx.fillStyle = "#050914"; ctx.fillRect(x, y + h / 2 - 1.5, w, 3); ctx.globalAlpha = a;   // brand-ok: the hinge
 }
-export function fleet(ctx, u, types, say) {
-  const a = ctx.globalAlpha, shapes = types.map(([n]) => shapeOf(n)), n = types.length, room = Math.min(560, 1370 / n), y0 = 430 + (1370 - room * n) / 2, k = Math.min(room * 0.94 / Math.max(...shapes.map(s => s.len)), 430 / Math.max(...shapes.map(s => s.span)));
+const fleetLayout = types => {
+  const shapes = types.map(([n]) => shapeOf(n)), room = Math.min(560, 1370 / types.length), y0 = 430 + (1370 - room * types.length) / 2;
+  return { shapes, room, y0, k: Math.min(room * 0.94 / Math.max(...shapes.map(s => s.len)), 430 / Math.max(...shapes.map(s => s.span))) };
+};
+// where the first jet of the fleet parks, and how big one type is when it fills the picture
+export const fleetSlot = types => { const { room, y0, k } = fleetLayout(types); return { x: 300, y: y0 + room / 2, k }; };
+export const jetFit = type => { const s = shapeOf(type); return Math.min(900 / s.len, 920 / s.span); };
+// one jet, heading in the canvas direction `angle`
+export function drawJet(ctx, type, x, y, angle, k, spin) { ctx.save(); ctx.translate(x, y); ctx.rotate(angle + Math.PI / 2); ctx.scale(k, k); aircraft(ctx, shapeOf(type), LOOK.top, spin); ctx.restore(); }
+export function fleet(ctx, u, types, say, lead, skipLead) {
+  const a = ctx.globalAlpha, { shapes, room, y0, k } = fleetLayout(types);
   say("Your aircraft", 350, 72);
   types.forEach(([name, mins], i) => {
     const s = shapes[i], p = outCubic(seg(u, 0.15 + i * 0.28, 1.75 + i * 0.28)), cy = y0 + room * (i + 0.5), y = mix(2300, cy, p);
-    ctx.save(); ctx.translate(300, y);
-    const wake = (1 - p) * 900; if (wake > 20) { const g = ctx.createLinearGradient(0, 0, 0, wake); g.addColorStop(0, "rgba(63,224,197,.35)"); g.addColorStop(1, "rgba(63,224,197,0)"); ctx.fillStyle = g; for (const d of [-1, 1]) ctx.fillRect(d * s.span * k * 0.17 - 5, s.len * k * 0.2, 10, wake); }   // brand-ok: a trail on a canvas
-    ctx.scale(k, k); aircraft(ctx, s, i ? LOOK.rest : LOOK.top, u * 40 + i); ctx.restore();
+    const first = !i && lead, m = inOut(seg(u, 0, 1.4)), size = first ? mix(lead.k, k, m) : k;
+    ctx.save(); ctx.translate(first ? mix(lead.x, 300, m) : 300, first ? mix(lead.y, cy, m) : y);
+    const wake = first ? 0 : (1 - p) * 900; if (wake > 20) { const g = ctx.createLinearGradient(0, 0, 0, wake); g.addColorStop(0, "rgba(63,224,197,.35)"); g.addColorStop(1, "rgba(63,224,197,0)"); ctx.fillStyle = g; for (const d of [-1, 1]) ctx.fillRect(d * s.span * k * 0.17 - 5, s.len * k * 0.2, 10, wake); }   // brand-ok: a trail on a canvas
+    ctx.scale(size, size); if (i || !skipLead) aircraft(ctx, s, i ? LOOK.rest : LOOK.top, u * 40 + i); ctx.restore();
     const hours = nf(Math.max(1, mins / 60)), t0 = 1.75 + i * 0.28, x0 = 560, wide = 430, h = Math.min(112, room * 0.3), letters = [...name.slice(0, 12)], cw = Math.min(82, wide / letters.length), hw = Math.min(82, 290 / Math.max(3, hours.length)), done = j => seg(u, t0 + j * 0.06, t0 + 0.9 + j * 0.06);
     letters.forEach((c, j) => { if (c !== " ") flap(ctx, c, x0 + j * cw, cy - h - 7, cw - 6, h, done(j), "white"); });
     let x = x0; [...hours].forEach((c, j) => { if (c === ",") { ctx.globalAlpha = a * done(j); text(ctx, c, x + 8, cy + 7 + h * 0.78, { size: h * 0.6, color: i ? INK : MINT }); ctx.globalAlpha = a; x += 20; return; } flap(ctx, c, x, cy + 7, hw - 6, h, done(j + 2), i ? "#ffd98a" : MINT); x += hw; });   // brand-ok: board amber on a canvas

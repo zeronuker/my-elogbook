@@ -160,18 +160,28 @@ check("network: every pair flown once, busiest first; longest and shortest carry
   assert.equal(s.longest.mins, 350);
 });
 
-check("film: a full year has 12 chapters in 60 seconds, end to end, with every stop inside its chapter", () => {
-  const f = filmOf(year, { pax: () => 150 });
-  assert.deepEqual(names(f), ["Opening", "Flights", "Top routes", "Hours", "Pilot flying", "Longest and shortest", "Months", "Away from home", "Passengers", "Aircraft", "Distance", "Closing"]);
-  assert.equal(f.dur, 60);
+// chapters run end to end, stops sit inside them, and the music's two big hits land on a new bar
+const sound = f => {
   f.chapters.forEach((c, i) => {
     assert.equal(c.start, i ? f.chapters[i - 1].end : 0);
-    assert.ok(c.stops.length && c.stops.every(t => t > c.start && t <= c.end), c.name);
+    assert.ok(c.end > c.start && c.stops.length && c.stops.every(t => t > c.start && t <= c.end), c.name);
   });
+  assert.equal(f.chapters.at(-1).end, f.dur);
+  assert.equal(f.music.back % 4, 0);
+  assert.equal(f.music.reveal % 4, 0);
+  assert.equal(f.music.changes.length, f.chapters.length - 1);
+};
+
+check("film: a full year has 12 chapters in 80 seconds", () => {
+  const f = filmOf(year, { pax: () => 150 });
+  assert.deepEqual(names(f), ["Opening", "Flights", "Top routes", "Hours", "Pilot flying", "Longest and shortest", "Months", "Away from home", "Passengers", "Aircraft", "Distance", "Closing"]);
+  assert.equal(f.dur, 80);
+  sound(f);
 });
 
 check("film: chapters with nothing to show are left out", () => {
   assert.ok(!names(filmOf(year)).includes("Passengers"));
+  for (const d of [year, { "0-2025": [row("1", "WMKK", "WSSS", { d: 60 })] }, { "0-2025": [row("1", "XXXX", "YYYY", { d: 60 })] }, { "0-2025": [row("1", "", "")] }]) sound(filmOf(d));
   const one = names(filmOf({ "0-2025": [row("1", "WMKK", "WSSS", { d: 60 })] }));
   assert.ok(one.includes("Your flight") && !one.includes("Top routes"));   // the same flight is not shown twice
   assert.ok(one.includes("Your flight") && !one.includes("Longest and shortest"));
