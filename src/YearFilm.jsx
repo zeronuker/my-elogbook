@@ -46,6 +46,7 @@ export default function YearFilm({ st, year, settings, audio, closing, onClose }
 
   const paint = useCallback(() => {
     const p = run.current;
+    if (!canvas.current) return;   // closing: a frame can land after the screen is gone, before the clean-up stops it
     film.draw(canvas.current.getContext("2d", { alpha: false }), Math.min(p.at, film.dur - 0.001));
     fill.current.style.transform = `scaleX(${still ? (p.stop + 1) / stops.length : Math.min(1, p.at / film.dur)})`;
     setName(film.chapters.findLast(c => Math.min(p.at, film.dur - 0.001) >= c.start).name);
