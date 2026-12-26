@@ -34,14 +34,5 @@ export function text(ctx, s, x, y, { size = 40, color = INK, align = "center", t
 }
 // The size at which s fits in `width`, up to `max`.
 export function fit(ctx, s, width, max) { ctx.font = font(100); return Math.min(max, 100 * width / ctx.measureText(s).width); }
-// The airliner seen from above, nose along +x (same outline as the elogbook's map).
-const PLANE = "M8 0L-2 -1.6L-3 -6L-5 -6L-4 -1.4L-8 -1.2L-9 -3L-10.5 -3L-9.5 0L-10.5 3L-9 3L-8 1.2L-4 1.4L-5 6L-3 6L-2 1.6Z";
-let planePath = null;
-export function plane(ctx, x, y, angle, scale, fill = "white", stroke = "rgba(6,10,20,.8)") {   // brand-ok: painted on a canvas
-  planePath ||= new Path2D(PLANE);
-  ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(scale, scale);
-  ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = 0.7; ctx.stroke(planePath); ctx.fill(planePath);
-  ctx.restore();
-}
 // the closing picture draws the logo, always in the brand's own font
 export const LOGO_FONT = "900 464px Tourney";   // brand-ok: the logo is always in the brand's own font

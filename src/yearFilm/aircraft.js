@@ -55,6 +55,15 @@ function aircraft(ctx, s, [lit, body, shade], spin = 0) {
   for (const [x, y0, r] of p.discs) { const a = ctx.globalAlpha; ctx.globalAlpha = a * 0.18; ctx.fillStyle = "white"; ctx.beginPath(); ctx.ellipse(x, y0, r, r * 0.16, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = a * 0.8; ctx.strokeStyle = "white"; ctx.lineWidth = 0.12; ctx.beginPath(); ctx.moveTo(x - r * Math.cos(spin), y0); ctx.lineTo(x + r * Math.cos(spin), y0); ctx.stroke(); ctx.globalAlpha = a; }   // brand-ok: a turning propeller
 }
 
+// An airliner flying over a map or the globe: `size` pixels long or wide, nose in the canvas direction `angle`.
+const WHITE_PAINT = ["#ffffff", "#e3e9f6", "#93a5cc"];   // brand-ok: aircraft paint on a canvas
+export function airliner(ctx, type, x, y, angle, size, spin) {
+  const s = shapeOf(type), p = pathsOf(s), k = size / Math.max(s.len, s.span);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle + Math.PI / 2); ctx.scale(k, k);
+  ctx.lineJoin = "round"; ctx.lineWidth = Math.max(3, size * 0.04) / k; ctx.strokeStyle = "rgba(6,10,20,.7)"; for (const part of [p.pods, p.wing, p.tail, p.hull]) ctx.stroke(part);   // brand-ok: an edge, to stand out from the map
+  aircraft(ctx, s, WHITE_PAINT, spin); ctx.restore();
+}
+
 // ── passengers ──
 const JUMBO = shapeOf("B744"), JUMBO_SEATS = 416;   // a typical 747-400 in three classes
 const icons = new Map();

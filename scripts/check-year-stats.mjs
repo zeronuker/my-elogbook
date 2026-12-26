@@ -172,10 +172,10 @@ const sound = f => {
   assert.equal(f.music.changes.length, f.chapters.length - 1);
 };
 
-check("film: a full year has 12 chapters in 80 seconds", () => {
+check("film: a full year has 12 chapters in 82 seconds", () => {
   const f = filmOf(year, { pax: () => 150 });
   assert.deepEqual(names(f), ["Opening", "Flights", "Top routes", "Hours", "Pilot flying", "Longest and shortest", "Months", "Away from home", "Passengers", "Aircraft", "Distance", "Closing"]);
-  assert.equal(f.dur, 80);
+  assert.equal(f.dur, 82);
   sound(f);
 });
 

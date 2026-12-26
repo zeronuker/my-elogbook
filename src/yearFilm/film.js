@@ -3,20 +3,20 @@
 // Each chapter hands one object to the next; where a chapter has nothing to show, its neighbours join with a cut-corner wipe.
 // Chapters are timed in beats (see music.js). A "hold" stops a finished picture for reading while the background goes on.
 import { greatCirclePoints } from "../routeMapScene.js";
-import { W, H, MINT, TAU, clamp, mix, seg, keys, inOut, outCubic, outExpo, nf, hash, text, fit, font, plane, setFace, LOGO_FONT } from "./lib.js";
-import { passengers, fleet, fleetSlot, drawJet, jetFit } from "./aircraft.js";
+import { W, H, MINT, TAU, clamp, mix, seg, keys, inOut, outCubic, outExpo, nf, hash, text, fit, font, setFace, LOGO_FONT } from "./lib.js";
+import { airliner, passengers, fleet, fleetSlot, drawJet, jetFit } from "./aircraft.js";
 import { drawGlobe, project, stars, unit, view } from "./gl.js";
 import { BPM } from "./music.js";
 
 // the brand's colours, painted on a canvas; gold is the one small warm accent
 const BLUE = "#3B8DFF", INDIGO = "#5B6BFF", VIOLET = "#a855f7", GOLD = "#eab308", WHITE = "#ffffff", SOFT = "#c3cbe0", DARK = "#10061f", NIGHT = "#050914";   // brand-ok: painted on a canvas
-const RANK = [MINT, BLUE, VIOLET], SHIRTS = [MINT, "#6f9dff", "#e8ecf5", "#ffd98a", "#b6a4ff", "#ff9f8a"];   // brand-ok: painted on a canvas
+const RANK = [GOLD, BLUE, VIOLET], SHIRTS = [MINT, "#6f9dff", "#e8ecf5", "#ffd98a", "#b6a4ff", "#ff9f8a"];   // brand-ok: painted on a canvas
 const HEAT = [[0, 18, 26, 64], [0.35, 70, 64, 170], [0.62, 91, 107, 255], [0.82, 63, 224, 197], [1, 234, 179, 8]];   // navy, violet, blue, mint, gold
 const N = 72, M = 90, WIDE = W - 2 * M, DEG = 180 / Math.PI;
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 // the logo's two frame lines, in its own 512 units (@brand/BrandBanner)
 const FRAME = [[10, [[50, 334], [50, 86], [86, 50], [426, 50], [462, 86], [462, 426], [426, 462], [178, 462]]], [6, [[66, 330], [66, 102], [102, 66], [410, 66], [446, 102], [446, 410], [410, 446], [190, 446]]]];
-const EARTH = { x: 270, y: 1500, R: 190 }, SUN = [-0.55, 0.42, 0.72], TILT = -0.32;
+const EARTH = { x: 270, y: 1500, R: 250 }, MOON = EARTH.R * 0.2727, SUN = [-0.55, 0.42, 0.72], TILT = -0.32;
 const heat = v => `rgb(${[1, 2, 3].map(i => Math.round(keys(v, HEAT.map(k => [k[0], k[i]]), x => x)))})`;   // brand-ok: heat colours on a canvas
 
 // ── small helpers ──
@@ -101,9 +101,38 @@ function trace(ctx, pts, to) {
   ctx.stroke(); return [...tip, ang];
 }
 
+// bits of paper thrown up from (x, y), t beats ago
+function confetti(ctx, x, y, t) {
+  if (t <= 0 || t >= 4) return;
+  const colors = [MINT, BLUE, VIOLET, GOLD, WHITE];
+  faded(ctx, 1 - seg(t, 2.8, 4), () => {
+    for (let i = 0; i < 90; i++) {
+      const a = -Math.PI / 2 + (hash(i) - 0.5) * 3.4, v = 260 + hash(i + 200) * 460, go = outCubic(clamp(t / 1.4));
+      ctx.save(); ctx.translate(x + Math.cos(a) * v * go, y + Math.sin(a) * v * go + 90 * t * t); ctx.rotate(hash(i + 400) * TAU + t * (2 + hash(i) * 5));
+      ctx.fillStyle = colors[i % colors.length]; ctx.fillRect(-11, -6 * Math.abs(Math.cos(t * 4 + i)), 22, 12 * Math.abs(Math.cos(t * 4 + i))); ctx.restore();
+    }
+  });
+}
+// the rank as a medal, t beats old: it spins in like a coin, rings burst out of it, and it catches the light while it waits
+function medal(ctx, n, color, t) {
+  if (t <= 0) return;
+  const x = 200, y = 525, r = 138, land = clamp(t / 1.3), k = mix(2.4, 1, back(land)), turn = Math.max(0.06, Math.abs(Math.cos((1 - outCubic(land)) * TAU * 1.5)));
+  const coin = (cx, cy, rad) => { ctx.beginPath(); chamfer(ctx, cx - rad, cy - rad, rad * 2, rad * 2, rad * 0.55); };
+  for (let i = 0; i < 2; i++) { const p = seg(t, 1.1 + i * 0.35, 2.3 + i * 0.35); if (p > 0 && p < 1) faded(ctx, 1 - p, () => { ctx.strokeStyle = color; ctx.lineWidth = 16 * (1 - p) + 3; coin(x, y, r + outCubic(p) * 230); ctx.stroke(); }); }
+  ctx.save(); ctx.translate(x, y); ctx.scale(k * turn, k); ctx.globalAlpha *= clamp(t * 3);
+  coin(10, 12, r); ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fill(); coin(0, 0, r); ctx.fillStyle = color; ctx.fill();   // brand-ok: a shadow on a canvas
+  ctx.strokeStyle = DARK; ctx.lineWidth = 8; coin(0, 0, r - 18); ctx.stroke();
+  text(ctx, String(n), 0, 74, { size: 210, color: DARK });
+  coin(0, 0, r); ctx.clip();
+  const sweep = -2.2 * r + ((t * 0.35) % 1.5) * 4.4 * r; ctx.fillStyle = "rgba(255,255,255,.4)"; ctx.beginPath(); ctx.moveTo(sweep, -r); ctx.lineTo(sweep + 56, -r); ctx.lineTo(sweep - 40, r); ctx.lineTo(sweep - 96, r); ctx.fill();   // brand-ok: light on metal
+  ctx.restore();
+  if (n === 1) confetti(ctx, x, y, t - 1.2);
+}
+
 // ── route lines ──
+// a route follows the great circle and stands off the globe in an arc, as high as it is long
 const lineOf = (A, B) => {
-  const u = unit(A.lat, A.lon), v = unit(B.lat, B.lon), turn = Math.acos(clamp(u[0] * v[0] + u[1] * v[1] + u[2] * v[2], -1, 1)) / Math.PI, high = 0.02 + turn * 0.5;
+  const u = unit(A.lat, A.lon), v = unit(B.lat, B.lon), high = Math.min(0.28, Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]) * 0.35);
   return greatCirclePoints(A.lat, A.lon, B.lat, B.lon, N).map(([la, lo], i) => unit(la, lo).map(c => c * (1 + high * Math.sin(Math.PI * i / N))));
 };
 const at = (scr, f) => { const g = f * N, j = Math.min(N - 1, Math.floor(g)), p = scr[j], q = scr[j + 1]; return [mix(p[0], q[0], g - j), mix(p[1], q[1], g - j), Math.atan2(q[1] - p[1], q[0] - p[0]), p[2]]; };
@@ -114,14 +143,19 @@ function arc(ctx, scr, to, width, alpha, color) {
   ctx.save(); ctx.lineCap = ctx.lineJoin = "round"; ctx.strokeStyle = color;
   ctx.globalAlpha *= alpha * 0.25; ctx.lineWidth = width * 4.5; ctx.stroke(); ctx.globalAlpha *= 4; ctx.lineWidth = width; ctx.stroke(); ctx.restore();
 }
-// the camera that fits a route: [lat, lon, R]
+// The camera that fits a route: it looks from the side, so the arc shows as a curve. [lat, lon, R, ox, oy]:
+// ox and oy move the globe's centre (counted in radii) so that the route stays in the middle of the picture.
 function frameOf(line) {
-  const m = line[N / 2], len = Math.hypot(...m), lat = Math.asin(m[1] / len) * DEG, lon = Math.atan2(m[0], m[2]) * DEG, v = view(lat, lon);
-  let dx = 0.01, dy = 0.01;
-  for (const p of line) { const q = project(v, p, 0, 0, 1); dx = Math.max(dx, Math.abs(q[0])); dy = Math.max(dy, Math.abs(q[1])); }
-  return [lat, lon, clamp(Math.min(330 / dx, 340 / dy), 300, 4200)];
+  const unit3 = p => { const n = Math.hypot(...p) || 1; return p.map(c => c / n); };
+  const a = line[0], b = line[N], m = unit3(line[N / 2]);
+  let side = unit3([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]);
+  if (side[1] > 0) side = side.map(c => -c);   // from the south, so an east to west route arcs upwards
+  const tilt = mix(42, 26, clamp(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 1.4)) / DEG, c = m.map((v, i) => v * Math.cos(tilt) + side[i] * Math.sin(tilt));
+  const lat = Math.asin(clamp(c[1], -1, 1)) * DEG, lon = Math.atan2(c[0], c[2]) * DEG, v = view(lat, lon, -8), pts = line.map(p => project(v, p, 0, 0, 1));
+  const [x0, x1, y0, y1] = [0, 0, 1, 1].map((i, k) => (k % 2 ? Math.max : Math.min)(...pts.map(p => p[i])));
+  return [lat, lon, clamp(Math.min(680 / (x1 - x0 + 0.001), 720 / (y1 - y0 + 0.001)), 300, 4200), -(x0 + x1) / 2, -(y0 + y1) / 2];
 }
-const near = f => [f[0], f[1], f[2] * 1.12];
+const near = f => [f[0], f[1], f[2] * 1.12, f[3], f[4]];
 
 // st: computeYearStats(). getCoords(icao) gives { lat, lon } or null, cityOf(icao) a name, flags a Map of country name to picture.
 // face: the CSS font family chosen in Settings.
@@ -136,27 +170,31 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
   const net = st.network.map(place).filter(r => r.line).slice(0, 40);   // shortcut: 40 route lines, the busiest; more would blur together
   const spots = [...new Map(net.flatMap(r => [[r.a, r.line[0]], [r.b, r.line[N]]]))].filter(([c]) => c !== base).map(([, p]) => p);
   const homeAt = base && getCoords(base), home = homeAt ? unit(homeAt.lat, homeAt.lon) : null;
+  const lead = st.types[0]?.[0];   // the type flown most: it is the aircraft that flies across the film
+  const jet = (ctx, x, y, angle, size) => airliner(ctx, lead, x, y, angle, size, live * 40);
   // the middle of everywhere flown, home counted like half of it
   const sum = [0, 1, 2].map(i => spots.reduce((s, p) => s + p[i], 0) + (home ? home[i] * Math.max(1, spots.length) : 0)), size = Math.hypot(...sum);
   const CLAT = size > 0.01 ? clamp(Math.asin(sum[1] / size) * DEG, -45, 45) : 5, CLON = size > 0.01 ? Math.atan2(sum[0], sum[2]) * DEG : 105;
   const pins = spots.length ? spots : [unit(CLAT, CLON)];   // where loose pieces fly to
 
-  // a camera moving through [beat, lat, lon, R] keys, pushing slowly in while its chapter holds; the picture's centre is (540, 1220)
+  // a camera moving through [beat, lat, lon, R, ox, oy] keys, pushing slowly in while its chapter holds; the picture's middle is (540, 1220)
   function camera(id, list) {
     list.forEach((k, i) => { if (i) while (Math.abs(k[2] - list[i - 1][2]) > 180) k[2] += k[2] < list[i - 1][2] ? 360 : -360; });   // turn the short way round
     return u => {
-      const [lat, lon, r] = [1, 2, 3].map(i => keys(u, list.map(k => [k[0], k[i]]))), R = r * (1 + 0.006 * Math.max(0, held - holdsBefore[id])), v = view(lat, lon, -8);
-      return { v, R, lon, P: p => project(v, p, 540, 1220, R) };
+      const [lat, lon, r, ox, oy] = [1, 2, 3, 4, 5].map(i => keys(u, list.map(k => [k[0], k[i] || 0]))), R = r * (1 + 0.006 * Math.max(0, held - holdsBefore[id])), v = view(lat, lon, -8);
+      const cx = 540 + ox * R, cy = 1220 + oy * R;
+      return { v, R, lon, cx, cy, P: p => project(v, p, cx, cy, R) };
     };
   }
   const holdsBefore = {};   // filled by the timeline below
+  const since = (id, u) => live - later(list.find(c => c.id === id).from + u);   // beats of real time since that moment of a chapter
 
   // the whole network, with a few planes on it
   function network(ctx, P, u, from, alpha, planes) {
     net.forEach((r, i) => {
       const grow = outCubic(seg(u, from + i * 0.03, from + 2 + i * 0.03)); if (!grow) return;
       const scr = r.line.map(P); arc(ctx, scr, grow, 2.6, alpha, i % 2 ? MINT : BLUE);
-      if (planes && i < 14 && grow >= 1) { const f = (live * (0.07 + hash(i) * 0.05) + hash(i + 40)) % 1, [x, y, a, hidden] = at(scr, f); if (!hidden) plane(ctx, x, y, a, 2.4); }
+      if (planes && i < 14 && grow >= 1) { const f = (live * (0.07 + hash(i) * 0.05) + hash(i + 40)) % 1, [x, y, a, hidden] = at(scr, f); if (!hidden) jet(ctx, x, y, a, 64); }
     });
   }
 
@@ -190,10 +228,28 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
     hole(); ctx.strokeStyle = brandGrad(ctx, c[0] - w / 2, c[1] - h / 2, c[0] + w / 2, c[1] + h / 2); ctx.lineWidth = 14; ctx.stroke();
   }
 
-  // ── flights: one dot for every flight ──
-  const cols = Math.max(Math.ceil(WIDE / 56), Math.ceil(Math.sqrt(flown * WIDE / 420))), step = WIDE / cols;
-  const dotAt = i => [M + step * (i % cols + 0.5), 960 + step * Math.floor(i / cols)];
-  const dotColor = i => (i % 9 === 0 ? GOLD : WHITE);
+  // ── flights: boarding passes piling up ──
+  // one pass for each flight, up to 30; each names one of the year's routes, the busiest turning up first and most often
+  const routesFlown = st.network.filter(r => r.a && r.b), passes = Array.from({ length: Math.min(flown, 30) }, (_, i) => {
+    const r = routesFlown[i % 3 === 2 ? Math.floor(hash(i + 60) * routesFlown.length) : i % Math.min(6, routesFlown.length || 1)];
+    return { x: 540 + (flown < 3 ? 0 : (hash(i * 7 + 1) - 0.5) * 560), y: 1380 + (hash(i * 7 + 2) - 0.5) * (flown < 3 ? 120 : 470), turn: (hash(i * 7 + 3) - 0.5) * 0.7, size: flown < 4 ? 1.7 : 1.12, color: [MINT, BLUE, VIOLET, GOLD][i % 4], words: r ? [r.a, r.b] : null, n: i + 1 };
+  });
+  function pass(ctx, p, x, y, turn, size) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(turn); ctx.scale(size, size);
+    box(ctx, -168, -76, 348, 172, "rgba(4,6,24,.35)", 22); box(ctx, -174, -86, 348, 172, "#eef2fb", 22);   // brand-ok: paper and its shadow on a canvas
+    ctx.save(); ctx.beginPath(); chamfer(ctx, -174, -86, 348, 172, 22); ctx.clip(); ctx.fillStyle = p.color; ctx.fillRect(-174, -86, 348, 44); ctx.restore();
+    text(ctx, "BOARDING PASS", -152, -55, { size: 22, align: "left", color: DARK, track: 3 });
+    ctx.setLineDash([8, 8]); ctx.strokeStyle = "#8b93b0"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(92, -34); ctx.lineTo(92, 76); ctx.stroke(); ctx.setLineDash([]);   // brand-ok: the tear line
+    if (p.words) {
+      text(ctx, p.words[0], -152, 18, { size: fit(ctx, p.words[0], 84, 40), align: "left", color: DARK });
+      airliner(ctx, lead, -40, 5, 0, 34);
+      text(ctx, p.words[1], 72, 18, { size: fit(ctx, p.words[1], 84, 40), align: "right", color: DARK });
+    } else text(ctx, "FLIGHT", -40, 18, { size: 44, color: DARK });
+    text(ctx, year, -152, 62, { size: 24, align: "left", color: "#5a6282" });   // brand-ok: small print
+    text(ctx, String(p.n).padStart(2, "0"), 72, 62, { size: 24, align: "right", color: "#5a6282" });   // brand-ok: small print
+    ctx.fillStyle = DARK; for (let i = 0, at = 108; i < 9; i++) { const wide = 2 + Math.floor(hash(p.n * 11 + i) * 4); ctx.fillRect(at, -22, wide, 88); at += wide + 3; }
+    ctx.restore();
+  }
   function flightsBack(ctx) {
     const g = ctx.createLinearGradient(0, 0, W * 0.6, H); g.addColorStop(0, "#120d4a"); g.addColorStop(0.5, INDIGO); g.addColorStop(1, BLUE);   // brand-ok: a sky in the brand's colours
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -210,34 +266,38 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
       rise(ctx, flown === 1 ? "time" : "times", 860, 110, MINT, seg(u, 2.2, 3.6));
       burst(ctx, 540, 560, u, 4, GOLD);
       const week = Math.round(flown / (st.facts.daysInYear / 7));
-      if (week > 1) sticker(ctx, `About ${week} flights a week`, M, 1560, seg(u, 4.6, 5.4), MINT);
+      if (week > 1) sticker(ctx, `About ${week} flights a week`, M, 1790, seg(u, 4.6, 5.4), MINT);
     });
   }
-  const dotsShown = u => seg(u, 1, 5) * (flown + 14);   // 14: how many dots are still popping in
-  function flights(ctx, u) {
-    flightsBack(ctx); flightsWords(ctx, u);
-    for (let i = 0; i < flown; i++) { const pop = clamp((dotsShown(u) - i) / 14); if (pop > 0) disc(ctx, ...dotAt(i), step * 0.33 * back(pop), dotColor(i)); }
+  // each pass flies in from below and lands on the pile
+  const landing = (p, i) => [1 + i * 3.6 / passes.length, 1.9 + i * 3.6 / passes.length];
+  function resting(ctx, p, i, u) {
+    const [a, b] = landing(p, i), t = seg(u, a, b); if (t <= 0) return;
+    const e = outCubic(t), from = p.x + (hash(i + 30) - 0.5) * 1300;
+    pass(ctx, p, mix(from, p.x, e), mix(2200, p.y, e), p.turn + (1 - e) * (hash(i + 31) - 0.5) * 4, p.size * (1 + (1 - e) * 0.6));
   }
-  // the dots swirl onto the globe while the globe opens out of the old colour
+  function flights(ctx, u) { flightsBack(ctx); passes.forEach((p, i) => resting(ctx, p, i, u)); flightsWords(ctx, u); }
+  // the passes swirl onto the globe while the globe opens out of the old colour
   function intoRoutes(ctx, d, prev) {
     const u = d + prev.len;
     routesScene(ctx, d);
-    const R = inOut(seg(d, -1, 1.2)) * 1500;
+    const R = inOut(seg(d, -1, 1.2)) * 1500, { P } = routeCam(d);
     const hole = o => chamfer(ctx, 540 - (R + o) * 0.75, 1220 - R - o, (R + o) * 1.5, (R + o) * 2, (R + o) * 0.1);
     ctx.save(); ctx.beginPath(); ctx.rect(-100, -100, W + 200, H + 200); if (R > 0) hole(0); ctx.clip("evenodd"); flightsBack(ctx); ctx.restore();
     if (R > 0 && R < 1500) for (const [off, width] of [[0, 34], [62, 18]]) { ctx.strokeStyle = brandGrad(ctx, 0, 400, W, 1900); ctx.lineWidth = width; ctx.beginPath(); hole(off); ctx.stroke(); }
     flightsWords(ctx, u, inOut(seg(u, 6.6, 7.8)));
-    const { P } = routeCam(d);
-    for (let i = 0; i < flown; i++) {
-      const pop = clamp((dotsShown(u) - i) / 14); if (pop <= 0) continue;
-      const [sx, sy] = dotAt(i), r = step * 0.33 * back(pop), t0 = 6.6 + 0.7 * hash(i + 3);
-      if (u < t0) { disc(ctx, sx, sy, r, dotColor(i)); continue; }
-      const gone = seg(u, t0 + 1.7, t0 + 2.3); if (gone >= 1) continue;
+    passes.forEach((p, i) => {
+      const t0 = 6.6 + 0.7 * hash(i + 3);
+      if (u < t0) { resting(ctx, p, i, u); return; }
+      const gone = seg(u, t0 + 1.7, t0 + 2.3); if (gone >= 1) return;
       const tp = net.length ? P(net[i % net.length].line[Math.floor(hash(i) * N)]) : [540, 1220];
-      const pos = p => { const x = mix(sx, tp[0], p) - 540, y = mix(sy, tp[1], p) - 1100, a = Math.sin(Math.PI * p) * 1.5; return [540 + x * Math.cos(a) - y * Math.sin(a), 1100 + x * Math.sin(a) + y * Math.cos(a)]; };
-      const p = inOut(seg(u, t0, t0 + 1.7)), [x, y] = pos(p), color = p < 0.35 ? dotColor(i) : [MINT, BLUE, INDIGO][i % 3];
-      faded(ctx, 1 - gone, () => { ctx.strokeStyle = color; ctx.lineCap = "round"; ctx.lineWidth = mix(r, 4, p) * 1.3; ctx.beginPath(); ctx.moveTo(...pos(Math.max(0, p - 0.09))); ctx.lineTo(x, y); ctx.stroke(); disc(ctx, x, y, mix(r, 5, p), color); });
-    }
+      const pos = k => { const x = mix(p.x, tp[0], k) - 540, y = mix(p.y, tp[1], k) - 1100, a = Math.sin(Math.PI * k) * 1.5; return [540 + x * Math.cos(a) - y * Math.sin(a), 1100 + x * Math.sin(a) + y * Math.cos(a)]; };
+      const k = inOut(seg(u, t0, t0 + 1.7)), [x, y] = pos(k);
+      faded(ctx, 1 - gone, () => {
+        ctx.strokeStyle = p.color; ctx.lineCap = "round"; ctx.lineWidth = mix(36, 4, k); if (k > 0) { ctx.beginPath(); ctx.moveTo(...pos(Math.max(0, k - 0.09))); ctx.lineTo(x, y); ctx.stroke(); }
+        if (k < 0.85) pass(ctx, p, x, y, p.turn + k * 7, p.size * mix(1, 0.08, k)); else disc(ctx, x, y, 7, p.color);
+      });
+    });
   }
 
   // ── top routes: 4 beats to set out, then 4 for each route, the busiest last ──
@@ -247,17 +307,17 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
     ...frames.flatMap((f, i) => [[5.2 + 4 * i, ...f], [i === tops - 1 ? routesLen + 1 : 7.6 + 4 * i, ...near(f)]])]);
   const routeHolds = top.map((_, i) => (i === tops - 1 ? [6.9 + 4 * i, 3] : [7.4 + 4 * i, 2]));
   function routesScene(ctx, u, planeLeaves = Infinity) {
-    const { v, R, lon, P } = routeCam(u), k = clamp(Math.floor((u - 4) / 4), 0, tops - 1), color = u < 4 ? MINT : RANK[tops - 1 - k];
-    sky(ctx, "#070a1f", "#070a1f", clamp((lon - CLON) * -2, -90, 90)); blob(ctx, 900, 260, 820, color, 0.55); blob(ctx, 80, 1750, 760, BLUE, 0.45);   // brand-ok: a night sky
-    drawGlobe(ctx, "globe", { v, cx: 540, cy: 1220, R });
-    ctx.save(); ctx.globalCompositeOperation = "screen"; blob(ctx, 540, 1800, 1100, color, 0.65); blob(ctx, 1040, 960, 720, BLUE, 0.45); ctx.restore();   // colour over the map
+    const { v, R, lon, cx, cy, P } = routeCam(u), k = clamp(Math.floor((u - 4) / 4), 0, tops - 1), color = u < 4 ? MINT : RANK[tops - 1 - k];
+    sky(ctx, "#070a1f", "#070a1f", clamp((lon - CLON) * -2, -90, 90)); blob(ctx, 900, 260, 820, color === GOLD ? MINT : color, 0.55); blob(ctx, 80, 1750, 760, BLUE, 0.45);   // brand-ok: a night sky
+    drawGlobe(ctx, "globe", { v, cx, cy, R });
+    ctx.save(); ctx.globalCompositeOperation = "screen"; blob(ctx, 540, 1800, 1100, color === GOLD ? MINT : color, 0.65); blob(ctx, 1040, 960, 720, BLUE, 0.45); ctx.restore();   // colour over the map
     network(ctx, P, u, 0.1, u < 4 ? 0.8 : mix(0.8, 0.3, seg(u, 4, 5)), u < 4);
     shade(ctx);
     rise(ctx, st.network.length > 1 ? "Where you flew most" : "Your route", 300, 60, MINT, seg(u, 0.4, 2));
     if (u < 4) { faded(ctx, 1 - seg(u, 3.5, 4), () => { number(ctx, st.network.length, 640, 260, u - 1); rise(ctx, st.network.length === 1 ? "route" : "different routes", 750, 80, WHITE, seg(u, 2, 3.2)); }); return; }
-    const r = top[k], w = u - 4 - k * 4, out = k < tops - 1 ? inOut(seg(w, 3.6, 4)) : 0, fly = inOut(seg(w, 0.6, 3.2)), x = tops > 1 ? 320 : M, wide = W - M - x;
+    const r = top[k], w = u - 4 - k * 4, out = k < tops - 1 ? inOut(seg(w, 3.6, 4)) : 0, fly = inOut(seg(w, 0.6, 3.2)), x = tops > 1 ? 380 : M, wide = W - M - x;
     ctx.save(); ctx.translate(-1100 * out, 0);
-    if (tops > 1) slam(ctx, 180, 520, seg(w, 0, 0.9), 3, () => hero(ctx, String(tops - k), 610, 260, color));
+    if (tops > 1) medal(ctx, tops - k, color, since("routes", 4 + 4 * k));
     ctx.translate((1 - outExpo(seg(w, 0.15, 1.3))) * 900, 0);
     text(ctx, `${r.from} to`, x, 450, { size: fit(ctx, `${r.from} to`, wide, 54), align: "left" });
     text(ctx, r.to, x, 545, { size: fit(ctx, r.to, wide, 92), align: "left", color: WHITE });
@@ -268,11 +328,35 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
     faded(ctx, 1 - out, () => {
       arc(ctx, line, fly, 9, 1, brandGrad(ctx, line[0][0], line[0][1], line[N][0], line[N][1]));
       for (const [p, c] of [[line[0], MINT], [line[N], color]]) if (!p[2]) disc(ctx, p[0], p[1], 14, c);
-      const [px, py, a] = at(line, fly); if (u < planeLeaves && fly > 0) plane(ctx, px, py, a, 7);
+      const [px, py, a] = at(line, fly); if (u < planeLeaves && fly > 0) jet(ctx, px, py, a, 210);
     });
   }
 
   // ── hours: sunrise ──
+  // one box, two skies, told apart by a line at `angle` pushed `offset` from the middle; `r` rounds it into an instrument
+  function twoSkies(ctx, [x, y, w, h], r, angle, offset, top, bottom, inside) {
+    ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.clip();
+    ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(angle);
+    ctx.fillStyle = bottom; ctx.fillRect(-2000, offset, 4000, 2000); ctx.fillStyle = top; ctx.fillRect(-2000, -2000, 4000, 2000 + offset);
+    ctx.restore(); if (inside) inside(); ctx.restore();
+  }
+  const SPLIT = [M, 1040, WIDE, 510], SLANT = -Math.PI / 2 + 0.16, DAY = "#8fdcff", DUSK = "#0a0e2e";   // brand-ok: a day sky and a night sky
+  function dayNight(ctx, u) {
+    const p = seg(u, 3.2, 4.2); if (p <= 0) return;
+    const day = Math.round(st.dayMins / 60), share = st.dayMins / st.totalMins, up = outCubic(seg(u, 3.5, 5.2)), [x, y, w, h] = SPLIT;
+    const sun = [x + w * 0.25, y + 190 + (1 - up) * 420, 34 + 100 * Math.sqrt(share)], moon = [x + w * 0.75, y + 190 + (1 - up) * 420, 34 + 100 * Math.sqrt(1 - share)];
+    slam(ctx, x + w / 2, y + h / 2, p, 1.5, () => {
+      twoSkies(ctx, SPLIT, 34, SLANT, 0, DAY, DUSK, () => {
+        for (let i = 0; i < 46; i++) disc(ctx, x + w * (0.56 + 0.42 * hash(i)), y + h * hash(i + 90), 1.5 + 2.5 * hash(i + 7) * (0.6 + 0.4 * Math.sin(live * 2 + i)), "rgba(255,255,255,.8)");   // brand-ok: stars
+        ctx.save(); ctx.translate(sun[0], sun[1]); ctx.rotate(live * 0.3); ctx.strokeStyle = GOLD; ctx.lineWidth = 12; ctx.lineCap = "round";
+        for (let i = 0; i < 12; i++) { ctx.rotate(TAU / 12); ctx.beginPath(); ctx.moveTo(sun[2] + 18, 0); ctx.lineTo(sun[2] + 44, 0); ctx.stroke(); }
+        ctx.restore(); disc(ctx, ...sun, GOLD);
+        const [mx, my, mr] = moon; ctx.save(); ctx.beginPath(); ctx.arc(mx, my, mr, 0, TAU); ctx.clip(); disc(ctx, mx, my, mr, "#f1f3ff"); disc(ctx, mx + mr * 0.5, my - mr * 0.3, mr * 0.9, DUSK); ctx.restore();   // brand-ok: moonlight
+        text(ctx, nf(day * up), x + w * 0.25, y + h - 90, { size: 92, color: DARK }); text(ctx, "day", x + w * 0.25, y + h - 32, { size: 50, color: DARK });
+        text(ctx, nf((hours - day) * up), x + w * 0.75, y + h - 90, { size: 92, color: WHITE }); text(ctx, "night", x + w * 0.75, y + h - 32, { size: 50, color: WHITE });
+      });
+    });
+  }
   function hoursScene(ctx, u) {
     const up = outCubic(seg(u, 0, 8));
     const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#0b0f3a"); g.addColorStop(0.45, INDIGO); g.addColorStop(0.72, BLUE); g.addColorStop(1, MINT);   // brand-ok: a sunrise in the brand's colours
@@ -288,10 +372,8 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
       slam(ctx, 540, 640, seg(u, 0, 1), 2.6, () => hero(ctx, nf(outCubic(seg(u, 0, 3)) * hours), 800, 430));
       rise(ctx, `${hours === 1 ? "hour" : "hours"} in the air`, 950, 92, GOLD, seg(u, 1.2, 2.8));
       burst(ctx, 540, 640, u, 3, WHITE);
-      const grow = inOut(seg(u, 3.2, 5.2)), day = Math.round(st.dayMins / 60), dayWide = WIDE * st.dayMins / st.totalMins;
-      if (u < 7) { box(ctx, M, 1050, WIDE * grow, 90, "#0b0f3a", 22); box(ctx, M, 1050, Math.min(dayWide - (st.nightMins ? 8 : 0), WIDE * grow), 90, MINT, 22); }   // brand-ok: night blue on a canvas
-      faded(ctx, seg(u, 3.2, 4) * (1 - seg(u, 7, 7.5)), () => { text(ctx, `${nf(day * grow)} day`, M, 1230, { size: 66, align: "left" }); text(ctx, `${nf((hours - day) * grow)} night`, W - M, 1230, { size: 66, align: "right" }); });
-      if (st.facts.blockDays >= 1) sticker(ctx, `That's ${count(st.facts.blockDays, "full day")} up there`, M, 1390, seg(u, 4.8, 5.6), WHITE);
+      if (u < 7) dayNight(ctx, u);
+      if (st.facts.blockDays >= 1) faded(ctx, 1 - seg(u, 7, 7.4), () => sticker(ctx, `That's ${count(st.facts.blockDays, "full day")} up there`, M, 1650, seg(u, 4.8, 5.6), WHITE));
     });
   }
   // the last plane of the routes grows, and its trail wipes in the sunrise
@@ -306,28 +388,45 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
     ctx.clip(); hoursScene(ctx, d); ctx.restore();
     for (const [off, width, c] of [[60, 130, INDIGO], [180, 110, BLUE], [262, 44, MINT]]) { ctx.strokeStyle = c; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(...point(e + off, -2500)); ctx.lineTo(...point(e + off, 2500)); ctx.stroke(); }
     const line = top.at(-1).line, from = line ? routeCam(prev.len - 0.8).P(line[N]) : [540, 1100], join = inOut(seg(d, -1, -0.1)), ride = point(e + 420, mid);
-    if (d >= -0.8) plane(ctx, mix(from[0], ride[0], join), mix(from[1], ride[1], join), ANG, mix(7, 52, seg(d, -1, 0.2) ** 2));
+    if (d >= -0.8) jet(ctx, mix(from[0], ride[0], join), mix(from[1], ride[1], join), ANG, mix(210, 1100, seg(d, -1, 0.2) ** 2));
   }
 
   // ── pilot flying ──
-  const pfDot = i => [dotAt(i)[0], dotAt(i)[1] + 130];
-  const pfColor = i => (i < st.pf ? MINT : BLUE);
+  // the sky is the share flown as pilot flying, the ground the share as pilot monitoring
+  const DIAL = [200, 1090, 680, 680], share = flown ? st.pf / flown : 0.5, level = (share - 0.5) * DIAL[3];
+  const roll = t => 0.45 * Math.exp(-Math.max(0, t) * 0.9) * Math.sin(t * 2.6) + 0.035 * Math.sin(live * 0.9);   // it swings, then settles
+  // the marks on the instrument, drawn over the two skies
+  function dialMarks(ctx, angle) {
+    const [x, y, w, h] = DIAL, cx = x + w / 2, cy = y + h / 2, r = w / 2;
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.clip(); ctx.translate(cx, cy); ctx.rotate(angle);
+    ctx.fillStyle = WHITE; ctx.fillRect(-r, level - 4, w, 8);
+    for (const step of [-3, -2, -1, 1, 2, 3]) { const wide = step % 2 ? 46 : 92; ctx.fillRect(-wide, level + step * 62 - 3, wide * 2, 6); }
+    ctx.restore();
+    ctx.save(); ctx.translate(cx, cy);
+    ctx.strokeStyle = WHITE; ctx.lineCap = "round"; for (let i = -6; i <= 6; i++) { const a = -Math.PI / 2 + i * Math.PI / 18, long = i % 3 ? 22 : 40; ctx.lineWidth = i % 3 ? 5 : 8; ctx.beginPath(); ctx.moveTo(Math.cos(a) * (r - 16), Math.sin(a) * (r - 16)); ctx.lineTo(Math.cos(a) * (r - 16 - long), Math.sin(a) * (r - 16 - long)); ctx.stroke(); }
+    ctx.save(); ctx.rotate(angle); ctx.fillStyle = GOLD; ctx.beginPath(); ctx.moveTo(0, -r + 62); ctx.lineTo(-22, -r + 100); ctx.lineTo(22, -r + 100); ctx.fill(); ctx.restore();
+    // the little aircraft, fixed in the middle
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 20; ctx.lineJoin = "round"; ctx.beginPath(); ctx.moveTo(-190, 0); ctx.lineTo(-76, 0); ctx.lineTo(-38, 40); ctx.moveTo(190, 0); ctx.lineTo(76, 0); ctx.lineTo(38, 40); ctx.stroke(); disc(ctx, 0, 0, 14, GOLD);
+    ctx.strokeStyle = "#1c2550"; ctx.lineWidth = 30; ctx.beginPath(); ctx.arc(0, 0, r + 12, 0, TAU); ctx.stroke();   // brand-ok: the instrument's rim
+    ctx.strokeStyle = brandGrad(ctx, -r, -r, r, r); ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(0, 0, r + 34, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+  function horizon(ctx, t) { const a = roll(t); twoSkies(ctx, DIAL, DIAL[2] / 2, a, level, MINT, BLUE); dialMarks(ctx, a); }
   function pfBack(ctx) { sky(ctx, "#0a0e33", "#241464", live * 4); blob(ctx, 60, 300, 700, MINT, 0.3); blob(ctx, 1020, 900, 760, VIOLET, 0.45); }   // brand-ok: a night sky
   function pfWords(ctx, u) {
     number(ctx, st.pf, 480, 300, u, MINT); rise(ctx, `${st.pf === 1 ? "flight" : "flights"} as pilot flying`, 580, 60, WHITE, seg(u, 0.8, 2.2));
     number(ctx, st.pm, 880, 300, u - 1.2, BLUE); rise(ctx, "as pilot monitoring", 980, 60, WHITE, seg(u, 2, 3.4));
   }
-  const pf = (ctx, u) => { pfBack(ctx); pfWords(ctx, u); for (let i = 0; i < flown; i++) disc(ctx, ...pfDot(i), step * 0.31, pfColor(i)); };
-  // the day and night bar bursts into two swarms
+  const pf = (ctx, u) => { pfBack(ctx); pfWords(ctx, u); horizon(ctx, u + 0.6); };
+  // the split sky turns over into the instrument
   function intoPf(ctx, d, prev) {
     hoursScene(ctx, d + prev.len);
     faded(ctx, inOut(seg(d, -0.8, 0.8)), () => pfBack(ctx));
     pfWords(ctx, d);
-    for (let i = 0; i < flown; i++) {
-      const bar = [M + WIDE * (i + 0.5) / flown, 1095 + (hash(i) - 0.5) * 76], t0 = -1 + 0.6 * hash(i + 3), p = inOut(seg(d, t0, t0 + 1.6));
-      const c = [i < st.pf ? -100 + 300 * hash(i + 1) : 880 + 300 * hash(i + 1), 500 + 500 * hash(i + 2)];
-      disc(ctx, ...bend(bar, c, pfDot(i), p), mix(9, step * 0.31, p), pfColor(i));
-    }
+    const p = inOut(seg(d, -1, 0.8)), a = roll(d + 0.6), box4 = SPLIT.map((v, i) => mix(v, DIAL[i], p)), color = (from, to) => `rgb(${[1, 3, 5].map(i => Math.round(mix(parseInt(from.slice(i, i + 2), 16), parseInt(to.slice(i, i + 2), 16), p)))})`;   // brand-ok: one sky turning into the other
+    twoSkies(ctx, box4, mix(34, DIAL[2] / 2, p), mix(SLANT, a, p), level * p, color(DAY, MINT), color(DUSK, BLUE));
+    faded(ctx, 1 - seg(d, -1, -0.3), () => dayNight(ctx, 8));   // the sun, the moon and the hours fade as the box turns
+    faded(ctx, seg(d, 0.2, 1), () => dialMarks(ctx, a));
   }
 
   // ── longest and shortest: the music takes a breath ──
@@ -340,9 +439,9 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
   const farCam = long && camera("far", [[-1.2, CLAT, CLON - 20, 520], [1.6, ...frameOf(long.line)],
     ...(two ? [[4, ...near(frameOf(long.line))], [5.4, ...frameOf(short.line)], [9.6, ...near(frameOf(short.line))]] : [[6, ...near(frameOf(long.line))]])]);
   function farScene(ctx, u, leave = 0, routeGone = false) {
-    const { v, R, lon, P } = farCam(u), late = two && u >= 4.4, r = late ? short : long, w = late ? u - 4.4 : u;
+    const { v, R, lon, cx, cy, P } = farCam(u), late = two && u >= 4.4, r = late ? short : long, w = late ? u - 4.4 : u;
     sky(ctx, "#070a1f", "#0b0c2e", clamp((lon - CLON) * -2, -90, 90)); blob(ctx, 900, 300, 820, VIOLET, 0.55); blob(ctx, 80, 1750, 760, MINT, 0.3);   // brand-ok: a night sky
-    drawGlobe(ctx, "globe", { v, cx: 540, cy: 1220, R });
+    drawGlobe(ctx, "globe", { v, cx, cy, R });
     shade(ctx);
     const out = two && !late ? inOut(seg(u, 3.9, 4.4)) : leave;
     lift(ctx, out, () => {
@@ -356,20 +455,16 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
     faded(ctx, two && !late ? 1 - out : 1, () => {
       arc(ctx, line, fly, 9, 1, brandGrad(ctx, line[0][0], line[0][1], line[N][0], line[N][1]));
       disc(ctx, line[0][0], line[0][1], 14, MINT); if (fly >= 1) disc(ctx, line[N][0], line[N][1], 14, VIOLET);
-      const [x, y, a] = at(line, fly); if (fly > 0) plane(ctx, x, y, a, 7);
+      const [x, y, a] = at(line, fly); if (fly > 0) jet(ctx, x, y, a, 210);
     });
   }
-  // the dots collapse into one airport, and the camera dives to it
+  // the instrument closes into one airport, and the camera dives to it
   function intoFar(ctx, d, prev) {
     farScene(ctx, d);
     faded(ctx, 1 - inOut(seg(d, -0.6, 1)), () => pfBack(ctx));
     lift(ctx, inOut(seg(d, -1, 0.2)), () => pfWords(ctx, d + prev.len));
-    const to = farCam(d).P(long.line[0]);
-    for (let i = 0; i < flown; i++) {
-      const t0 = -1 + 0.7 * hash(i + 3), p = inOut(seg(d, t0, t0 + 1.6)); if (p >= 1) continue;
-      const from = pfDot(i);
-      disc(ctx, ...bend(from, [from[0] + (hash(i) - 0.5) * 700, from[1] - 500 * hash(i + 8)], to, p), mix(step * 0.31, 5, p), pfColor(i));
-    }
+    const to = farCam(d).P(long.line[0]), p = inOut(seg(d, -1, 0.9)), cx = DIAL[0] + DIAL[2] / 2, cy = DIAL[1] + DIAL[3] / 2;
+    faded(ctx, 1 - seg(p, 0.85, 1), () => { ctx.translate(mix(cx, to[0], p), mix(cy, to[1], p)); ctx.scale(mix(1, 0.04, p), mix(1, 0.04, p)); ctx.rotate(p * 2.5); ctx.translate(-cx, -cy); horizon(ctx, d + prev.len + 0.6); });
     burst(ctx, to[0], to[1], d, 0.8, MINT);
   }
 
@@ -377,16 +472,34 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
   const hrs = st.months.map(m => m / 60), most = Math.max(...hrs), best = hrs.indexOf(most);
   const tile = i => [M + (i % 3) * ((WIDE - 28) / 3 + 14), 720 + Math.floor(i / 3) * 250, (WIDE - 28) / 3, 236];
   const monthsBack = ctx => { sky(ctx, "#0a0c30", "#2a1670", -live * 3); blob(ctx, 1000, 250, 700, GOLD, 0.25); blob(ctx, 80, 1800, 800, BLUE, 0.4); };   // brand-ok: a night sky
+  function oneTile(ctx, u, i) {
+    const p = seg(u, -0.2 + i * 0.09, 0.6 + i * 0.09); if (p <= 0) return;
+    const [x, y, w, h] = tile(i), grow = inOut(seg(u, 0.4 + i * 0.09, 2 + i * 0.09)), hot = grow * hrs[i] / most, ink = hot > 0.75 ? DARK : WHITE;
+    ctx.save(); ctx.translate(0, y + h / 2); ctx.scale(1, back(p)); ctx.translate(0, -y - h / 2);
+    box(ctx, x, y, w, h, heat(hot));
+    if (i === best && u > 3) { ctx.strokeStyle = WHITE; ctx.lineWidth = 8; ctx.beginPath(); chamfer(ctx, x - 6, y - 6, w + 12, h + 12, 28); ctx.stroke(); }
+    text(ctx, MONTHS[i], x + 24, y + 62, { size: fit(ctx, MONTHS[i], w - 48, 42), align: "left", color: ink });
+    text(ctx, nf(hrs[i] * grow), x + 22, y + 192, { size: fit(ctx, nf(hrs[i]), w - 44, 112), align: "left", color: ink });
+    ctx.restore();
+  }
+  // the busiest month has its moment: it steps forward while the others step back
+  const party = () => since("months", 6.9);   // under 0 before it
+  const bestRect = () => { const [x, y, w, h] = tile(best), k = 1 + 0.45 * back(seg(party(), 0, 1.1)); return [x + w / 2 - w * k / 2, y + h / 2 - h * k / 2, w * k, h * k]; };
   function tiles(ctx, u) {
-    for (let i = 0; i < 12; i++) {
-      const p = seg(u, -0.2 + i * 0.09, 0.6 + i * 0.09); if (p <= 0) continue;
-      const [x, y, w, h] = tile(i), grow = inOut(seg(u, 0.4 + i * 0.09, 2 + i * 0.09)), hot = grow * hrs[i] / most, ink = hot > 0.75 ? DARK : WHITE;
-      ctx.save(); ctx.translate(0, y + h / 2); ctx.scale(1, back(p)); ctx.translate(0, -y - h / 2);
-      box(ctx, x, y, w, h, heat(hot));
-      if (i === best && u > 3) { ctx.strokeStyle = WHITE; ctx.lineWidth = 8; ctx.beginPath(); chamfer(ctx, x - 6, y - 6, w + 12, h + 12, 28); ctx.stroke(); }
-      text(ctx, MONTHS[i], x + 24, y + 62, { size: fit(ctx, MONTHS[i], w - 48, 42), align: "left", color: ink });
-      text(ctx, nf(hrs[i] * grow), x + 22, y + 192, { size: fit(ctx, nf(hrs[i]), w - 44, 112), align: "left", color: ink });
-      ctx.restore();
+    const t = party();
+    for (let i = 0; i < 12; i++) if (i !== best) faded(ctx, 1 - 0.65 * seg(t, 0, 0.8), () => oneTile(ctx, u, i));
+    if (t <= 0) { oneTile(ctx, u, best); return; }
+    const [bx, by, bw, bh] = bestRect(), [x, y, w, h] = tile(best), cx = x + w / 2, cy = y + h / 2;
+    faded(ctx, seg(t, 0, 0.8) * 0.3, () => { ctx.translate(cx, cy); ctx.rotate(live * 0.25); ctx.fillStyle = GOLD; for (let i = 0; i < 12; i++) { ctx.rotate(TAU / 12); ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 720, -0.09, 0.09); ctx.fill(); } });
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(bw / w, bh / h); ctx.translate(-cx, -cy);
+    oneTile(ctx, u, best);
+    ctx.beginPath(); chamfer(ctx, x, y, w, h, 24); ctx.clip();
+    const sweep = x - 120 + ((t * 0.6) % 1.6) * (w + 320); ctx.fillStyle = "rgba(255,255,255,.45)"; ctx.beginPath(); ctx.moveTo(sweep, y); ctx.lineTo(sweep + 46, y); ctx.lineTo(sweep - 30, y + h); ctx.lineTo(sweep - 76, y + h); ctx.fill();   // brand-ok: light across the tile
+    ctx.restore();
+    burst(ctx, cx, cy, t, 0.3, GOLD); burst(ctx, cx, cy, t, 1.4, WHITE);
+    for (let i = 0; i < 16; i++) {   // small stars twinkling round it
+      const a = i / 16 * TAU + hash(i), px = cx + Math.cos(a) * (bw * 0.56 + hash(i + 7) * 90), py = cy + Math.sin(a) * (bh * 0.56 + hash(i + 9) * 90), s = 24 * Math.max(0, Math.sin(live * 2.2 + i * 1.9)) * seg(t, 0.4, 1);
+      ctx.fillStyle = i % 2 ? WHITE : GOLD; ctx.beginPath(); ctx.moveTo(px, py - s); ctx.quadraticCurveTo(px, py, px + s, py); ctx.quadraticCurveTo(px, py, px, py + s); ctx.quadraticCurveTo(px, py, px - s, py); ctx.quadraticCurveTo(px, py, px, py - s); ctx.fill();
     }
   }
   function monthsWords(ctx, u) {
@@ -405,7 +518,7 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
     faded(ctx, 1 - seg(d, 1, 1.8), () => {
       ctx.strokeStyle = brandGrad(ctx, 0, 700, W, 1700); ctx.lineWidth = 12; ctx.lineCap = ctx.lineJoin = "round"; ctx.beginPath();
       path.forEach((q, i) => (i ? ctx.lineTo(...q) : ctx.moveTo(...q))); ctx.stroke();
-      plane(ctx, ...path[Math.min(11, Math.floor(seg(d, -0.2, 1) * 11))], 0, 5);
+      jet(ctx, ...path[Math.min(11, Math.floor(seg(d, -0.2, 1) * 11))], 0, 120);
     });
     tiles(ctx, d);
   }
@@ -452,8 +565,8 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
   function intoAway(ctx, d, prev) {
     if (d < 0.2) {
       months(ctx, d + prev.len);
-      const p = inOut(seg(d, -1, 0.2)), [x, y, w, h] = tile(best);
-      box(ctx, mix(x, -40, p), mix(y, -40, p), mix(w, W + 80, p), mix(h, H + 80, p), heat(1));
+      const p = inOut(seg(d, -1, 0.2)), [x, y, w, h] = bestRect();
+      faded(ctx, seg(d, -1, -0.7), () => box(ctx, mix(x, -40, p), mix(y, -40, p), mix(w, W + 80, p), mix(h, H + 80, p), heat(1)));
       return;
     }
     awayScene(ctx, d);
@@ -467,7 +580,6 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
   }
 
   // ── passengers ──
-  const lead = st.types[0]?.[0];
   const paxBack = ctx => { ctx.fillStyle = NIGHT; ctx.fillRect(0, 0, W, H); stars(ctx, live * 3, 0, 0.6); blob(ctx, 1000, 100, 560, VIOLET, 0.55); blob(ctx, 60, 300, 380, MINT, 0.25); };
   function paxLayer(ctx, u) {
     number(ctx, st.pax.total, 500, 300, u);
@@ -518,14 +630,14 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
       ctx.strokeStyle = `hsl(${mix(168, 250, i / laps)} 82% 66%)`; ctx.globalAlpha = a * (front ? 0.95 : 0.4); ctx.stroke();   // brand-ok: mint to violet, lap by lap
     }
     const g = turns * TAU, p = ringAt(E, g), q = ringAt(E, g + 0.02);
-    if (Math.sin(g) >= 0 === front) { ctx.globalAlpha = a; plane(ctx, p[0], p[1], Math.atan2(q[1] - p[1], q[0] - p[0]), front ? 5 : 3.4); }
+    if (Math.sin(g) >= 0 === front) { ctx.globalAlpha = a; jet(ctx, p[0], p[1], Math.atan2(q[1] - p[1], q[0] - p[0]), front ? 130 : 88); }
     ctx.restore();
   }
   // out to the Moon and home, as far as the year's distance goes: 1 = there, 2 = there and back
   function moonTrip(ctx, u) {
     const a = seg(u, 4, 5) * (1 - seg(u, 7.6, 8.6)); if (a <= 0) return;
-    const m = [735, 1060], e = [EARTH.x, EARTH.y], r = 320, came = inOut(seg(u, 4, 5.2));
-    faded(ctx, a, () => drawGlobe(ctx, "moon", { v: view(6, -8 + (u - 4) * 0.9, 8), cx: m[0] + (1 - came) * 300, cy: m[1] - (1 - came) * 160, R: 235, sun: SUN }));
+    const m = [780, 960], e = [EARTH.x, EARTH.y], r = 150, came = inOut(seg(u, 4, 5.2));
+    faded(ctx, a, () => drawGlobe(ctx, "moon", { v: view(6, -8 + (u - 4) * 0.9, 8), cx: m[0] + (1 - came) * 300, cy: m[1] - (1 - came) * 160, R: MOON, sun: SUN }));
     const path = x => {
       if (x < 0.5) return bend([e[0], e[1] - EARTH.R], [230, m[1] - r], [m[0], m[1] - r], x / 0.5);
       if (x < 0.8) { const g = -Math.PI / 2 + (x - 0.5) / 0.3 * Math.PI; return [m[0] + r * 0.86 * Math.cos(g), m[1] + r * Math.sin(g)]; }
@@ -535,7 +647,7 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
     faded(ctx, a, () => {
       ctx.beginPath(); for (let i = 0; i <= 120; i++) { const p = path(to * i / 120); if (i) ctx.lineTo(...p); else ctx.moveTo(...p); }
       ctx.lineCap = "round"; ctx.strokeStyle = brandGrad(ctx, e[0], e[1], m[0], m[1]); ctx.globalAlpha *= 0.25; ctx.lineWidth = 20; ctx.stroke(); ctx.globalAlpha *= 4; ctx.lineWidth = 6; ctx.stroke();
-      const p = path(to), n = path(Math.min(1, to + 0.004)), q = path(Math.max(0, to - 0.004)); plane(ctx, p[0], p[1], Math.atan2(n[1] - q[1], n[0] - q[0]), 5);
+      const p = path(to), n = path(Math.min(1, to + 0.004)), q = path(Math.max(0, to - 0.004)); jet(ctx, p[0], p[1], Math.atan2(n[1] - q[1], n[0] - q[0]), 96);
     });
   }
   const distanceBack = ctx => { sky(ctx, "#03061a", "#0a1038", -live * 6); blob(ctx, 960, 350, 700, INDIGO, 0.45); blob(ctx, 100, 1900, 800, MINT, 0.25); };   // brand-ok: space
@@ -584,13 +696,14 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w * W, 460); ctx.clip();
       text(ctx, year, 540, 300, { size: 200 }); text(ctx, totals, 540, 390, { size: fit(ctx, totals, WIDE, 56), color: MINT });
       ctx.restore();
-      if (w < 1) { const g = ctx.createLinearGradient(w * W - 500, 0, w * W, 0); g.addColorStop(0, "rgba(91,107,255,0)"); g.addColorStop(1, MINT); ctx.fillStyle = g; ctx.fillRect(w * W - 500, 224, 500, 10); plane(ctx, w * W + 40, 229, 0, 7); }   // brand-ok: a trail on a canvas
+      if (w < 1) { const g = ctx.createLinearGradient(w * W - 500, 0, w * W, 0); g.addColorStop(0, "rgba(91,107,255,0)"); g.addColorStop(1, MINT); ctx.fillStyle = g; ctx.fillRect(w * W - 500, 224, 500, 10); jet(ctx, w * W + 40, 229, 0, 150); }   // brand-ok: a trail on a canvas
     }
     const lines = FRAME.map(([lw, pts]) => [lw, pts.map(logo)]), start = lines[0][1][0];
     ctx.save(); ctx.strokeStyle = brandGrad(ctx, 230, 450, 850, 1070); ctx.lineJoin = "miter"; ctx.lineCap = "butt";
     // up from the Earth to where the frame starts
     const go = inOut(seg(u, -0.4, 1)), curve = t => bend([EARTH.x, EARTH.y], [20, 1400], start, t);
     if (go > 0 && u < 3) faded(ctx, 1 - seg(u, 1.4, 3), () => { ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(...curve(0)); for (let i = 1; i <= 40; i++) ctx.lineTo(...curve(go * i / 40)); ctx.stroke(); });
+    ctx.strokeStyle = MINT;
     let tip = null;
     lines.forEach(([lw, pts], i) => {
       const p = inOut(seg(u, 1 + i * 0.5, 4 + i * 0.5)); if (p <= 0) return;
@@ -598,14 +711,14 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
       if (!i && p < 1) tip = t;
     });
     ctx.restore();
-    if (u < 1 && go > 0) { const p = curve(go), q = curve(Math.max(0, go - 0.02)); plane(ctx, p[0], p[1], Math.atan2(p[1] - q[1], p[0] - q[0]), 7); }
-    else if (tip) plane(ctx, tip[0], tip[1], tip[2], 7);
+    if (u < 1 && go > 0) { const p = curve(go), q = curve(Math.max(0, go - 0.02)); jet(ctx, p[0], p[1], Math.atan2(p[1] - q[1], p[0] - q[0]), 150); }
+    else if (tip) jet(ctx, tip[0], tip[1], tip[2], 150);
     // the C sweeps round inside the frame
     const c = inOut(seg(u, 3.6, 5.4));
     if (c > 0) {
       ctx.save(); ctx.beginPath(); ctx.moveTo(540, 760); ctx.arc(540, 760, 500, -0.5, -0.5 - TAU * c, true); ctx.clip();
-      ctx.translate(540, 760); ctx.scale(S, S); ctx.font = LOGO_FONT; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.lineWidth = 16; ctx.strokeStyle = ctx.fillStyle = WHITE;
-      const m = ctx.measureText("C"), y = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2; ctx.strokeText("C", 0, y); ctx.fillText("C", 0, y);
+      ctx.translate(540, 760); ctx.scale(S, S); ctx.font = LOGO_FONT; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.lineWidth = 16; ctx.strokeStyle = MINT;
+      const m = ctx.measureText("C"), y = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2; ctx.strokeText("C", 0, y);
       ctx.restore();
     }
     burst(ctx, 540, 760, u, 5.4, MINT);
@@ -630,7 +743,7 @@ export function makeFilm(st, { getCoords, cityOf, flags = new Map(), face = "san
     { id: "hours", name: "Hours", when: st.totalMins > 0, len: 8, draw: hoursScene, holds: [[6.9, 4]], stops: [6.9], enter: { routes: [-1, 1.2, intoHours] } },
     { id: "pf", name: "Pilot flying", len: 8, draw: pf, holds: [[6.9, 1]], stops: [6.9], enter: { hours: [-1, 1.4, intoPf] } },
     { id: "far", name: two ? "Longest and shortest" : "Your flight", when: !!long, len: two ? 8 : 5, draw: farScene, holds: two ? [[3.8, 4], [6.95, 4]] : [[3.8, 4]], stops: two ? [3.8, 6.95] : [3.8], enter: { pf: [-1, 2, intoFar] } },
-    { id: "months", name: "Months", when: st.totalMins > 0, len: 8, bar: true, draw: months, stops: [6], enter: { far: [-1, 1.8, intoMonths] } },
+    { id: "months", name: "Months", when: st.totalMins > 0, len: 8, bar: true, draw: months, holds: [[6.9, 3]], stops: [6.9], enter: { far: [-1, 1.8, intoMonths] } },
     { id: "away", name: "Away from home", when: lands.length > 0 || ports > 0, len: 12, draw: awayScene, holds: [[10.9, 1]], stops: [10.9], enter: { months: [-1, 2, intoAway] } },
     { id: "pax", name: "Passengers", when: st.pax.sectors > 0, len: 16, draw: pax, holds: [[3, 3], [14.9, 3]], stops: [3, 9.6, 14.9], enter: { away: [-1, 1.8, intoPax] } },
     { id: "fleet", name: "Aircraft", when: types.length > 0, len: 8, draw: aircraftScene, holds: [[6.9, 3]], stops: [6.9], enter: { pax: [-1, 0.4, intoFleet] } },
