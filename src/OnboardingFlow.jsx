@@ -615,7 +615,8 @@ function OnboardingFlow({
   useEffect(() => {
     if (user && authMode === 'emailVerification') {
       const interval = setInterval(async () => {
-        try { await user.reload() } catch { return } // offline or throttled — try again on the next tick
+        // Not `user`: after logging in again it is still the old copy. Offline or throttled: retry next tick.
+        try { await auth.currentUser?.reload() } catch { return }
         if (auth.currentUser?.emailVerified) {
           clearInterval(interval)
           goTo('signup2')
