@@ -1,18 +1,12 @@
 // Terms and Conditions and the Privacy Notice, as shown by LegalModal.
-// shortcut: the developer name, contact email and date are still placeholders; fill them in before this is pushed.
-const WHO = "[name of the developer or business]";
-const EMAIL = "[contact email]";
-const WHO_MS = "[nama pembangun atau perniagaan]";
-const EMAIL_MS = "[e-mel hubungan]";
-
 // A block is a paragraph (string) or a list ({ ul }); a list item is text, or [bold lead-in, text].
 export const TERMS = {
   title: "Terms and Conditions",
-  date: "In effect from [date]",
+  date: "Last updated 1 January 2027",
   sections: [
     ["1. Agreeing to these terms", [
       "By using ClaudeBorne eLogbook (“the app”), you agree to these terms. This applies whether you use it with or without an account. If you do not agree, do not use the app.",
-      `“We” and “us” mean ${WHO}, the developer of the app.`,
+      "“We” and “us” mean ClaudeBorne, the developer of the app.",
       "Where these terms give a list or examples, they include, but are not limited to, what is named. A situation we have not mentioned does not make us responsible for it.",
     ]],
     ["2. What the app is", [
@@ -84,7 +78,7 @@ export const TERMS = {
       "These terms are subject to change from time to time. The app will show the latest version and its date. If you keep using the app after a change, you accept it.",
       "If any part of these terms cannot be enforced, the rest still applies.",
       "Your use of the app is subject to all laws of Malaysia and to the laws of your home country. You must follow both. If they conflict over what these terms mean, Malaysian law decides, unless your home law does not allow that. The courts of Malaysia decide any dispute.",
-      `Questions: ${EMAIL}.`,
+      "Questions: use Send feedback in Settings, under About. If you want a reply, include your email address.",
     ]],
   ],
 };
@@ -92,8 +86,8 @@ export const TERMS = {
 export const PRIVACY = {
   en: {
     title: "Privacy Notice",
-    date: "In effect from [date]",
-    intro: `This notice says what personal data ClaudeBorne eLogbook (“the app”) handles and why. It applies with or without an account. “We” means ${WHO}. Contact us at ${EMAIL}.`,
+    date: "Last updated 1 January 2027",
+    intro: "This notice says what personal data ClaudeBorne eLogbook (“the app”) handles and why. It applies with or without an account. “We” means ClaudeBorne, the developer of the app. To contact us, use Send feedback in Settings, under About.",
     sections: [
       ["1. What we handle", [
         "This includes, but is not limited to:",
@@ -137,7 +131,7 @@ export const PRIVACY = {
         "We keep account data until you delete your account. Deleting it removes your logbook and profile from our cloud storage. Feedback is kept. We try to remove your email address from it, but a copy may still show it. Data on your device stays until you or your browser remove it.",
       ]],
       ["7. Your rights and choices", [
-        `You may ask to see or correct your data, withdraw your consent, limit how we use it, or ask a question or complain. Email ${EMAIL}.`,
+        "You may ask to see or correct your data, withdraw your consent, limit how we use it, or ask a question or complain. Use Send feedback in Settings, under About, and include your email address so we can reply.",
         "You can also limit what we handle by using the app without an account, leaving optional details blank, not linking Duty Log, or deleting your account in Settings.",
       ]],
       ["8. Changes and language", [
@@ -147,8 +141,8 @@ export const PRIVACY = {
   },
   ms: {
     title: "Notis Privasi",
-    date: "Berkuat kuasa mulai [tarikh]",
-    intro: `Notis ini menerangkan data peribadi yang dikendalikan oleh ClaudeBorne eLogbook (“aplikasi”) dan sebabnya. Ia terpakai sama ada anda menggunakan akaun atau tidak. “Kami” bermaksud ${WHO_MS}. Hubungi kami di ${EMAIL_MS}.`,
+    date: "Kemas kini terakhir 1 Januari 2027",
+    intro: "Notis ini menerangkan data peribadi yang dikendalikan oleh ClaudeBorne eLogbook (“aplikasi”) dan sebabnya. Ia terpakai sama ada anda menggunakan akaun atau tidak. “Kami” bermaksud ClaudeBorne, pembangun aplikasi. Untuk menghubungi kami, gunakan Send feedback dalam Tetapan, di bahagian About.",
     sections: [
       ["1. Data yang kami kendalikan", [
         "Ini termasuk, tetapi tidak terhad kepada:",
@@ -192,7 +186,7 @@ export const PRIVACY = {
         "Kami menyimpan data akaun sehingga anda memadam akaun anda. Pemadaman akaun membuang buku log dan profil anda daripada storan awan kami. Maklum balas disimpan. Kami cuba membuang alamat e-mel anda daripadanya, tetapi salinannya mungkin masih menunjukkannya. Data pada peranti anda kekal sehingga anda atau pelayar anda membuangnya.",
       ]],
       ["7. Hak dan pilihan anda", [
-        `Anda boleh meminta untuk melihat atau membetulkan data anda, menarik balik persetujuan anda, mengehadkan cara kami menggunakannya, atau bertanya soalan atau membuat aduan. E-mel ${EMAIL_MS}.`,
+        "Anda boleh meminta untuk melihat atau membetulkan data anda, menarik balik persetujuan anda, mengehadkan cara kami menggunakannya, atau bertanya soalan atau membuat aduan. Gunakan Send feedback dalam Tetapan, di bahagian About, dan sertakan alamat e-mel anda supaya kami boleh membalas.",
         "Anda juga boleh mengehadkan data yang kami kendalikan dengan menggunakan aplikasi tanpa akaun, membiarkan butiran pilihan kosong, tidak memautkan Duty Log, atau memadam akaun anda dalam Tetapan.",
       ]],
       ["8. Perubahan dan bahasa", [
