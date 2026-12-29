@@ -3,6 +3,7 @@ import GoogleSignInButton from "./GoogleSignInButton";
 import { CHANGELOG } from "./changelog";
 import Changelog, { currentVersion } from "@brand/Changelog";
 import SettingsWindow, { SettingsSection, SettingsRow, SettingsNote, Seg, Switch, Reveal } from "@brand/SettingsWindow";
+import LegalModal from "./LegalModal";
 import { useExitAnim } from "./useExitAnim";
 import Select from "@brand/Select";
 import AccentSwatches from "@brand/AccentSwatches";
@@ -233,7 +234,11 @@ export default function SettingsModal({ open, onClose, settings, onSave, onPrevi
 
   const tabLabel = SETTINGS_TABS.find((t) => t.id === tab)?.label || "";
   const dot = <span role="img" aria-label="new version" style={{ display: "inline-block", width: 7, height: 7, borderRadius: "50%", background: "var(--cb-accent)", marginLeft: 8, verticalAlign: "middle" }} />;
-  const tabs = mapUpdate ? SETTINGS_TABS.map((t) => (t.id === "maps" ? { ...t, label: <>{t.label}{dot}</> } : t)) : SETTINGS_TABS;
+  const tabs = SETTINGS_TABS.map((t) => {
+    if (guest && t.id === "profile") return { ...t, hint: "sign in" }; // a guest has no pilot details
+    if (mapUpdate && t.id === "maps") return { ...t, label: <>{t.label}{dot}</> };
+    return t;
+  });
   let footer = <span className={savedFlash ? "cbs-ok" : ""}>{savedFlash ? "Saved" : "Changes save as you go"}</span>;
   if (TAB_DEFAULTS[tab]) {
     footer = footState === "ask" ? (
@@ -265,7 +270,7 @@ export default function SettingsModal({ open, onClose, settings, onSave, onPrevi
         {tab === "maps"       && (guest
           ? <><SettingsNote>Sign in to use offline maps.</SettingsNote><fieldset className="sm-locked" disabled><OfflineMapsTab locked /></fieldset></>
           : <OfflineMapsTab />)}
-        {tab === "about"      && <AboutTab onFeedback={onFeedback} onGuide={onGuide} needRefresh={needRefresh} updateServiceWorker={updateServiceWorker} checkForUpdate={checkForUpdate} checkingUpdate={checkingUpdate} updateChecked={updateChecked} currentBuildVersion={currentBuildVersion} autoUpdateDisabled={autoUpdateDisabled} setAutoUpdateDisabled={setAutoUpdateDisabled} />}
+        {tab === "about"      && <AboutTab onFeedback={onFeedback} onGuide={onGuide} needRefresh={needRefresh} updateServiceWorker={updateServiceWorker} checkForUpdate={checkForUpdate} checkingUpdate={checkingUpdate} updateChecked={updateChecked} currentBuildVersion={currentBuildVersion} autoUpdateDisabled={autoUpdateDisabled} setAutoUpdateDisabled={setAutoUpdateDisabled} animStyle={draft.animStyle} />}
       </SettingsWindow>
     </>
   );
@@ -292,6 +297,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
           </SettingsRow>
         </SettingsSection>
       )}
+      {!onSignIn && <>
       <SettingsSection title="Pilot">
         <SettingsRow label="Full name" wide>
           <TextInput value={d.fullName || ""} onChange={(v) => upd({ fullName: v })} placeholder="Your full name" />
@@ -302,11 +308,9 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
         <SettingsRow label="Staff ID" wide>
           <TextInput value={d.staffId || ""} onChange={(v) => upd({ staffId: v })} placeholder="e.g. AK-12345" />
         </SettingsRow>
-        {!onSignIn && (
-          <SettingsRow label="Email address" hint="Tied to your account, so you can't change it here." wide>
-            <TextInput value={userEmail || ""} readOnly />
-          </SettingsRow>
-        )}
+        <SettingsRow label="Email address" hint="Tied to your account, so you can't change it here." wide>
+          <TextInput value={userEmail || ""} readOnly />
+        </SettingsRow>
       </SettingsSection>
 
       <SettingsSection title="Licence">
@@ -334,6 +338,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
           <TextInput value={d.homeBase || ""} onChange={(v) => upd({ homeBase: v })} placeholder="e.g. WMKK · Kuala Lumpur" />
         </SettingsRow>
       </SettingsSection>
+      </>}
 
       {/* ── DELETE ACCOUNT ── */}
       {!onSignIn && <SettingsSection title="Account">
@@ -608,7 +613,7 @@ function LogbookTab({ d, upd, dutyLogStatus, guest }) {
         </SettingsRow>
       </SettingsSection>
 
-      <SettingsSection title="Carry-forward hours">
+      {!guest && <SettingsSection title="Carry-forward hours">
         <SettingsRow hint="Hours flown before this logbook, by aircraft type" full>
           <div style={{ width: "100%" }}>
       <div style={{ overflowX: "auto" }}>
@@ -698,7 +703,7 @@ function LogbookTab({ d, upd, dutyLogStatus, guest }) {
       </div>
           </div>
         </SettingsRow>
-      </SettingsSection>
+      </SettingsSection>}
 
       <SettingsSection title="Day / night">
         <SettingsRow label="Method" wide>
@@ -755,7 +760,8 @@ function LogbookTab({ d, upd, dutyLogStatus, guest }) {
 // ════════════════════════════════════════════════════════════════════
 //  ABOUT TAB
 // ════════════════════════════════════════════════════════════════════
-function AboutTab({ onFeedback, onGuide, needRefresh, updateServiceWorker, checkForUpdate, checkingUpdate, updateChecked, currentBuildVersion, autoUpdateDisabled, setAutoUpdateDisabled }) {
+function AboutTab({ onFeedback, onGuide, needRefresh, updateServiceWorker, checkForUpdate, checkingUpdate, updateChecked, currentBuildVersion, autoUpdateDisabled, setAutoUpdateDisabled, animStyle }) {
+  const [legal, setLegal] = useState(null); // "terms" | "privacy" | null
   const [kept, setKept] = useState(null);   // the device agreed not to clear this app's storage (null until known)
   useEffect(() => { Promise.resolve(navigator.storage?.persisted?.()).then(p => setKept(!!p)); }, []);
   return (
@@ -796,6 +802,16 @@ function AboutTab({ onFeedback, onGuide, needRefresh, updateServiceWorker, check
           </SettingsRow>
         </SettingsSection>
       )}
+
+      <SettingsSection title="Legal">
+        <SettingsRow full>
+          <div className="cbs-btns">
+            <button type="button" className="cbs-btn" onClick={() => setLegal("terms")}>Terms and Conditions</button>
+            <button type="button" className="cbs-btn" onClick={() => setLegal("privacy")}>Privacy Notice</button>
+          </div>
+        </SettingsRow>
+        <LegalModal doc={legal} onClose={() => setLegal(null)} animStyle={animStyle} />
+      </SettingsSection>
 
       <SettingsSection title="Changelog">
         <SettingsRow full>

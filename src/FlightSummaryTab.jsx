@@ -9,7 +9,7 @@ import { AnnualIcon, GrandTotalIcon } from "./SubTabIcons";
 // Transition order: Annual Overview years in sequence, then Grand Total.
 const SUB_ORDER = [...YEARS.map(y => `annual-${y}`), "grand"];
 
-export default function FlightSummaryTab({ data, settings, selectedMonth, selectedYear, setSelectedMonth, setSelectedYear, setActiveTab, subTab, setSubTab, paxOf }) {
+export default function FlightSummaryTab({ data, settings, selectedMonth, selectedYear, setSelectedMonth, setSelectedYear, setActiveTab, subTab, setSubTab, paxOf, guest }) {
   const [periodPreset, setPeriodPreset] = useState("asof"); // "12m" | "month" | "asof" | "custom"
   const [periodCustomFrom, setPeriodCustomFrom] = useState(() => {
     const d = new Date(); d.setDate(1);
@@ -302,6 +302,7 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
             );
           })}
 
+          {!guest && <>
           <span style={{ width: 1, height: 18, background: "var(--cb-line-2)", margin: "0 4px" }} />
 
           <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
@@ -316,6 +317,7 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
               ADD CARRY FORWARD HOURS
             </span>
           </label>
+          </>}
         </div>
 
         {periodPreset === "custom" && (

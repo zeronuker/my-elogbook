@@ -8,6 +8,7 @@ import { CHANGELOG } from './changelog';
 import { currentVersion } from '@brand/Changelog';
 import ChamferFrame from '@brand/ChamferFrame';
 import Select from '@brand/Select';
+import LegalModal from './LegalModal';
 
 const APP_VERSION = currentVersion(CHANGELOG);
 
@@ -231,7 +232,9 @@ const ScreenSignUp2 = memo(({ formData, updateFormData, isLoading, goTo }) => {
 });
 
 // Screen: Landing
-const ScreenLanding = memo(({ goTo, onGuest }) => (
+const ScreenLanding = memo(({ goTo, onGuest }) => {
+  const [legal, setLegal] = useState(null);
+  return (
   <div className="onb-land">
     <div className="onb-land-logo-wrap">
       <BrandBanner subtitle="PILOT eLOGBOOK" />
@@ -265,9 +268,14 @@ const ScreenLanding = memo(({ goTo, onGuest }) => (
         <div className="onb-lbtn-sub">Your flights will be saved on this device only</div>
       </ChamferFrame>
     </div>
-    <div className="onb-land-legal">By continuing you agree to our Terms of Service.<br/>With an account, we store your data securely and keep it private.</div>
+    <div className="onb-land-legal">
+      By continuing you agree to our <span className="onb-nowrap"><button type="button" className="onb-legal-link" onClick={() => setLegal('terms')}>Terms and Conditions</button>.</span><br/>
+      See our <span className="onb-nowrap"><button type="button" className="onb-legal-link" onClick={() => setLegal('privacy')}>Privacy Notice</button>.</span>
+    </div>
+    <LegalModal doc={legal} onClose={() => setLegal(null)} />
   </div>
-));
+  );
+});
 
 // Screen: Login
 const ScreenLogin = memo(({ onLogin, signupError, isLoading, onClearError, goTo, onGoogleCredential, onGoogleAuth, active }) => {
@@ -1012,6 +1020,18 @@ function OnboardingFlow({
       color: var(--muted);
       letter-spacing: 0.04em;
       line-height: 1.65;
+    }
+    .onb-nowrap { white-space: nowrap; }
+    .onb-legal-link {
+      background: none;
+      border: 0;
+      padding: 0;
+      font: inherit;
+      letter-spacing: inherit;
+      color: var(--cb-accent);
+      text-decoration: underline;
+      white-space: nowrap;
+      cursor: pointer;
     }
 
     .onb-hint {

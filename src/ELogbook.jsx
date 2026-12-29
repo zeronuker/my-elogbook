@@ -2034,6 +2034,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
             subTab={summarySubTab}
             setSubTab={setSummarySubTab}
             paxOf={paxOf}
+            guest={isGuest}
           />
         )}
 
