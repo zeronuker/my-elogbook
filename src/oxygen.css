@@ -130,17 +130,15 @@ button[style*="var(--elb-key)"]:disabled { --elb-key: 0 0 0 transparent; }
 /* Gliding highlights: spring, 2.2x */
 .elb-tabind-go { transition: transform calc(var(--elb-dur, 260ms) * 2.2) var(--oxy-spring), width calc(var(--elb-dur, 260ms) * 2.2) var(--oxy-ease); }
 
-/* ── Sticky frosted header (>= 641px): top bar + tab strip stay in view; the strip
-   blurs progressively as you scroll (--oxy-scroll is set in main.jsx). overflow-x: clip
-   (not hidden) so sticky still works against the page scroll. ── */
+/* ── Sticky header (>= 641px): top bar + tab strip stay in view. The strip is solid, so what
+   scrolls under it never shows through; its shadow grows as you scroll (--oxy-scroll is set in
+   main.jsx). overflow-x: clip (not hidden) so sticky still works against the page scroll. ── */
 @media (min-width: 641px) {
   .elb-app-root { overflow-x: clip !important; }
   .elb-topbar { position: sticky; top: 0; z-index: 30; }
   .elb-tabsbar {
     position: sticky; top: calc(60px + var(--ios-edge, 0px)); z-index: 29;
-    background: color-mix(in srgb, var(--cb-surface-0) calc(25% + min(var(--oxy-scroll, 0) / 3, 60) * 1%), transparent);
-    backdrop-filter: blur(calc(min(var(--oxy-scroll, 0) / 6, 14) * 1px)) saturate(160%);
-    -webkit-backdrop-filter: blur(calc(min(var(--oxy-scroll, 0) / 6, 14) * 1px)) saturate(160%);
+    background: var(--cb-surface-0);
     box-shadow: 0 10px 24px rgba(0, 0, 0, calc(min(var(--oxy-scroll, 0) / 400, .3)));
   }
 }

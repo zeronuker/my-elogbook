@@ -1590,7 +1590,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
           .elb-logotap { display: block; }
           /* clip (not hidden) so sticky works; oxygen.css only sets this from 641px, and 640px must not fall in a gap */
           .elb-app-root { overflow-x: clip !important; }
-          .elb-app-main .elb-headwrap { position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr); }
+          .elb-app-main .elb-headwrap { position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr); background: var(--cb-surface-0); } /* solid: the glass top bar must not show the logbook behind it */
           .elb-app-main .elb-topbar { position: static; }
           .elb-app-main .elb-tabsbar { top: var(--elb-head-h, 168px); }
           .elb-app-main[data-bar-hidden="true"] .elb-topbar,
