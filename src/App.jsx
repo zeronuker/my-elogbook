@@ -660,7 +660,7 @@ function App() {
       if (err.code === 'auth/user-mismatch') {
         throw new Error("That Google account doesn't match your logbook account. Choose the one you signed in with.")
       }
-      throw new Error(err.message || "We couldn't confirm it's you. Try again.")
+      throw new Error("We couldn't confirm it's you. Check your connection and try again.")
     }
     // Identity confirmed — now safe to erase. eraseAccountData marks the deletion in
     // progress, so an interrupted run (crash / tab close) finishes on next load.

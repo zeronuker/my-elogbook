@@ -135,6 +135,8 @@ const TAB_DEFAULTS = {
 
 // A typed change (a name, a code) is saved once typing pauses; a click saves at once.
 const SAVE_DELAY_MS = 500;
+// Firebase's own error text is for developers, so a failed delete says this instead.
+const DELETE_FAILED = "We couldn't delete your account. Check your connection and try again.";
 
 
 // ════════════════════════════════════════════════════════════════════
@@ -385,7 +387,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
                   setDeleteLoading(false);
                   setDeleteError(err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential'
                     ? 'That password is wrong. Try again.'
-                    : err.message || "We couldn't delete your account. Try again.");
+                    : DELETE_FAILED);
                 }
               }}
             >
@@ -413,7 +415,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
                   // On success the app unmounts this modal as auth state goes null.
                 } catch (err) {
                   setDeleteLoading(false);
-                  setDeleteError(err.message || "We couldn't confirm it's you. Try again.");
+                  setDeleteError(err.code ? DELETE_FAILED : err.message); // no code: App's own wording
                 }
               }}
               onFallback={async () => {
@@ -423,9 +425,9 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
                 try {
                   if (onReauthAndDeleteGooglePopup) await onReauthAndDeleteGooglePopup();
                   setDeleteLoading(false);
-                } catch (err) {
+                } catch {
                   setDeleteLoading(false);
-                  setDeleteError(err.message || "We couldn't delete your account. Try again.");
+                  setDeleteError(DELETE_FAILED);
                 }
               }}
             />
@@ -471,7 +473,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
                     // Google user needs to re-confirm with Google (GIS — works on PWA)
                     setNeedsGoogleReauth(true);
                   } else {
-                    setDeleteError(err.message || "We couldn't delete your account. Try again.");
+                    setDeleteError(DELETE_FAILED);
                   }
                 }
               }}
