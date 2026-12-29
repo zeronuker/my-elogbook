@@ -30,7 +30,7 @@
   border-radius: 0; font: inherit; font-size: 12px; padding: 4px 8px; line-height: 16px; }
 
 /* ── map ── */
-.mv-box { position: relative; height: clamp(380px, 64vh, 640px); container-type: inline-size; border: 1px solid var(--elb-border, rgba(255,255,255,0.12)); overflow: hidden; }
+.mv-box { position: relative; isolation: isolate; /* keeps the map's z-indexes (400 and up) under the sticky header */ height: clamp(380px, 64vh, 640px); container-type: inline-size; border: 1px solid var(--elb-border, rgba(255,255,255,0.12)); overflow: hidden; }
 .mv-map { position: absolute; inset: 0; }
 .mv-box .leaflet-container { font-family: inherit; background: transparent; }   /* tiles still loading show the ocean colour, not Leaflet's grey */
 /* POV: the tilted map sits over the flat one (Leaflet panes stop at 400) and under the canvas (.mv-box: outranks maplibre-gl.css). It fades in and out the same way;
