@@ -779,7 +779,7 @@ function App() {
         </div>
       )}
       <ELogbook2026
-        key={asGuest ? 'guest' : 'account'}
+        key={account?.uid} // a different pilot (or the guest) gets a fresh logbook, never the last one's state
         user={account}
         onSignIn={() => setGuestMode(false)}
         onLogout={() => signOut(auth)}
