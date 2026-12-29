@@ -184,6 +184,7 @@ function App() {
   // Listed from the server, because offline an empty list would leave the flights behind.
   const eraseAccountData = async (uid) => {
     const logbook = await getDocsFromServer(collection(db, 'users', uid, 'logbook'))
+    localStorage.setItem('elb_pending_delete', uid) // from here on it has to be finished, now or on the next start
     await Promise.all(logbook.docs.map(d => deleteDoc(d.ref)))
     await deleteDoc(doc(db, 'users', uid, 'profile', 'data'))
   }
@@ -661,9 +662,8 @@ function App() {
       }
       throw new Error(err.message || "We couldn't confirm it's you. Try again.")
     }
-    // Identity confirmed — now safe to erase. Mark a deletion in progress so an
-    // interrupted run (crash / tab close mid-sequence) finishes on next load.
-    localStorage.setItem('elb_pending_delete', uid)
+    // Identity confirmed — now safe to erase. eraseAccountData marks the deletion in
+    // progress, so an interrupted run (crash / tab close) finishes on next load.
     await eraseAccountData(uid)
     clearLocalStorage(uid)
     await anonymizeFeedback(uid)
@@ -679,8 +679,7 @@ function App() {
     if (!user) return
     const uid = user.uid
     await reauthenticateWithPopup(user, new GoogleAuthProvider())
-    // Identity confirmed — mark in progress, then erase.
-    localStorage.setItem('elb_pending_delete', uid)
+    // Identity confirmed — erase.
     await eraseAccountData(uid)
     clearLocalStorage(uid)
     await anonymizeFeedback(uid)
@@ -691,14 +690,13 @@ function App() {
   // Re-authenticate email/password user then delete — called from SettingsModal
   // password prompt after handleDeleteAccount signalled `auth/requires-recent-login`.
   // Reauth happens first, so a wrong password / cancel erases nothing.
-  // Order: reauth → mark pending → Firestore docs → localStorage → deleteUser.
+  // Order: reauth → Firestore docs (marks pending) → localStorage → deleteUser.
   const handleReauthAndDelete = async (password) => {
     if (!user) return
     const uid = user.uid
     const credential = EmailAuthProvider.credential(user.email, password)
     await reauthenticateWithCredential(user, credential)
-    // Identity confirmed — mark in progress, then erase.
-    localStorage.setItem('elb_pending_delete', uid)
+    // Identity confirmed — erase.
     await eraseAccountData(uid)
     clearLocalStorage(uid)
     await anonymizeFeedback(uid)
