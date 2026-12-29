@@ -31,6 +31,7 @@ import { makeThemeCss, accentId } from "./theme";
 import { useTransitionAnim } from "./useTransitionAnim";
 import { useExitAnim } from "./useExitAnim";
 import { useEscClose } from "./useEscClose";
+import { PaidPlanContext, LockTag } from "./PaidPlan";
 
 const TAB_IDS = ["logbook", "summary", "ftl"];
 // Chronological order of every month key — lets the month transition slide forward/back.
@@ -55,7 +56,10 @@ const APP_VERSION = currentVersion(CHANGELOG);
 
 let guestBannerClosed = false; // closed for this visit only: the reminder returns the next time the app opens
 
+const PLAN_NOTICE_KEY = "elb_plan_notice_seen"; // the paid-plan line shows until a guest closes it once
+
 const GUEST_REMINDERS = {
+  plan: "Guest mode is free. A paid plan unlocks all.",
   device: "Your flights are saved to this device only.",
   backup: "Online Sync features coming soon. Back up now to keep your flights secure.",
   install: "Add this app to your Home Screen before you start. Your browser may delete your flights to free up space, or if the app is left unused. Tap Share, then Add to Home Screen.",
@@ -105,12 +109,21 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
   const [migYears, setMigYears] = useState(0); // year docs found in the cloud
   const [loadFailed, setLoadFailed] = useState(false); // that first pull got no answer: offer to try again
   const mapUpdate = useMapUpdate() && !isGuest;   // a newer offline map is on offer: dot on the Settings button
-  const [signInPrompt, setSignInPrompt] = useState(false); // a guest tapped Sync
+  const [paidOpen, setPaidOpen] = useState(false); // a guest tapped something locked
+  const openPaid = useCallback(() => setPaidOpen(true), []);
   const [bannerOpen, setBannerOpen] = useState(!guestBannerClosed);
-  const reminder = isGuest ? guestReminder(countFlights(data), backedUpCount(), isIosBrowser()) : "device";
+  const [planSeen, setPlanSeen] = useState(() => { try { return localStorage.getItem(PLAN_NOTICE_KEY) === "1"; } catch { return false; } });
+  const reminder = !isGuest ? "device" : !planSeen ? "plan" : guestReminder(countFlights(data), backedUpCount(), isIosBrowser());
   const bannerExit = useExitAnim(isGuest && dataLoaded && bannerOpen, reminder); // not before loading: an empty logbook would pick the wrong message
   const bannerHasButton = bannerExit.payload === "backup" || bannerExit.payload === "move";
-  const closeBanner = () => { guestBannerClosed = true; setBannerOpen(false); };
+  const closeBanner = () => {
+    if (reminder === "plan") {
+      try { localStorage.setItem(PLAN_NOTICE_KEY, "1"); } catch { /* storage unavailable: it shows again next time */ }
+      setPlanSeen(true);
+    }
+    guestBannerClosed = true;
+    setBannerOpen(false);
+  };
   const backUpFromBanner = () => {
     downloadBackup(user.uid);
     if (reminder === "backup") closeBanner(); // on iPhone and iPad the message stays: there are steps left to follow
@@ -154,8 +167,8 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
   const confirmExit = useExitAnim(!!confirmDialog, confirmDialog);
   const syncConflictExit = useExitAnim(!!syncConflict, syncConflict);
   const migratingExit = useExitAnim(migrating);
-  const signInExit = useExitAnim(signInPrompt);
-  useScrollLock(popupExit.mounted || saveErrorExit.mounted || confirmExit.mounted || syncConflictExit.mounted || migratingExit.mounted || signInExit.mounted);
+  const paidExit = useExitAnim(paidOpen);
+  useScrollLock(popupExit.mounted || saveErrorExit.mounted || confirmExit.mounted || syncConflictExit.mounted || migratingExit.mounted || paidExit.mounted);
 
   // Show a branded confirm dialog; returns Promise<boolean>
   const showConfirm = (title, body) => new Promise(resolve => {
@@ -177,7 +190,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
   useEscClose(saveStatus === "error", () => { setSaveStatus("idle"); setSaveError(""); });
   useEscClose(!!confirmDialog, handleConfirmNo);
   useEscClose(!!syncConflict, null);
-  useEscClose(signInPrompt, () => setSignInPrompt(false));
+  useEscClose(paidOpen, () => setPaidOpen(false));
 
   // ── Data loading — triggered by user prop from App.jsx ──
   // useEffect on user prop replaces onAuthStateChanged listener — App.jsx owns auth state.
@@ -797,7 +810,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
   // 2. If Firestore is newer → show conflict modal (user chooses Keep Local or Keep Cloud).
   // 3. If no conflict → PUSH local data to Firestore.
   const syncData = async () => {
-    if (isGuest) { setSignInPrompt(true); return; }
+    if (isGuest) { setPaidOpen(true); return; }
     if (!user || syncStatus === "syncing" || !isOnline) return;
     setSyncStatus("syncing");
     if (settings.dutyLogSyncCode && fetchDutyLog()) setSyncBoth(true); // piggyback Duty Log refresh on manual sync taps; the chip shows both as one job
@@ -1026,8 +1039,10 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
   // The big "OCTOBER 2026" / "2026" heading animates whenever its text changes. Stagger targets child
   // elements the heading doesn't have, so it uses the rise animation instead.
   const titleStyle = (previewSettings || settings).animStyle;
+  // A guest's Flight Summary stays on this year, whatever the logbook's picker says.
+  const titleYear = isGuest && activeTab === "summary" && summarySubTab === "annual" ? new Date().getFullYear() : selectedYear;
   const titleAnim = useTransitionAnim(
-    activeTab === "summary" && summarySubTab === "annual" ? `y:${selectedYear}` : `m:${monthKey}`,
+    activeTab === "summary" && summarySubTab === "annual" ? `y:${titleYear}` : `m:${monthKey}`,
     TITLE_ORDER,
     titleStyle === "stagger" ? "rise" : titleStyle,
   );
@@ -1267,6 +1282,8 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
   // visibility (not display) keeps the header height and the sync chips in place when switching tabs.
   const showPicker = !(activeTab === "ftl" || (activeTab === "summary" && summarySubTab === "grand"));
   const pickerVis = showPicker ? "visible" : "hidden";
+  const yearLocked = isGuest && yearOnly; // greyed, and any tap opens the Paid plan window
+  const pickerLock = yearLocked ? { className: "elb-off", onClickCapture: (e) => { e.stopPropagation(); openPaid(); } } : {};
   const stepYear = (delta) => {
     const newYear = selectedYear + delta;
     if (newYear < YEARS[0] || newYear > YEARS[YEARS.length - 1]) return;
@@ -1379,7 +1396,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
         <Select value={selectedMonth} onChange={handleMonthChange} style={selectStyle}
           options={MONTHS.map((m, i) => ({ value: i, label: (abbreviateMonth ? m.slice(0, 3) : m).toUpperCase() }))} />
       )}
-      <Select value={selectedYear} onChange={handleYearChange} style={{ ...selectStyle, minWidth: 90 }}
+      <Select value={titleYear} onChange={handleYearChange} style={{ ...selectStyle, minWidth: 90 }}
         options={YEARS.map(y => ({ value: y, label: y }))} />
     </div>
   );
@@ -1432,22 +1449,25 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
           borderColor: !isOnline ? "var(--cb-line-2)" : syncStatus === "synced" ? "var(--cb-ok)" : syncStatus === "error" ? "var(--cb-danger)" : syncStatus === "syncing" ? "var(--cb-warn)" : "var(--cb-line-2)",
           opacity: (syncStatus === "syncing" || !isOnline) ? 0.4 : 1,
           cursor: (syncStatus === "syncing" || !isOnline) ? "not-allowed" : "pointer",
-          ...(isGuest && { color: "var(--cb-ink-dim)", borderColor: "var(--cb-line-2)", opacity: 0.45, cursor: "pointer" }),
+          ...(isGuest && { color: "var(--cb-ink-dim)", borderColor: "var(--cb-line-2)", opacity: 1, cursor: "pointer", position: "relative" }),
         }}
       >
         <svg
           width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+          className={isGuest ? "elb-off" : undefined}
           style={{ animation: syncStatus === "syncing" ? "cb-spin calc(var(--elb-dur, 260ms) * 3.85) linear infinite" : "none" }}
         >
           <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
           <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
         </svg>
+        {isGuest && <LockTag />}
       </button>
       {/* Search */}
-      <button onClick={() => setSearchOpen(true)} title="Search logbook" style={iconBtnStyle}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <button onClick={() => (isGuest ? openPaid() : setSearchOpen(true))} title="Search logbook" style={{ ...iconBtnStyle, position: "relative" }}>
+        <svg className={isGuest ? "elb-off" : undefined} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
+        {isGuest && <LockTag />}
       </button>
       {/* Export/Import */}
       <button onClick={() => setExportImportOpen(true)} title="Export / Import" style={iconBtnStyle}>
@@ -1517,9 +1537,11 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
   const brightness = Number(shown.brightness);
   const dimming = resolvedTheme === "dark" && brightness > 0 && brightness < 100 ? 1 - brightness / 100 : 0;
 
+  const figureSettings = isGuest ? { ...settings, dayNightMethod: "fixed" } : settings;
+
   // ─────────────────────────────────────────────────────────────────────────
   return (
-    <>
+    <PaidPlanContext.Provider value={openPaid}>
     <div className="elb-app-root elb-fade" style={{
       background: "var(--elb-bg, #0a0d12)",
       minHeight: "100vh",
@@ -1536,6 +1558,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
         .elb-guestban-in { display: flex; align-items: center; gap: 14px; margin: 14px 24px 0; padding: 11px 14px; border-radius: 4px; border-left: 2px solid var(--cb-warn); background: color-mix(in srgb, var(--cb-warn) 10%, var(--cb-surface-1)); color: var(--cb-ink); }
         .elb-guestban-in p { margin: 0; flex: 1; text-align: left; font-family: var(--cb-font-body); font-size: 13px; line-height: 1.5; }
         .elb-guestban-in button { background: none; border: 0; padding: 0 4px; color: var(--cb-ink-2); font-size: 18px; line-height: 1; cursor: pointer; }
+        .elb-guestban-in.plan { padding-block: 6px; border-left-color: var(--cb-accent); background: color-mix(in srgb, var(--cb-accent) 10%, var(--cb-surface-1)); }
         .elb-guestban-in.has-action { flex-wrap: wrap; align-items: flex-start; row-gap: 10px; }
         .elb-guestban-act { flex-basis: 100%; display: flex; justify-content: flex-end; }
         .elb-guestban-in .elb-guestban-act button { background: var(--cb-surface-2); border: 1px solid var(--cb-line-2); border-radius: 4px; padding: 8px 14px; color: var(--cb-ink); font-family: var(--cb-font-mono); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
@@ -1663,7 +1686,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
           .elb-app-main[data-bar-hidden="true"] .elb-merged-phone { grid-area: period; min-width: 0; margin-top: 4px; }
           .elb-app-main[data-bar-hidden="true"] .elb-iconrow-desktop { grid-area: icons; flex-wrap: nowrap; justify-content: flex-end !important; gap: 4px !important; }
           .elb-app-main[data-bar-hidden="true"] .elb-iconrow-desktop button { padding: 3px 4px !important; }
-          .elb-app-main[data-bar-hidden="true"] .elb-iconrow-desktop svg { width: 18px !important; height: 18px !important; }
+          .elb-app-main[data-bar-hidden="true"] .elb-iconrow-desktop button > svg { width: 18px !important; height: 18px !important; }
           .elb-app-main[data-bar-hidden="true"] .elb-chiprow-flash { grid-area: chips; }
           .elb-app-main[data-bar-hidden="true"] .elb-chiprow-phone:not(.elb-chiprow-flash) { grid-area: offl; }
         }
@@ -1753,7 +1776,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
           .elb-topbar-right { flex: 1 1 0; min-width: 0; justify-content: flex-end; padding-right: 12px !important; }
           .elb-topbar-usertext { flex: 0 1 auto; }
           .elb-merged-phone svg:not(.cbsel-cv) { width: 20px !important; height: 20px !important; }
-          .elb-iconrow-desktop svg { width: 20px !important; height: 20px !important; }
+          .elb-iconrow-desktop button > svg { width: 20px !important; height: 20px !important; }
           .elb-merged-phone .cbsel-btn { padding: 4px 6px !important; min-width: 0 !important; }
           .elb-app-root { display: flex; flex-direction: column; }
           .elb-app-main { flex: 1; min-height: 0; }
@@ -1854,11 +1877,11 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
         <div className="elb-title-col">
           <div className={titleAnim.className} style={{ display: "flex", alignItems: "baseline", gap: "0.22em", lineHeight: 1, ...titleAnim.style }}>
             {!yearOnly && <span className="elb-title-text" style={{ fontFamily: "'Tourney',system-ui,sans-serif", fontWeight: 700, fontSize: 36, letterSpacing: "0.02em", color: "var(--elb-txt,#e8f4fd)" }}>{MONTHS[selectedMonth]}</span>}
-            <span className="elb-title-text" style={{ fontFamily: "'Tourney',system-ui,sans-serif", fontWeight: 700, fontSize: 36, letterSpacing: "0.02em", background: "linear-gradient(135deg,var(--cb-accent) 0%,#3B8DFF 55%,#5B6BFF 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>{selectedYear}</span>
+            <span className="elb-title-text" style={{ fontFamily: "'Tourney',system-ui,sans-serif", fontWeight: 700, fontSize: 36, letterSpacing: "0.02em", background: "linear-gradient(135deg,var(--cb-accent) 0%,#3B8DFF 55%,#5B6BFF 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>{titleYear}</span> {/* brand-ok: the year wears the brand gradient */}
           </div>
           {/* PHONE-ONLY: month/year selects + today sit right under the title (nav arrows dropped for space) */}
           <div className="elb-merged-phone" style={{ alignItems: "center" }}>
-            <div style={{ display: "flex", alignItems: "stretch", gap: 4, visibility: pickerVis }}>{monthYearSelectsPhone}{todayBtn}</div>
+            <div {...pickerLock} style={{ display: "flex", alignItems: "stretch", gap: 4, visibility: pickerVis }}>{monthYearSelectsPhone}{todayBtn}</div>
           </div>
         </div>
 
@@ -1880,7 +1903,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
 
         {/* PERIOD ROW (desktop/tablet only): prev/next month + month/year selects + today, left; sync chips, right */}
         <div className="elb-pageheader-period" style={{ alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-          <div style={{ display: "flex", alignItems: "stretch", gap: 8, visibility: pickerVis }}>
+          <div {...pickerLock} style={{ display: "flex", alignItems: "stretch", gap: 8, visibility: pickerVis }}>
             <button
               onClick={() => (yearOnly ? stepYear(-1) : stepMonth(-1))}
               disabled={isFirstPeriod}
@@ -1935,7 +1958,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
         <div className={"elb-guestban" + closingCls(bannerExit)}>
           <div>
             {/* keyed so a change of message rises in again */}
-            <div key={bannerExit.payload} className={"elb-guestban-in elb-anim-rise" + (bannerHasButton ? " has-action" : "")} role="note">
+            <div key={bannerExit.payload} className={"elb-guestban-in elb-anim-rise" + (bannerHasButton ? " has-action" : "") + (bannerExit.payload === "plan" ? " plan" : "")} role="note">
               <p>{GUEST_REMINDERS[bannerExit.payload]}</p>
               <button type="button" aria-label="Dismiss" onClick={closeBanner}>×</button>
               {bannerHasButton && (
@@ -1979,11 +2002,11 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
         {logbookView === "calendar" && (
           <CalendarView
             data={data}
-            settings={settings}
+            settings={figureSettings}
             selectedMonth={selectedMonth}
             selectedYear={selectedYear}
-            onSelectSector={handleCalendarSelect}
-            onSelectDay={handleCalendarDay}
+            onSelectSector={isGuest ? openPaid : handleCalendarSelect}
+            onSelectDay={isGuest ? openPaid : handleCalendarDay}
           />
         )}
         {logbookView === "map" && (
@@ -1994,14 +2017,15 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
             theme={resolvedTheme}
             animate={settings.animEnabled !== false}
             onOpenSector={handleCalendarSelect}
-            computeFlightTimes={(row, year, monthIdx) => calcFlightTimes(row, settings.dayNightMethod, year, monthIdx)}
+            computeFlightTimes={(row, year, monthIdx) => calcFlightTimes(row, figureSettings.dayNightMethod, year, monthIdx)}
             onlineOnly={isGuest}
+            guest={isGuest}
           />
         )}
         {logbookView === "list" && (
           <LogbookTab
             data={data}
-            settings={settings}
+            settings={figureSettings}
             selectedMonth={selectedMonth}
             selectedYear={selectedYear}
             editingCell={editingCell}
@@ -2025,9 +2049,9 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
         {activeTab === "summary" && (
           <FlightSummaryTab
             data={data}
-            settings={settings}
-            selectedMonth={selectedMonth}
-            selectedYear={selectedYear}
+            settings={figureSettings}
+            selectedMonth={isGuest ? new Date().getMonth() : selectedMonth}
+            selectedYear={isGuest ? new Date().getFullYear() : selectedYear}
             setSelectedMonth={setSelectedMonth}
             setSelectedYear={setSelectedYear}
             setActiveTab={setActiveTab}
@@ -2042,8 +2066,9 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
         {activeTab === "ftl" && (
           <LimitsRecencyTab
             data={data}
-            settings={settings}
+            settings={figureSettings}
             setActivePopup={setActivePopup}
+            guest={isGuest}
           />
         )}
         </div>
@@ -2247,28 +2272,28 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
         </div>
       )}
 
-      {/* ── SIGN IN TO SYNC (guest) ── */}
-      {signInExit.mounted && (
-        <div className={"elb-fade" + closingCls(signInExit)} onClick={e => { if (e.target === e.currentTarget) setSignInPrompt(false); }} style={{
+      {/* ── PAID PLAN (guest) ── */}
+      {paidExit.mounted && (
+        <div className={"elb-fade" + closingCls(paidExit)} onClick={e => { if (e.target === e.currentTarget) setPaidOpen(false); }} style={{
           position: "fixed", inset: 0, background: "var(--cb-scrim)", zIndex: 3000,
           display: "flex", alignItems: "center", justifyContent: "center", padding: 20,
           fontFamily: "var(--elb-font, 'Courier New', monospace)",
         }}>
-          <ChamferFrame className={"elb-pop" + closingCls(signInExit)} pad="24px 24px 20px" style={{ width: "100%", maxWidth: 420 }}
-            role="dialog" aria-modal="true" aria-label="Sign in to sync">
+          <ChamferFrame className={"elb-pop" + closingCls(paidExit)} pad="24px 24px 20px" style={{ width: "100%", maxWidth: 300 }}
+            role="dialog" aria-modal="true" aria-label="This feature is locked">
             <div style={{ fontSize: "var(--elb-td-sz)", fontWeight: 700, color: "var(--elb-txt, #e8ecf5)", marginBottom: 12, letterSpacing: "0.04em" }}>
-              Sign in to sync
+              This feature is locked
             </div>
             <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--elb-txt-muted, #b8c0d4)", lineHeight: 1.7, marginBottom: 20, fontFamily: "var(--cb-font-body)" }}>
-              Cloud Sync needs an account. Sign in to start Cloud Sync.
+              A paid plan unlocks it.
             </div>
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
-              <button className="elb-dlgbtn" onClick={() => setSignInPrompt(false)} style={{
+              <button className="elb-dlgbtn" autoFocus onClick={() => setPaidOpen(false)} style={{
                 background: "var(--cb-surface-2)", border: "1px solid var(--elb-border, #1a3050)", boxShadow: "var(--elb-key)",
                 color: "var(--elb-txt-muted, #b8c0d4)", fontFamily: "inherit",
                 fontSize: "var(--elb-hint-sz)", letterSpacing: "0.1em", padding: "7px 18px",
                 cursor: "pointer", borderRadius: 4,
-              }}>NOT NOW</button>
+              }}>CLOSE</button>
               <button className="elb-dlgbtn" onClick={onSignIn} style={{
                 background: "var(--cb-pri)", border: "1px solid transparent", boxShadow: "var(--elb-key)",
                 color: "var(--cb-on-acc)", fontFamily: "inherit",
@@ -2288,7 +2313,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
         settings={settings}
         user={user}
         onImport={handleImport}
-        computeFlightTimes={(row, year, monthIdx) => calcFlightTimes(row, settings.dayNightMethod, year, monthIdx)}
+        computeFlightTimes={(row, year, monthIdx) => calcFlightTimes(row, figureSettings.dayNightMethod, year, monthIdx)}
         confirm={showConfirm}
       />
 
@@ -2450,7 +2475,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
       </div>
     </div>
     {dimming > 0 && <div style={{ position: "fixed", inset: 0, background: "#000", opacity: dimming, pointerEvents: "none", zIndex: 6000 }} />}
-    </>
+    </PaidPlanContext.Provider>
   );
 }
 

@@ -7,6 +7,7 @@ import {
 } from "./logbookCalculations";
 import { FTL_COLOR, FTL_BG, FTL_BORDER } from "./logbookConstants";
 import { FlightDutyIcon, RecencyIcon } from "./SubTabIcons";
+import { PaidChip } from "./PaidPlan";
 
 const SUB_ORDER = ["flight", "recency"];
 
@@ -15,7 +16,8 @@ const SUB_TABS = [
   { id: "recency", label: "RECENCY",       icon: <RecencyIcon /> },
 ];
 
-export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
+// `guest`: hours and counts only, in grey, with no verdict of any kind.
+export default function LimitsRecencyTab({ data, settings, setActivePopup, guest }) {
   const [subTab, setSubTab] = useState("flight");
   // Animate sub-tab switches only — not first entry, which the parent already animates.
   const subAnim = useTransitionAnim(subTab, SUB_ORDER, settings.animStyle);
@@ -188,7 +190,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
   const renderLimitCard = (l) => {
     const pct    = Math.min(l.rawPct, 100);
     const status = l.status;
-    const c      = FTL_COLOR[status];
+    const c      = guest ? "var(--cb-ink-dim)" : FTL_COLOR[status];
     const remaining = l.max - l.used;
     const remStr = remaining >= 0
       ? `${toHHMM(remaining) || "00:00"} REMAINING`
@@ -198,7 +200,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
       <div key={l.key} className="elb-card" style={{
         background: "var(--elb-bg2, #0d1520)",
         border: `1px solid var(--elb-border2, #0f1e2d)`,
-        borderLeft: `3px solid ${c}`,
+        borderLeft: `3px solid ${guest ? "var(--cb-line-2)" : c}`,
         borderRadius: 4,
         padding: 12,
         minWidth: 220,
@@ -207,31 +209,33 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
         {/* Header row */}
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 10 }}>
           <div style={{ fontSize: 11, letterSpacing: "0.08em", color: "var(--elb-txt-muted, #4a6a8a)", lineHeight: 1.4 }}>{l.label}</div>
-          <div style={{
+          {!guest && <div style={{
             width: 7, height: 7, borderRadius: "50%", marginTop: 2, flexShrink: 0,
             background: c,
             boxShadow: `0 0 6px ${c}`,
             animation: status !== "green" ? `blink ${status === "red" ? "0.8" : "1.5"}s ease infinite` : "none",
-          }} />
+          }} />}
         </div>
         {/* Numbers */}
         <div style={{ display: "flex", alignItems: "baseline", gap: 4, marginBottom: 8 }}>
           <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1, color: c, fontFamily: "var(--cb-font-mono)" }}>
             {toHHMM(l.used) || "00:00"}
           </div>
-          <div style={{ fontSize: 15, color: "var(--elb-txt-muted, #4a6a8a)" }}>&nbsp;/&nbsp;</div>
-          <div style={{ fontSize: 15, color: "var(--elb-txt-muted, #4a6a8a)" }}>{toHHMM(l.max)}</div>
+          {!guest && <>
+            <div style={{ fontSize: 15, color: "var(--elb-txt-muted, #4a6a8a)" }}>&nbsp;/&nbsp;</div>
+            <div style={{ fontSize: 15, color: "var(--elb-txt-muted, #4a6a8a)" }}>{toHHMM(l.max)}</div>
+          </>}
           <div style={{ fontSize: "var(--elb-desc-sz)", color: "var(--elb-txt-muted, #4a6a8a)", marginLeft: 2 }}>HR</div>
         </div>
         {/* Progress bar */}
-        <div style={{ background: "var(--elb-bg3, #0a1018)", borderRadius: 2, height: 4, marginBottom: 8, overflow: "hidden", border: "1px solid var(--elb-border2, #0f1e2d)" }}>
+        {!guest && <div style={{ background: "var(--elb-bg3, #0a1018)", borderRadius: 2, height: 4, marginBottom: 8, overflow: "hidden", border: "1px solid var(--elb-border2, #0f1e2d)" }}>
           <div style={{ height: "100%", borderRadius: 2, background: c, width: `${pct.toFixed(1)}%`, transition: "width 0.4s ease" }} />
-        </div>
+        </div>}
         {/* Footer */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontSize: 11, letterSpacing: "0.04em", color: c }}>{remStr}</div>
+        <div style={{ display: "flex", justifyContent: guest ? "flex-end" : "space-between", alignItems: "center" }}>
+          {!guest && <div style={{ fontSize: 11, letterSpacing: "0.04em", color: c }}>{remStr}</div>}
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--elb-txt-muted, #4a6a8a)" }}>{l.rawPct.toFixed(1)}% USED</div>
+            {!guest && <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--elb-txt-muted, #4a6a8a)" }}>{l.rawPct.toFixed(1)}% USED</div>}
             <button
               onClick={() => setActivePopup(l.popupId)}
               title="View regulatory reference"
@@ -304,7 +308,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
       <div className={hasChanged.current ? subAnim.className : ""} style={subAnim.style}>
       {subTab === "flight" && (<>
       {/* ── STATUS BANNER ── */}
-      <div style={{
+      {guest ? <div className="elb-paidnote"><span>See limits, time remaining and warnings with the paid plan.</span><PaidChip /></div> : <div style={{
         borderRadius: 4,
         padding: "12px 16px",
         marginBottom: 14,
@@ -328,7 +332,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
             AS OF {new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase()}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* ── FLIGHT TIME LIMITS — Para 2.18 ── */}
       <SectionHeader title="FLIGHT TIME LIMITS · CAD 1901 PARA 2.18" />
@@ -345,6 +349,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
       </>)}
 
       {subTab === "recency" && (<>
+      {guest && <div className="elb-paidnote"><span>See currency status and expiry dates with the paid plan.</span><PaidChip /></div>}
       {/* ── TAKEOFF & LANDING RECENCY ── */}
       <SectionHeader title="TAKEOFF & LANDING RECENCY · 3 WITHIN 90 DAYS" popupId="rec-tol" />
 
@@ -370,7 +375,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
           {aircraftTypes.map(type => {
             const recency = allRecencyByType[type];
             const anyRed = recency.dayTakeoffs90 < 3 || recency.dayLandings90 < 3 || recency.nightTakeoffs90 < 3 || recency.nightLandings90 < 3;
-            const borderCol = anyRed ? "var(--cb-danger)" : "var(--cb-ok)";
+            const borderCol = guest ? "var(--cb-line-2)" : anyRed ? "var(--cb-danger)" : "var(--cb-ok)";
             const dotCol = anyRed ? "var(--cb-danger)" : "var(--cb-ok)";
 
             const recencyCards = [
@@ -394,21 +399,21 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
                       background: "color-mix(in srgb, var(--cb-accent) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-accent) 30%, transparent)", color: "var(--cb-accent)",
                     }}>{type}</div>
                     <div style={{ fontSize: "var(--elb-desc-sz)", color: "var(--elb-txt-muted, #4a6a8a)", letterSpacing: "0.08em" }}>
-                      LAST 90 DAYS · MINIMUM 3 EACH
+                      LAST 90 DAYS{!guest && " · MINIMUM 3 EACH"}
                     </div>
                   </div>
-                  <div style={{
+                  {!guest && <div style={{
                     width: 7, height: 7, borderRadius: "50%", marginTop: 4, flexShrink: 0,
                     background: dotCol, boxShadow: `0 0 6px ${dotCol}`,
                     animation: anyRed ? "blink 0.8s ease infinite" : "none",
-                  }} />
+                  }} />}
                 </div>
 
                 {/* Live recency counters */}
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
                   {recencyCards.map(({ label, count, expiry }) => {
                     const ok = count >= 3;
-                    const c  = ok ? "var(--cb-ok)" : "var(--cb-danger)";
+                    const c  = guest ? "var(--cb-ink-dim)" : ok ? "var(--cb-ok)" : "var(--cb-danger)";
                     const expiryStr = fmtRecencyDate(expiry);
                     const daysLeft = expiry
                       ? Math.ceil((expiry - new Date()) / (1000 * 60 * 60 * 24))
@@ -416,14 +421,15 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
                     return (
                       <div key={label} style={{
                         textAlign: "center", background: "var(--elb-bg3, #080b10)",
-                        border: `1px solid ${ok ? "color-mix(in srgb, var(--cb-ok) 20%, transparent)" : "color-mix(in srgb, var(--cb-danger) 20%, transparent)"}`,
-                        borderTop: `2px solid ${c}`,
+                        border: `1px solid ${guest ? "var(--cb-line)" : `color-mix(in srgb, ${c} 20%, transparent)`}`,
+                        borderTop: `2px solid ${guest ? "var(--cb-line-2)" : c}`,
                         borderRadius: 4, padding: "10px 6px",
                       }}>
                         <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--elb-txt-muted, #4a6a8a)", letterSpacing: "0.1em", marginBottom: 4 }}>{label}</div>
                         <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1, color: c, fontFamily: "var(--cb-font-mono)" }}>
                           {count}
                         </div>
+                        {!guest && <>
                         <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--cb-ink-dim)", marginTop: 3 }}>REQ: 3 IN 90 DAYS</div>
                         <div style={{ fontSize: "var(--elb-hint-sz)", fontWeight: 700, letterSpacing: "0.08em", color: c, marginTop: 5 }}>
                           {ok ? "CURRENT" : "NOT CURRENT"}
@@ -446,6 +452,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
                             NO DATA
                           </div>
                         )}
+                        </>}
                       </div>
                     );
                   })}
@@ -460,7 +467,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
       <SectionHeader title="LVO / AUTOLAND CURRENCY · CAGM 6008(III)" popupId="rec-autoland" />
       <div className="elb-card" style={{
         background: "var(--elb-bg2, #0d1520)", border: "1px solid var(--cb-line, rgba(255,255,255,0.07))",
-        borderLeft: "3px solid #a855f7", borderRadius: 4, padding: 16,
+        borderLeft: `3px solid ${guest ? "var(--cb-line-2)" : "#a855f7"}`, borderRadius: 4, padding: 16, /* brand-ok: the autoland card is always purple */
       }}>
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 12 }}>
           <div style={{ textAlign: "left" }}>
@@ -476,7 +483,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
         </div>
         {lastAutolandDate ? (
           <>
-            <div className="elb-autoland-stats">
+            {!guest && <div className="elb-autoland-stats">
               {autolandCells.map(c => (
                 <div key={c.label} style={{
                   background: "var(--elb-bg3, #080b10)", border: "1px solid var(--cb-line, rgba(255,255,255,0.07))",
@@ -487,8 +494,8 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
                   <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--elb-txt-muted, #4a6a8a)", letterSpacing: "0.08em" }}>{c.unit}</div>
                 </div>
               ))}
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, borderTop: "1px solid var(--cb-line, rgba(255,255,255,0.07))", marginTop: 12, paddingTop: 12 }}>
+            </div>}
+            <div className={guest ? "elb-off" : undefined} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, borderTop: "1px solid var(--cb-line, rgba(255,255,255,0.07))", marginTop: 12, paddingTop: 12 }}>
               {autolandsIn6m.length ? (
                 <>
                   <span style={{ fontSize: "var(--elb-hint-sz)", color: "var(--elb-txt-muted, #4a6a8a)", letterSpacing: "0.12em", marginRight: 4 }}>LOGGED</span>
@@ -509,7 +516,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup }) {
             </div>
           </>
         ) : (
-          <div style={{
+          <div className={guest ? "elb-off" : undefined} style={{
             background: "color-mix(in srgb, var(--cb-warn) 6%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-warn) 20%, transparent)",
             borderLeft: "3px solid color-mix(in srgb, var(--cb-warn) 50%, transparent)", borderRadius: "0 4px 4px 0",
             padding: "12px 16px",

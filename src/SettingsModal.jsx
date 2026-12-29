@@ -15,6 +15,7 @@ import { useScrollLock } from "./useScrollLock";
 import { ANIM_SPEED_MS } from "./logbookConstants";
 import OfflineMapsTab from "./OfflineMapsTab";
 import { useMapUpdate } from "./useMapUpdate";
+import { Locked, Lockable, LockedLabel, PaidChip, usePaidPlan } from "./PaidPlan";
 
 // ════════════════════════════════════════════════════════════════════
 //  ClaudeBorne · eLogbook — Settings (the brand kit's shared SettingsWindow)
@@ -227,7 +228,7 @@ export default function SettingsModal({ open, onClose, settings, onSave, onPrevi
   const restoreDefaults = () => {
     const defaults = TAB_DEFAULTS[tab];
     if (!defaults) return;
-    upd(defaults);
+    upd(guest && tab === "logbook" ? { ...defaults, dayNightMethod: draft.dayNightMethod } : defaults); // the method is locked for a guest, so keep the saved one
     setFootState("done");
     setTimeout(() => setFootState((s) => (s === "done" ? null : s)), 1800);
   };
@@ -268,7 +269,7 @@ export default function SettingsModal({ open, onClose, settings, onSave, onPrevi
         {tab === "appearance" && <AppearanceTab d={draft} upd={upd} />}
         {tab === "logbook"    && <LogbookTab    d={draft} upd={upd} dutyLogStatus={dutyLogStatus} guest={guest} />}
         {tab === "maps"       && (guest
-          ? <><SettingsNote>Sign in to use offline maps.</SettingsNote><fieldset className="sm-locked" disabled><OfflineMapsTab locked /></fieldset></>
+          ? <><div className="sm-title-chip"><PaidChip text="Paid" /></div><Locked text={null}><fieldset className="sm-plain" disabled><OfflineMapsTab locked /></fieldset></Locked></>
           : <OfflineMapsTab />)}
         {tab === "about"      && <AboutTab onFeedback={onFeedback} onGuide={onGuide} needRefresh={needRefresh} updateServiceWorker={updateServiceWorker} checkForUpdate={checkForUpdate} checkingUpdate={checkingUpdate} updateChecked={updateChecked} currentBuildVersion={currentBuildVersion} autoUpdateDisabled={autoUpdateDisabled} setAutoUpdateDisabled={setAutoUpdateDisabled} animStyle={draft.animStyle} />}
       </SettingsWindow>
@@ -297,8 +298,8 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
           </SettingsRow>
         </SettingsSection>
       )}
-      {!onSignIn && <>
-      <SettingsSection title="Pilot">
+      <SettingsSection title={onSignIn ? <>Pilot<PaidChip text="Paid" /></> : "Pilot"}>
+        <Lockable locked={!!onSignIn} text={null}>
         <SettingsRow label="Full name" wide>
           <TextInput value={d.fullName || ""} onChange={(v) => upd({ fullName: v })} placeholder="Your full name" />
         </SettingsRow>
@@ -311,8 +312,10 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
         <SettingsRow label="Email address" hint="Tied to your account, so you can't change it here." wide>
           <TextInput value={userEmail || ""} readOnly />
         </SettingsRow>
+        </Lockable>
       </SettingsSection>
 
+      <Lockable locked={!!onSignIn} text={null}>
       <SettingsSection title="Licence">
         <SettingsRow label="Licence type" wide>
           <Picker value={d.licenceType || "ATPL(A)"} options={["ATPL(A)", "CPL(A)", "MPL", "PPL(A)"]} onChange={(v) => upd({ licenceType: v })} />
@@ -338,7 +341,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
           <TextInput value={d.homeBase || ""} onChange={(v) => upd({ homeBase: v })} placeholder="e.g. WMKK · Kuala Lumpur" />
         </SettingsRow>
       </SettingsSection>
-      </>}
+      </Lockable>
 
       {/* ── DELETE ACCOUNT ── */}
       {!onSignIn && <SettingsSection title="Account">
@@ -585,6 +588,7 @@ function AppearanceTab({ d, upd }) {
 //  LOGBOOK TAB
 // ════════════════════════════════════════════════════════════════════
 function LogbookTab({ d, upd, dutyLogStatus, guest }) {
+  const openPaid = usePaidPlan();
   const rows = d.carryForward || [CF_EMPTY()];
   const dlStatus = dutyLogStatus || { state: "idle" };
   const dlStatusText = {
@@ -613,7 +617,8 @@ function LogbookTab({ d, upd, dutyLogStatus, guest }) {
         </SettingsRow>
       </SettingsSection>
 
-      {!guest && <SettingsSection title="Carry-forward hours">
+      <SettingsSection title={guest ? <>Carry-forward hours<PaidChip text="Paid" /></> : "Carry-forward hours"}>
+        <Lockable locked={guest} text={null}>
         <SettingsRow hint="Hours flown before this logbook, by aircraft type" full>
           <div style={{ width: "100%" }}>
       <div style={{ overflowX: "auto" }}>
@@ -703,16 +708,18 @@ function LogbookTab({ d, upd, dutyLogStatus, guest }) {
       </div>
           </div>
         </SettingsRow>
-      </SettingsSection>}
+        </Lockable>
+      </SettingsSection>
 
       <SettingsSection title="Day / night">
         <SettingsRow label="Method" wide>
-          <Seg label="Day and night method" value={d.dayNightMethod || "fixed"} onChange={(v) => upd({ dayNightMethod: v })}
-            options={[{ value: "fixed", label: "Fixed bands" }, { value: "sunrise", label: "Dynamic" }]} />
+          <Seg label="Day and night method" value={(!guest && d.dayNightMethod) || "fixed"}
+            onChange={(v) => { if (!guest) return upd({ dayNightMethod: v }); if (v === "sunrise") openPaid(); }}
+            options={[{ value: "fixed", label: "Fixed bands" }, { value: "sunrise", label: guest ? <LockedLabel>Dynamic</LockedLabel> : "Dynamic" }]} />
         </SettingsRow>
         <SmHint>
-          Fixed bands: night is 11:30 to 23:30 UTC everywhere.<br />
-          Dynamic: night is when the sun is below civil twilight (−6°), tracked minute by minute along the route. If the arrival airport is unavailable, it uses the departure airport's sunrise and sunset. If the departure airport is unavailable, it uses Fixed bands.
+          Fixed bands: night is always 11:30 to 23:30 UTC, wherever you fly.<br />
+          Dynamic: the app follows the sun along your route to work out when it was dark.
         </SmHint>
       </SettingsSection>
 
@@ -732,9 +739,9 @@ function LogbookTab({ d, upd, dutyLogStatus, guest }) {
         </Reveal>
       </SettingsSection>
 
-      <SettingsSection title="Duty log link">
-        {guest && <SettingsNote>Sign in to use Duty Log link.</SettingsNote>}
-        <fieldset className={guest ? "sm-locked" : "sm-plain"} disabled={guest}>
+      <SettingsSection title={guest ? <>Duty log link<PaidChip text="Coming soon" /></> : "Duty log link"}>
+        <Lockable locked={guest} text={null}>
+        <fieldset className="sm-plain" disabled={guest}>
         <SettingsRow label="Sync code" hint="From the Pilot Utility Suite (SuperApp)" wide>
           <div style={{ display: "flex", flexDirection: "column", width: "100%", gap: 6 }}>
             <TextInput value={d.dutyLogSyncCode || ""} onChange={(v) => upd({ dutyLogSyncCode: v.trim().toUpperCase() })} placeholder="e.g. 7K2Q-9XPL-4M1V" />
@@ -752,6 +759,7 @@ function LogbookTab({ d, upd, dutyLogStatus, guest }) {
           </div>
         </SettingsRow>
         </fieldset>
+        </Lockable>
       </SettingsSection>
     </>
   );
@@ -932,9 +940,20 @@ const settingsCss = `
   .sm-cf-add-danger:hover { border-color: var(--cb-danger); color: var(--cb-danger); }
 
   /* ── Guest mode: a fieldset switches every control inside it off at once ── */
-  .sm-plain, .sm-locked { border: 0; margin: 0; padding: 0; min-width: 0; }
-  .sm-locked { opacity: 0.45; pointer-events: none; }
-  .sm-plain > .cbs-row:last-child, .sm-locked > .cbs-row:last-child { border-bottom: 0; } /* the fieldset hides the section's own last-row rule */
+  .sm-plain { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .sm-plain > .cbs-row:last-child, .elb-locked-in > .cbs-row:last-child { border-bottom: 0; }
+  /* a chip beside a page title, which the kit draws */
+  .cbs-pane-in:has(> .sm-title-chip) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
+  .cbs-pane-in:has(> .sm-title-chip) > * { flex: 0 0 100%; order: 1; }
+  .cbs-pane-in > .cbs-pane-title:has(~ .sm-title-chip), .cbs-pane-in > .sm-title-chip { flex: none; order: 0; }
+  @media (max-width: 380px) {
+    .cbs-pane-in:has(> .sm-title-chip) { column-gap: 8px; }
+    .cbs-pane-in > .cbs-pane-title:has(~ .sm-title-chip) { letter-spacing: .02em; } /* room for the chip on a 360px phone */
+  }
+  /* a chip in a section title goes to the far end of the kit's line; a long title wraps on a narrow phone */
+  .cbs-sec-h > span:has(> .elb-paid) { display: contents; white-space: normal; }
+  .cbs-sec-h > span > .elb-paid { order: 1; }
+  .cbs-sec-h:has(.elb-paid) > i { min-width: 16px; } /* the fieldset hides the section's own last-row rule */
 
   /* ── Delete account section ─────────────────────────────────────── */
   .sm-delete-trigger {

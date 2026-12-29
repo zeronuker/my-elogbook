@@ -5,11 +5,13 @@ import { useTransitionAnim } from "./useTransitionAnim";
 import DatePicker from "@brand/DatePicker";
 import YearInReview from "./YearInReview";
 import { AnnualIcon, GrandTotalIcon } from "./SubTabIcons";
+import { LockTag, LockedLabel, usePaidPlan } from "./PaidPlan";
 
 // Transition order: Annual Overview years in sequence, then Grand Total.
 const SUB_ORDER = [...YEARS.map(y => `annual-${y}`), "grand"];
 
 export default function FlightSummaryTab({ data, settings, selectedMonth, selectedYear, setSelectedMonth, setSelectedYear, setActiveTab, subTab, setSubTab, paxOf, guest }) {
+  const openPaid = usePaidPlan(); // a guest sees this year and "as of today"; the rest opens the window
   const [periodPreset, setPeriodPreset] = useState("asof"); // "12m" | "month" | "asof" | "custom"
   const [periodCustomFrom, setPeriodCustomFrom] = useState(() => {
     const d = new Date(); d.setDate(1);
@@ -180,7 +182,15 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
       <div style={{ marginBottom: 24 }}>
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
           {/* The Year in Review story shows once the year is over: from 1 Jan at 00:00 on this device. The heading becomes its play button. */}
-          {selectedYear < new Date().getFullYear()
+          {guest
+            ? <div>
+                <div className="yir-title">{selectedYear} ANNUAL OVERVIEW</div>
+                <button type="button" className="elb-lockbtn" onClick={openPaid} aria-label="Play your story, paid plan">
+                  <span className="yir-play elb-off"><span className="yir-title">▶ PLAY YOUR STORY</span></span>
+                  <LockTag />
+                </button>
+              </div>
+            : selectedYear < new Date().getFullYear()
             ? <YearInReview data={data} year={selectedYear} settings={settings} paxOf={paxOf}>{selectedYear} ANNUAL OVERVIEW</YearInReview>
             : <div className="yir-title">{selectedYear} ANNUAL OVERVIEW</div>}
         </div>
@@ -210,7 +220,7 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
                 return (
                   <tr
                     key={i}
-                    onClick={() => { setSelectedMonth(i); setSelectedYear(selectedYear); setActiveTab("logbook"); }}
+                    onClick={() => { if (guest) return openPaid(); setSelectedMonth(i); setSelectedYear(selectedYear); setActiveTab("logbook"); }}
                     style={{
                       background: isSelected ? "color-mix(in srgb, var(--cb-accent) 8%, transparent)" : i % 2 === 0 ? "var(--elb-bg2, #0d1520)" : "var(--elb-bg3, #0a1018)",
                       cursor: "pointer",
@@ -262,7 +272,7 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
           </table>
         </div>
         <div style={{ fontSize: 12, color: "var(--cb-ink-dim)", marginTop: 10 }}>
-          Click any month row to jump to its logbook page.
+          {!guest && "Click any month row to jump to its logbook page."}
         </div>
       </div>
 
@@ -283,11 +293,12 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
             { key: "custom", label: "CUSTOM" },
           ].map(p => {
             const active = periodPreset === p.key;
+            const locked = guest && p.key !== "asof";
             return (
               <button
                 key={p.key}
                 type="button"
-                onClick={() => { setPeriodPreset(p.key); setPeriodWarning(""); }}
+                onClick={() => { if (locked) return openPaid(); setPeriodPreset(p.key); setPeriodWarning(""); }}
                 style={{
                   background: active ? "color-mix(in srgb, var(--cb-accent) 14%, transparent)" : "color-mix(in srgb, var(--cb-accent) 8%, transparent)",
                   border: active ? "1px solid var(--cb-accent)" : "1px solid var(--cb-line-2)",
@@ -297,27 +308,27 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
                   cursor: "pointer", transition: "all 0.15s",
                 }}
               >
-                {p.label}
+                {locked ? <LockedLabel>{p.label}</LockedLabel> : p.label}
               </button>
             );
           })}
 
-          {!guest && <>
           <span style={{ width: 1, height: 18, background: "var(--cb-line-2)", margin: "0 4px" }} />
 
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+          <label onClick={guest ? (e) => { e.preventDefault(); openPaid(); } : undefined}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
             <input
               type="checkbox"
-              className="cbchk"
               checked={periodIncludeCF}
               onChange={e => setPeriodIncludeCF(e.target.checked)}
               style={{ "--cbchk": "var(--cb-accent)" }}
+              className={guest ? "cbchk elb-off" : "cbchk"}
             />
-            <span style={{ fontSize: "var(--elb-hint-sz)", letterSpacing: "0.1em", color: periodIncludeCF ? "var(--cb-accent)" : "var(--elb-txt-muted, #4a6a8a)" }}>
+            <span className={guest ? "elb-off elb-lockroom" : undefined} style={{ fontSize: "var(--elb-hint-sz)", letterSpacing: "0.1em", color: periodIncludeCF ? "var(--cb-accent)" : "var(--elb-txt-muted, #4a6a8a)" }}>
               ADD CARRY FORWARD HOURS
             </span>
+            {guest && <LockTag />}
           </label>
-          </>}
         </div>
 
         {periodPreset === "custom" && (

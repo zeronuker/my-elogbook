@@ -758,7 +758,8 @@ const SECTIONS = [
         <ul>
           <li>Tap <strong>Try without account</strong> on the landing page</li>
           <li>Your flights are saved <strong>on this device only</strong>. There is no cloud copy, so use <strong>Export / Import → Backup</strong> now and then</li>
-          <li>Cloud sync, the Duty Log link and offline maps need an account. The online map and everything else work as usual</li>
+          <li>Guest mode is free: logging flights and remarks, the logbook and calendar, totals with Fixed bands, duty hours, backup and restore, and appearance</li>
+          <li>Anything with a lock or marked <strong>Paid plan</strong> belongs to a paid yearly plan that is coming: cloud sync, search, export and import, other periods and playback on the route map, other years and periods in Flight Summary, Year in Review, limit and currency checks, the Dynamic day and night method, pilot profile, carry-forward hours and offline maps. The Duty Log link comes later</li>
           <li>Tap <strong>Sign in</strong> in the toolbar to use an account. The two are kept apart: nothing is moved or copied between them. Flights made without an account stay on this device, and are there again when you sign out and tap <strong>Try without account</strong></li>
           <li>On iPhone and iPad, flights entered in Safari don't appear in the Home Screen app. Install first, or make a <strong>Backup</strong> and restore it in the app</li>
         </ul>

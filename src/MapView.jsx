@@ -20,6 +20,7 @@ import { povTiles, flatTiles, fetchTiles } from "./povPrefetch";
 import * as packs from "./offlinePacks";
 import { packUsable } from "./offlinePacksCore";
 import { useExitAnim } from "./useExitAnim";
+import { Lockable, LockedLabel, usePaidPlan } from "./PaidPlan";
 
 // Logbook MAP view: where you flew in a month, a year or a range of dates. Leaflet draws the basemap; one canvas on top draws the routes,
 // airports, labels and the aircraft. The engine below (plain functions over one mutable object `E`) runs playback, the
@@ -752,16 +753,20 @@ function pick(E, x, y) {
 
 // ── component ───────────────────────────────────────────────────────────────
 
-export default function MapView({ data, year, monthIdx, theme, animate = true, onOpenSector, computeFlightTimes, onlineOnly }) {
+export default function MapView({ data, year, monthIdx, theme, animate = true, onOpenSector, computeFlightTimes, onlineOnly, guest }) {
+  const openPaid = usePaidPlan(); // a guest sees this month only: no other period, playback, export or airport list
   const isLight = theme === "light";
   const colors = MAP_COLORS[isLight ? "light" : "dark"];
   const acc = isLight ? "#0b8a78" : MINT;
-  const [scope, setScope] = useState(() => { const s = store.get("elb_map_scope", "month"); return SCOPES.includes(s) ? s : "month"; });
+  const [savedScope, setScope] = useState(() => { const s = store.get("elb_map_scope", "month"); return SCOPES.includes(s) ? s : "month"; });
+  const scope = guest ? "month" : savedScope;
+  const shownYear = guest ? new Date().getFullYear() : year, shownMonth = guest ? new Date().getMonth() : monthIdx;
   const [rangeFrom, setRangeFrom] = useState(""), [rangeTo, setRangeTo] = useState("");   // "" = the default: first flight to today
   const [exportOpen, setExportOpen] = useState(false);
   const [speed, setSpeed] = useState(() => { const s = Number(store.get("elb_map_speed", "1")); return s >= SPEED_MIN && s <= SPEED_MAX ? s : 1; });
   // "cruise" (Cinematic), "close" (Chase) or "pov" (Tail Cam): the last one picked, else Cinematic
-  const [followMode, setFollowMode] = useState(() => { const m = store.get("elb_map_follow", ""); return m === "close" || m === "cruise" || m === "pov" ? m : "cruise"; });
+  const [savedFollowMode, setFollowMode] = useState(() => { const m = store.get("elb_map_follow", ""); return m === "close" || m === "cruise" || m === "pov" ? m : "cruise"; });
+  const followMode = guest ? "cruise" : savedFollowMode;   // no tilted map behind a locked timeline
   const [follow, setFollow] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [mapLoading, setMapLoading] = useState(false);   // following: the first tiles are loading before take-off
@@ -777,7 +782,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   const earliest = useMemo(() => collectSectors(data, "0000-01-01", "9999-12-31", getCoords).sectors[0]?.date, [data]);
   const [from, to] = scope === "range"
     ? [rangeFrom || earliest || `${year}-01-01`, rangeTo || new Date().toLocaleDateString("en-CA")]
-    : periodRange(year, scope === "year" ? null : monthIdx);
+    : periodRange(shownYear, scope === "year" ? null : shownMonth);
 
   const { sectors, skipped, scene } = useMemo(() => {
     const { sectors, skipped } = collectSectors(data, from, to, getCoords);
@@ -882,7 +887,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
       tip.style.top = `${Math.max(8, e.containerPoint.y - 34)}px`;
     });
     map.on("mouseout", () => { tip.style.display = "none"; });
-    map.on("click", e => { const hit = pick(E, e.containerPoint.x, e.containerPoint.y); setSelected(hit ? { t: hit.t, k: hit.k } : null); });
+    map.on("click", e => { const hit = pick(E, e.containerPoint.x, e.containerPoint.y); if (guest) { if (hit) openPaid(); return; } setSelected(hit ? { t: hit.t, k: hit.k } : null); });
     const ro = new ResizeObserver(() => { map.invalidateSize(); limitZoom(); E.gl?.resize(); });
     ro.observe(mapEl.current);
     request(E);
@@ -977,14 +982,14 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
     return remainMs(sectors, speed, lenMax, cut >= sectors.length ? 0 : cut, intro, pov);
   };
   const dmy = iso => iso.split("-").reverse().join("/");
-  const period_ = scope === "range" ? `${dmy(from)} to ${dmy(to)}` : scope === "year" ? String(year) : `${MONTHS[monthIdx]} ${year}`;
+  const period_ = scope === "range" ? `${dmy(from)} to ${dmy(to)}` : scope === "year" ? String(shownYear) : `${MONTHS[shownMonth]} ${shownYear}`;
 
   return (
     <div className="mv" style={{ "--mv-acc": acc }}>
       <div className="mv-bar">
         <div className="elb-subtabs elb-subtabs-sm mv-seg" role="tablist" aria-label="Map period">
           {SCOPES.map(s => (
-            <button key={s} type="button" role="tab" className="elb-subtab" aria-selected={scope === s} onClick={() => changeScope(s)}>{s.toUpperCase()}</button>
+            <button key={s} type="button" role="tab" className="elb-subtab" aria-selected={scope === s} onClick={() => (guest && s !== "month" ? openPaid() : changeScope(s))}>{guest && s !== "month" ? <LockedLabel>{s.toUpperCase()}</LockedLabel> : s.toUpperCase()}</button>
           ))}
         </div>
         {rangeBar.mounted && (
@@ -999,6 +1004,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
         <div ref={glEl} className="mv-gl"><canvas ref={skyEl} className="mv-sky" /></div>
         <canvas ref={canvasEl} className="mv-canvas" />
         <div ref={tipEl} className="mv-tip" />
+        {guest && <div className="elb-mapmonth">{period_.toUpperCase()}</div>}
         {!sectors.length && (
           <div className="mv-empty elb-fade">
             <b>NO FLIGHTS</b>
@@ -1032,6 +1038,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
           </div>
         )}
       </div>
+      <Lockable locked={guest} className="cover">
       <MapTimeline
         sectors={sectors} cut={cut} playing={playing} speed={speed} follow={follow} followMode={followMode} scope={scope} avail={avail} getRemain={getRemain}
         onExport={() => setExportOpen(true)}
@@ -1041,6 +1048,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
         onFollow={() => { const on = !follow; setFollow(on); R.current.idleUntil = 0; request(R.current); }}
         onScrub={n => { const E = R.current; stopPlay(E); clearFlyers(E); setCut(E, n); }}
       />
+      </Lockable>
       <MapExportModal open={exportOpen} onClose={() => setExportOpen(false)} data={data} theme={theme} from={from} to={to} computeFlightTimes={computeFlightTimes} />
     </div>
   );

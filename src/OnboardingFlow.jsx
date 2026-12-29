@@ -101,7 +101,6 @@ const ScreenSignUp1 = memo(({ formData, updateFormData, passwordValidation, onSi
         <div className="onb-cbody">
           <div className="onb-slbl">NEW PILOT · STEP 1 OF 3</div>
           <div className="onb-stitle">CREATE YOUR ACCOUNT</div>
-          <div className="onb-ssub">Free forever, with no credit card needed.</div>
           {signupError && (
             <div className="elb-fade" style={{ background: 'color-mix(in srgb, var(--cb-danger) 10%, transparent)', border: '1px solid var(--cb-danger)', color: 'var(--cb-danger)', padding: '10px 12px', borderRadius: 4, fontSize: '11px', marginBottom: '14px' }}>
               {signupError}
@@ -246,6 +245,7 @@ const ScreenLanding = memo(({ goTo, onGuest }) => {
       <span className="onb-badge onb-badge-blue">MCAR 2016 Regulations 69 & 74</span>
       <span className="onb-badge onb-badge-green">OFFLINE-FIRST</span>
     </div>
+    <p className="onb-land-plan">Guest mode is free. A paid plan unlocks all.</p>
     <div className="onb-land-btns">
       <ChamferFrame className="onb-lbtn" onClick={() => goTo('login')}>
         <div className="onb-lbtn-icon"><LoginIcon size={36} /></div>
@@ -991,6 +991,19 @@ function OnboardingFlow({
       background: color-mix(in srgb, var(--cb-ok) 10%, transparent);
       border: 1px solid color-mix(in srgb, var(--cb-ok) 30%, transparent);
       color: var(--green);
+    }
+
+    .onb-land-plan {
+      margin: 0 0 14px;
+      padding: 6px 14px;
+      border-left: 2px solid var(--cb-accent);
+      border-radius: 4px;
+      background: color-mix(in srgb, var(--cb-accent) 10%, transparent);
+      font-family: var(--cb-font-body);
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--cb-ink);
+      text-align: left;
     }
 
     .onb-land-btns {

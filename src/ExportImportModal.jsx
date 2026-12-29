@@ -8,6 +8,7 @@ import DatePicker from "@brand/DatePicker";
 import { useEscClose } from "./useEscClose";
 import { useScrollLock } from "./useScrollLock";
 import { downloadBackup, markBackedUp } from "./backup";
+import { LockTag, usePaidPlan } from "./PaidPlan";
 
 const COLUMN_ORDER = [
   "date", "type", "markings", "captain", "cap", "pilotFlying",
@@ -34,7 +35,10 @@ function Seg({ options, value, onChange, big }) {
 }
 
 export default function ExportImportModal({ open, onClose, monthData, settings, user, onImport, computeFlightTimes, confirm }) {
-  const [tab, setTab] = useState("export");
+  const guest = !!user?.isGuest; // Backup and Restore only
+  const openPaid = usePaidPlan();
+  const firstTab = guest ? "backup" : "export";
+  const [tab, setTab] = useState(firstTab);
   const tabAnim = useTransitionAnim(tab, TAB_IDS, settings?.animStyle);
   const { mounted, closing } = useExitAnim(open);
   useScrollLock(mounted);
@@ -58,7 +62,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
       // Only reset date range if blank — preserve last-used values on reopen
       if (!dateFrom) setDateFrom(`${today.getFullYear()}-01-01`);
       if (!dateTo) setDateTo(today.toISOString().split("T")[0]);
-      setTab("export");
+      setTab(firstTab);
       setFile(null);
       setImportPreview(null);
       setImportStatus(null);
@@ -843,16 +847,20 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
 
         {/* ── TABS ── */}
         <nav className="eim-tabs">
-          {TABS.map(t => (
-            <button
-              key={t.id}
-              className={"eim-tab" + (tab === t.id ? " on" : "")}
-              onClick={() => setTab(t.id)}
-            >
-              <span className="eim-tab-label">{t.label}</span>
-              <span className="eim-tab-hint">{t.hint}</span>
-            </button>
-          ))}
+          {TABS.map(t => {
+            const locked = guest && t.id !== "backup";
+            return (
+              <button
+                key={t.id}
+                className={"eim-tab" + (tab === t.id ? " on" : "")}
+                onClick={() => (locked ? openPaid() : setTab(t.id))}
+              >
+                <span className={"eim-tab-label" + (locked ? " elb-off" : "")}>{t.label}</span>
+                <span className={"eim-tab-hint" + (locked ? " elb-off" : "")}>{t.hint}</span>
+                {locked && <LockTag />}
+              </button>
+            );
+          })}
         </nav>
 
         {/* ── BODY ── */}

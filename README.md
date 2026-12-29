@@ -1,10 +1,9 @@
 # ClaudeBorne eLogbook
 
-A free, web-based pilot logbook for commercial airline pilots. Log flights, auto-calculate day/night hours, track regulatory limits and recency, and sync your logbook across devices — no subscription, no credit card.
+A web-based pilot logbook for commercial airline pilots. Log flights, auto-calculate day/night hours, track regulatory limits and recency, and sync your logbook across devices. Guest mode is free; a paid yearly plan for the full app is coming.
 
 [![Live App](https://img.shields.io/badge/live%20app-claudeborne.my-2dd4bf?style=flat-square)](https://www.claudeborne.my/)
 [![PWA](https://img.shields.io/badge/installable-PWA-38bdf8?style=flat-square)](#sync--offline)
-[![Cost](https://img.shields.io/badge/cost-free%2C%20no%20subscription-22c55e?style=flat-square)](#)
 
 **Current version:** v4.9  
 **Live app:** [claudeborne.my](https://www.claudeborne.my/)
@@ -17,7 +16,7 @@ A free, web-based pilot logbook for commercial airline pilots. Log flights, auto
 
 Paper logbooks don't add up your hours for you. Spreadsheets don't know where the sun was over the Andaman Sea at 0200 UTC. And most digital logbook apps want a monthly fee to track numbers you're already required to track.
 
-ClaudeBorne exists because manually splitting day/night hours and cross-checking rolling FTL limits by hand is exactly the kind of work a computer should be doing instead of a pilot at the end of a duty day. Enter STD/STA, pick a capacity, and the app works out the rest — day/night split, running totals, recency, and regulatory limit tracking — for free, forever.
+ClaudeBorne exists because manually splitting day/night hours and cross-checking rolling FTL limits by hand is exactly the kind of work a computer should be doing instead of a pilot at the end of a duty day. Enter STD/STA, pick a capacity, and the app works out the rest — day/night split, running totals, recency, and regulatory limit tracking.
 
 ### How it compares
 
@@ -28,7 +27,7 @@ ClaudeBorne exists because manually splitting day/night hours and cross-checking
 | Works offline | ✅ | ✅ | ✅ |
 | Syncs across devices | ❌ | ⚠️ manual file sharing | ✅ one-tap cloud sync |
 | Installs like a native app | ❌ | ❌ | ✅ PWA |
-| Cost | Cost of the book | Free–paid | Free, no subscription |
+| Cost | Cost of the book | Free–paid | Free guest mode, paid plan coming |
 
 ---
 
@@ -39,7 +38,7 @@ ClaudeBorne exists because manually splitting day/night hours and cross-checking
 3. Enter your carry-forward hours (optional, if you're moving from another logbook)
 4. Start logging flights — day/night hours and totals calculate themselves
 
-No credit card, no trial period, no install required (though you can install it as an app — see [Sync & Offline](#sync--offline)).
+No install required (though you can install it as an app — see [Sync & Offline](#sync--offline)).
 
 ---
 
