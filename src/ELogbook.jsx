@@ -6,6 +6,7 @@ import OfflineMapNotice from "./OfflineMapNotice";
 import { useMapUpdate } from "./useMapUpdate";
 import SettingsModal, { DEFAULT_SETTINGS, ACCENT_MIGRATION } from "./SettingsModal";
 import ExportImportModal from "./ExportImportModal";
+import { backedUpCount, countFlights, downloadBackup, guestReminder, isIosBrowser } from "./backup";
 import SearchModal from "./SearchModal";
 import HowToGuideModal from "./HowToGuideModal";
 import DrawnLoader from "@brand/DrawnLoader";
@@ -54,6 +55,13 @@ const APP_VERSION = currentVersion(CHANGELOG);
 
 let guestBannerClosed = false; // closed for this visit only: the reminder returns the next time the app opens
 
+const GUEST_REMINDERS = {
+  device: "Your flights are saved to this device only.",
+  backup: "Online Sync features coming soon. Back up now to keep your flights secure.",
+  install: "Add this app to your Home Screen before you start. Your browser may delete your flights to free up space, or if the app is left unused. Tap Share, then Add to Home Screen.",
+  move: "Your browser may delete your flights to free up space, or if the app is left unused. Back up first, add the app to your Home Screen, then restore the file there.",
+};
+
 const dlNorm = (s) => (s || "").trim().toUpperCase();
 
 // Extracts just the "HH:MM" portion from a "DD Mon YYYY · HH:MM" display string.
@@ -99,7 +107,14 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
   const mapUpdate = useMapUpdate() && !isGuest;   // a newer offline map is on offer: dot on the Settings button
   const [signInPrompt, setSignInPrompt] = useState(false); // a guest tapped Sync
   const [bannerOpen, setBannerOpen] = useState(!guestBannerClosed);
-  const bannerExit = useExitAnim(isGuest && bannerOpen);
+  const reminder = isGuest ? guestReminder(countFlights(data), backedUpCount(), isIosBrowser()) : "device";
+  const bannerExit = useExitAnim(isGuest && dataLoaded && bannerOpen, reminder); // not before loading: an empty logbook would pick the wrong message
+  const bannerHasButton = bannerExit.payload === "backup" || bannerExit.payload === "move";
+  const closeBanner = () => { guestBannerClosed = true; setBannerOpen(false); };
+  const backUpFromBanner = () => {
+    downloadBackup(user.uid);
+    if (reminder === "backup") closeBanner(); // on iPhone and iPad the message stays: there are steps left to follow
+  };
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsInitialTab, setSettingsInitialTab] = useState(null); // null → SettingsModal defaults to "profile"
   const [previewSettings, setPreviewSettings] = useState(null); // live preview while settings modal is open
@@ -1521,6 +1536,9 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
         .elb-guestban-in { display: flex; align-items: center; gap: 14px; margin: 14px 24px 0; padding: 11px 14px; border-radius: 4px; border-left: 2px solid var(--cb-warn); background: color-mix(in srgb, var(--cb-warn) 10%, var(--cb-surface-1)); color: var(--cb-ink); }
         .elb-guestban-in p { margin: 0; flex: 1; text-align: left; font-family: var(--cb-font-body); font-size: 13px; line-height: 1.5; }
         .elb-guestban-in button { background: none; border: 0; padding: 0 4px; color: var(--cb-ink-2); font-size: 18px; line-height: 1; cursor: pointer; }
+        .elb-guestban-in.has-action { flex-wrap: wrap; align-items: flex-start; row-gap: 10px; }
+        .elb-guestban-act { flex-basis: 100%; display: flex; justify-content: flex-end; }
+        .elb-guestban-in .elb-guestban-act button { background: var(--cb-surface-2); border: 1px solid var(--cb-line-2); border-radius: 4px; padding: 8px 14px; color: var(--cb-ink); font-family: var(--cb-font-mono); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
         @keyframes fadeIn    { from { opacity: 0;                } to { opacity: 1;                } }
         @keyframes blink     { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
         @keyframes elb-mig-stripe { to { background-position: 28px 0; } }
@@ -1916,9 +1934,15 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
       {bannerExit.mounted && (
         <div className={"elb-guestban" + closingCls(bannerExit)}>
           <div>
-            <div className="elb-guestban-in elb-anim-rise" role="note">
-              <p>Your flights are saved to this device only.</p>
-              <button type="button" aria-label="Dismiss" onClick={() => { guestBannerClosed = true; setBannerOpen(false); }}>×</button>
+            {/* keyed so a change of message rises in again */}
+            <div key={bannerExit.payload} className={"elb-guestban-in elb-anim-rise" + (bannerHasButton ? " has-action" : "")} role="note">
+              <p>{GUEST_REMINDERS[bannerExit.payload]}</p>
+              <button type="button" aria-label="Dismiss" onClick={closeBanner}>×</button>
+              {bannerHasButton && (
+                <div className="elb-guestban-act">
+                  <button type="button" onClick={backUpFromBanner} style={{ boxShadow: "var(--elb-key)" }}>Back up</button>
+                </div>
+              )}
             </div>
           </div>
         </div>

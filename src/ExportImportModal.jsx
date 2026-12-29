@@ -7,6 +7,7 @@ import { useExitAnim } from "./useExitAnim";
 import DatePicker from "@brand/DatePicker";
 import { useEscClose } from "./useEscClose";
 import { useScrollLock } from "./useScrollLock";
+import { downloadBackup, markBackedUp } from "./backup";
 
 const COLUMN_ORDER = [
   "date", "type", "markings", "captain", "cap", "pilotFlying",
@@ -69,19 +70,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
 
   // ── Full app backup (raw localStorage data + settings) — separate from the
   // XLSX flight export above, which is for filing/sharing, not disaster recovery.
-  const handleBackupDownload = () => {
-    const backup = {
-      data: JSON.parse(localStorage.getItem(`elb_data_${user.uid}`) || "null"),
-      settings: JSON.parse(localStorage.getItem(`elb_settings_${user.uid}`) || "null"),
-    };
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `elogbook-backup-${new Date().toISOString().split("T")[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const handleBackupDownload = () => downloadBackup(user.uid);
 
   const handleBackupRestore = async (e) => {
     const f = e.target.files?.[0];
@@ -94,6 +83,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
       if (!backup.data) throw new Error("This file has no logbook data.");
       localStorage.setItem(`elb_data_${user.uid}`, JSON.stringify(backup.data));
       if (backup.settings) localStorage.setItem(`elb_settings_${user.uid}`, JSON.stringify(backup.settings));
+      markBackedUp(user.uid, backup.data); // these flights are already in a file
       setBackupStatus({ success: true });
       setTimeout(() => window.location.reload(), 1200);
     } catch (err) {
