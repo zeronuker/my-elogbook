@@ -37,7 +37,7 @@ function submitToGoogleForm({ type, subject, message, version, email }) {
   body.append(GF_FIELDS.message, message);
   body.append(GF_FIELDS.version, version);
   body.append(GF_FIELDS.email,   email || "not signed in");
-  fetch(GF_URL, { method: "POST", mode: "no-cors", body }).catch(() => {});
+  return fetch(GF_URL, { method: "POST", mode: "no-cors", body }); // rejects only when it could not be sent at all
 }
 
 const css = `
@@ -256,25 +256,32 @@ export default function FeedbackModal({ open, onClose, type: initialType = "bug"
         ? `${description.trim()}\n\nSteps to reproduce:\n${steps.trim()}`
         : description.trim();
 
-      // Primary write → Firestore
-      await addDoc(collection(db, "feedback"), {
-        type,
-        description: description.trim(),
-        steps: steps.trim() || null,
-        uid: user?.uid || null,
-        email: user?.email || null,
-        version: APP_VERSION,
-        timestamp: serverTimestamp(),
-      });
-
-      // Secondary write → Google Form (fire-and-forget, no-cors)
-      submitToGoogleForm({
+      const form = {
         type:    typeLabel,
         subject: `${typeLabel} ${APP_VERSION}`,
         message: fullMessage,
         version: APP_VERSION,
         email:   user?.email || "",
-      });
+      };
+
+      if (user?.isGuest) {
+        // The database only accepts signed-in users, so the Google Form is a guest's one route: wait for it.
+        await submitToGoogleForm(form);
+      } else {
+        // Primary write → Firestore
+        await addDoc(collection(db, "feedback"), {
+          type,
+          description: description.trim(),
+          steps: steps.trim() || null,
+          uid: user?.uid || null,
+          email: user?.email || null,
+          version: APP_VERSION,
+          timestamp: serverTimestamp(),
+        });
+
+        // Secondary write → Google Form (fire-and-forget, no-cors)
+        submitToGoogleForm(form).catch(() => {});
+      }
 
       setLastFeedbackAt();
       setSubmitted(true);

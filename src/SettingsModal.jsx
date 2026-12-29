@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import GoogleSignInButton from "./GoogleSignInButton";
 import { CHANGELOG } from "./changelog";
 import Changelog, { currentVersion } from "@brand/Changelog";
-import SettingsWindow, { SettingsSection, SettingsRow, Seg, Switch, Reveal } from "@brand/SettingsWindow";
+import SettingsWindow, { SettingsSection, SettingsRow, SettingsNote, Seg, Switch, Reveal } from "@brand/SettingsWindow";
 import { useExitAnim } from "./useExitAnim";
 import Select from "@brand/Select";
 import AccentSwatches from "@brand/AccentSwatches";
@@ -140,14 +140,16 @@ const SAVE_DELAY_MS = 500;
 // ════════════════════════════════════════════════════════════════════
 //  Main component
 // ════════════════════════════════════════════════════════════════════
-export default function SettingsModal({ open, onClose, settings, onSave, onPreview, userEmail, onDeleteAccount, onReauthAndDelete, onReauthAndDeleteGoogle, onReauthAndDeleteGooglePopup, userProvider, onFeedback, onGuide, needRefresh, updateServiceWorker, checkForUpdate, checkingUpdate, updateChecked, currentBuildVersion, autoUpdateDisabled, setAutoUpdateDisabled, initialTab, dutyLogStatus }) {
+export default function SettingsModal({ open, onClose, settings, onSave, onPreview, userEmail, onDeleteAccount, onReauthAndDelete, onReauthAndDeleteGoogle, onReauthAndDeleteGooglePopup, userProvider, onSignIn, onFeedback, onGuide, needRefresh, updateServiceWorker, checkForUpdate, checkingUpdate, updateChecked, currentBuildVersion, autoUpdateDisabled, setAutoUpdateDisabled, initialTab, dutyLogStatus }) {
   const startTab = OLD_TAB_IDS[initialTab] || initialTab || "profile";
   const [tab, setTab]               = useState(startTab);
   const [draft, setDraft]           = useState(settings || DEFAULT_SETTINGS);
   const [savedFlash, setSavedFlash] = useState(false);
   const [footState, setFootState]   = useState(null); // null | "ask" | "done" (RESTORE DEFAULTS)
   const { mounted, closing } = useExitAnim(open);
-  const mapUpdate = useMapUpdate();   // a newer offline map is on offer: dot on its tab
+  // `onSignIn` is only given to a guest: no account section, no Duty Log link, no offline maps.
+  const guest = !!onSignIn;
+  const mapUpdate = useMapUpdate() && !guest;   // a newer offline map is on offer: dot on its tab
   useScrollLock(mounted);
   const dirty = useRef(false);
   const draftRef = useRef(draft);
@@ -255,10 +257,12 @@ export default function SettingsModal({ open, onClose, settings, onSave, onPrevi
       <style>{settingsCss}</style>
       <SettingsWindow appName="eLogbook" version={currentVersion(CHANGELOG)} tabs={tabs} active={tab}
         onTab={changeTab} onClose={close} closing={closing} anim={anim} footer={footer} zIndex={2090}>
-        {tab === "profile"    && <ProfileTab    d={draft} upd={upd} userEmail={userEmail} onDeleteAccount={onDeleteAccount} onReauthAndDelete={onReauthAndDelete} onReauthAndDeleteGoogle={onReauthAndDeleteGoogle} onReauthAndDeleteGooglePopup={onReauthAndDeleteGooglePopup} userProvider={userProvider} />}
+        {tab === "profile"    && <ProfileTab    d={draft} upd={upd} userEmail={userEmail} onDeleteAccount={onDeleteAccount} onReauthAndDelete={onReauthAndDelete} onReauthAndDeleteGoogle={onReauthAndDeleteGoogle} onReauthAndDeleteGooglePopup={onReauthAndDeleteGooglePopup} userProvider={userProvider} onSignIn={onSignIn} />}
         {tab === "appearance" && <AppearanceTab d={draft} upd={upd} />}
-        {tab === "logbook"    && <LogbookTab    d={draft} upd={upd} dutyLogStatus={dutyLogStatus} />}
-        {tab === "maps"       && <OfflineMapsTab />}
+        {tab === "logbook"    && <LogbookTab    d={draft} upd={upd} dutyLogStatus={dutyLogStatus} guest={guest} />}
+        {tab === "maps"       && (guest
+          ? <><SettingsNote>Sign in to use offline maps.</SettingsNote><fieldset className="sm-locked" disabled><OfflineMapsTab locked /></fieldset></>
+          : <OfflineMapsTab />)}
         {tab === "about"      && <AboutTab onFeedback={onFeedback} onGuide={onGuide} needRefresh={needRefresh} updateServiceWorker={updateServiceWorker} checkForUpdate={checkForUpdate} checkingUpdate={checkingUpdate} updateChecked={updateChecked} currentBuildVersion={currentBuildVersion} autoUpdateDisabled={autoUpdateDisabled} setAutoUpdateDisabled={setAutoUpdateDisabled} />}
       </SettingsWindow>
     </>
@@ -268,7 +272,7 @@ export default function SettingsModal({ open, onClose, settings, onSave, onPrevi
 // ════════════════════════════════════════════════════════════════════
 //  PROFILE TAB
 // ════════════════════════════════════════════════════════════════════
-function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onReauthAndDeleteGoogle, onReauthAndDeleteGooglePopup, userProvider }) {
+function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onReauthAndDeleteGoogle, onReauthAndDeleteGooglePopup, userProvider, onSignIn }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError]     = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -279,6 +283,13 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
 
   return (
     <>
+      {onSignIn && (
+        <SettingsSection title="Account">
+          <SettingsRow label="Not signed in" hint="Your logbook is saved on this device only." wide>
+            <button type="button" className="cbs-btn primary" onClick={onSignIn}>Sign in →</button>
+          </SettingsRow>
+        </SettingsSection>
+      )}
       <SettingsSection title="Pilot">
         <SettingsRow label="Full name" wide>
           <TextInput value={d.fullName || ""} onChange={(v) => upd({ fullName: v })} placeholder="Your full name" />
@@ -289,9 +300,11 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
         <SettingsRow label="Staff ID" wide>
           <TextInput value={d.staffId || ""} onChange={(v) => upd({ staffId: v })} placeholder="e.g. AK-12345" />
         </SettingsRow>
-        <SettingsRow label="Email address" hint="Tied to your account, so you can't change it here." wide>
-          <TextInput value={userEmail || ""} readOnly />
-        </SettingsRow>
+        {!onSignIn && (
+          <SettingsRow label="Email address" hint="Tied to your account, so you can't change it here." wide>
+            <TextInput value={userEmail || ""} readOnly />
+          </SettingsRow>
+        )}
       </SettingsSection>
 
       <SettingsSection title="Licence">
@@ -321,7 +334,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
       </SettingsSection>
 
       {/* ── DELETE ACCOUNT ── */}
-      <SettingsSection title="Account">
+      {!onSignIn && <SettingsSection title="Account">
         <SettingsRow full>
           <div style={{ width: "100%" }}>
       {!confirmDelete ? (
@@ -480,7 +493,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
       )}
           </div>
         </SettingsRow>
-      </SettingsSection>
+      </SettingsSection>}
     </>
   );
 }
@@ -564,7 +577,7 @@ function AppearanceTab({ d, upd }) {
 // ════════════════════════════════════════════════════════════════════
 //  LOGBOOK TAB
 // ════════════════════════════════════════════════════════════════════
-function LogbookTab({ d, upd, dutyLogStatus }) {
+function LogbookTab({ d, upd, dutyLogStatus, guest }) {
   const rows = d.carryForward || [CF_EMPTY()];
   const dlStatus = dutyLogStatus || { state: "idle" };
   const dlStatusText = {
@@ -713,6 +726,8 @@ function LogbookTab({ d, upd, dutyLogStatus }) {
       </SettingsSection>
 
       <SettingsSection title="Duty log link">
+        {guest && <SettingsNote>Sign in to use Duty Log link.</SettingsNote>}
+        <fieldset className={guest ? "sm-locked" : "sm-plain"} disabled={guest}>
         <SettingsRow label="Sync code" hint="From the Pilot Utility Suite (SuperApp)" wide>
           <div style={{ display: "flex", flexDirection: "column", width: "100%", gap: 6 }}>
             <TextInput value={d.dutyLogSyncCode || ""} onChange={(v) => upd({ dutyLogSyncCode: v.trim().toUpperCase() })} placeholder="e.g. 7K2Q-9XPL-4M1V" />
@@ -729,6 +744,7 @@ function LogbookTab({ d, upd, dutyLogStatus }) {
             )}
           </div>
         </SettingsRow>
+        </fieldset>
       </SettingsSection>
     </>
   );
@@ -896,6 +912,10 @@ const settingsCss = `
   .sm-cf-add:hover { border-color: var(--cb-accent); color: var(--cb-accent); }
   .sm-cf-add-danger { color: color-mix(in srgb, var(--cb-danger) 70%, transparent); border-color: color-mix(in srgb, var(--cb-danger) 30%, transparent); }
   .sm-cf-add-danger:hover { border-color: var(--cb-danger); color: var(--cb-danger); }
+
+  /* ── Guest mode: a fieldset switches every control inside it off at once ── */
+  .sm-plain, .sm-locked { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .sm-locked { opacity: 0.45; pointer-events: none; }
 
   /* ── Delete account section ─────────────────────────────────────── */
   .sm-delete-trigger {

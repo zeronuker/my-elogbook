@@ -77,6 +77,7 @@ function LandingMockup() {
       <div style={{ maxWidth: 240, margin: "0 auto" }}>
         <MockBtn label="SIGN UP" primary />
         <MockBtn label="LOG IN" />
+        <MockBtn label="TRY WITHOUT ACCOUNT" />
         <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 0" }}>
           <div style={{ flex: 1, height: 1, background: BDR }} />
           <span style={{ fontSize: 9, color: DIM, letterSpacing: "0.08em", fontFamily: F }}>OR</span>
@@ -751,7 +752,7 @@ const SECTIONS = [
     id: 1, title: "Getting started",
     Content: () => (
       <div className="htg-content">
-        <p>ClaudeBorne eLogBook needs an account so your logbook is backed up to the cloud. Sign up with your email, or use Google to get going faster.</p>
+        <p>You can use ClaudeBorne eLogBook with or without an account. An account backs your logbook up to the cloud. Sign up with your email, or use Google to get going faster.</p>
         <LandingMockup />
         <h4>Creating an account</h4>
         <ul>
@@ -772,6 +773,14 @@ const SECTIONS = [
           <li>Your exported logbook and the app header show these details</li>
         </ul>
         <PilotProfileMockup />
+        <h4>Using it without an account</h4>
+        <ul>
+          <li>Tap <strong>Try without account</strong> on the landing page</li>
+          <li>Your flights are saved <strong>on this device only</strong>. There is no cloud copy, so use <strong>Export / Import → Backup</strong> now and then</li>
+          <li>Cloud sync, the Duty Log link and offline maps need an account. The online map and everything else work as usual</li>
+          <li>Tap <strong>Sign in</strong> in the toolbar when you are ready. Flights made without an account move into an empty account. If the account already has flights, you choose which to keep</li>
+          <li>On iPhone and iPad, flights entered in Safari don't appear in the Home Screen app. Install first, or sign in to move them</li>
+        </ul>
       </div>
     ),
   },

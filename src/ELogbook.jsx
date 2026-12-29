@@ -27,6 +27,7 @@ import {
 } from "./logbookConstants";
 import { SyncChip, TabLogbookIcon, TabSummaryIcon, TabLimitsIcon } from "./ELogbookIcons";
 import { makeThemeCss, accentId } from "./theme";
+import { sanitizeForFirestore } from "./guestData";
 import { useTransitionAnim } from "./useTransitionAnim";
 import { useExitAnim } from "./useExitAnim";
 import { useEscClose } from "./useEscClose";
@@ -52,6 +53,8 @@ import LimitsRecencyTab from "./LimitsRecencyTab";
 // changelog entry, so it can never drift out of sync with the changelog.
 const APP_VERSION = currentVersion(CHANGELOG);
 
+let guestBannerClosed = false; // closed for this visit only: the reminder returns the next time the app opens
+
 const dlNorm = (s) => (s || "").trim().toUpperCase();
 
 // Extracts just the "HH:MM" portion from a "DD Mon YYYY · HH:MM" display string.
@@ -59,7 +62,9 @@ const timeOnly = (full) => (full ? full.split(" · ").pop() : "—");
 
 // ─── Main component ────────────────────────────────────────────────────────────
 
-export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauthAndDelete, onReauthAndDeleteGoogle, onReauthAndDeleteGooglePopup, userProvider, update, updateReady }) {
+export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount, onReauthAndDelete, onReauthAndDeleteGoogle, onReauthAndDeleteGooglePopup, userProvider, update, updateReady }) {
+  // Without an account: everything stays on this device. No cloud, no Duty Log link, no offline maps.
+  const isGuest = !!user?.isGuest;
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [data, setData] = useState(initialData);
@@ -91,7 +96,10 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   const [migrating, setMigrating] = useState(false); // true while pulling existing data from Firestore on first load
   const [migStep, setMigStep] = useState(0); // 0 profile, 1 logbook download, 2 saving locally, 3 done
   const [migYears, setMigYears] = useState(0); // year docs found in the cloud
-  const mapUpdate = useMapUpdate();   // a newer offline map is on offer: dot on the Settings button
+  const mapUpdate = useMapUpdate() && !isGuest;   // a newer offline map is on offer: dot on the Settings button
+  const [signInPrompt, setSignInPrompt] = useState(false); // a guest tapped Sync
+  const [bannerOpen, setBannerOpen] = useState(!guestBannerClosed);
+  const bannerExit = useExitAnim(isGuest && bannerOpen);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsInitialTab, setSettingsInitialTab] = useState(null); // null → SettingsModal defaults to "profile"
   const [previewSettings, setPreviewSettings] = useState(null); // live preview while settings modal is open
@@ -131,7 +139,8 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   const confirmExit = useExitAnim(!!confirmDialog, confirmDialog);
   const syncConflictExit = useExitAnim(!!syncConflict, syncConflict);
   const migratingExit = useExitAnim(migrating);
-  useScrollLock(popupExit.mounted || saveErrorExit.mounted || confirmExit.mounted || syncConflictExit.mounted || migratingExit.mounted);
+  const signInExit = useExitAnim(signInPrompt);
+  useScrollLock(popupExit.mounted || saveErrorExit.mounted || confirmExit.mounted || syncConflictExit.mounted || migratingExit.mounted || signInExit.mounted);
 
   // Show a branded confirm dialog; returns Promise<boolean>
   const showConfirm = (title, body) => new Promise(resolve => {
@@ -153,6 +162,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   useEscClose(saveStatus === "error", () => { setSaveStatus("idle"); setSaveError(""); });
   useEscClose(!!confirmDialog, handleConfirmNo);
   useEscClose(!!syncConflict, null);
+  useEscClose(signInPrompt, () => setSignInPrompt(false));
 
   // ── Data loading — triggered by user prop from App.jsx ──
   // useEffect on user prop replaces onAuthStateChanged listener — App.jsx owns auth state.
@@ -161,7 +171,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     if (user) {
       if (!dataLoadedRef.current) {
         loadData(user.uid);
-        loadProfile(user.uid);
+        if (!isGuest) loadProfile(user.uid);
       }
     } else {
       dataLoadedRef.current = false;
@@ -347,8 +357,8 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
       try { parsed = localRaw ? JSON.parse(localRaw) : null; }
       catch (e) { console.error("Saved logbook copy is damaged — loading from cloud:", e); }
 
-      if (parsed && typeof parsed === "object") {
-        // Local data exists — use it directly (instant, no network)
+      if ((parsed && typeof parsed === "object") || isGuest) {
+        // Local data exists — use it directly (instant, no network). A guest has nothing else, saved logbook or not.
         let parsedSettings = null;
         try { parsedSettings = localSettings ? JSON.parse(localSettings) : null; }
         catch { /* damaged settings — the profile/cloud load fills them in */ }
@@ -356,6 +366,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         goQuiet();
         dataLoadedRef.current = true;
         setDataLoaded(true);
+        if (isGuest) return;
 
         // Restore last sync display timestamp so toolbar shows it even offline
         const storedSyncDisplay = localStorage.getItem(lsSyncDisplayKey(uid));
@@ -467,7 +478,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     const goOnline = () => {
       setIsOnline(true);
       // Run cloud check when connection is restored — conflict modal opens if cloud is ahead
-      if (user?.uid) checkCloudSync(user.uid);
+      if (user?.uid && !isGuest) checkCloudSync(user.uid);
       fetchDutyLog();
     };
     const goOffline = () => setIsOnline(false);
@@ -482,7 +493,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   // ── Cloud check on app resume (tab/PWA comes back to foreground) ──
   useEffect(() => {
     const handleVisibility = () => {
-      if (document.visibilityState === "visible" && user?.uid && navigator.onLine) {
+      if (document.visibilityState === "visible" && user?.uid && !isGuest && navigator.onLine) {
         checkCloudSync(user.uid);
         fetchDutyLog();
       }
@@ -614,7 +625,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   // ── Duty Log link — reusable fetch, called on mount/code-change, refocus, and reconnect ──
   const fetchDutyLog = () => {
     const code = settingsRef.current.dutyLogSyncCode;
-    if (!code || !DUTY_LOG_CODE_RE.test(code)) return false; // idle/invalid reset is handled by the effect below
+    if (isGuest || !code || !DUTY_LOG_CODE_RE.test(code)) return false; // idle/invalid reset is handled by the effect below
     if (dutyLogFetchingRef.current) return false; // refocus/reconnect firing close together — avoid duplicate requests
     dutyLogFetchingRef.current = true;
     setDutyLogStatus({ state: "loading" });
@@ -659,7 +670,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
 
   useEffect(() => {
     if (!dataLoaded) return; // settings still at defaults pre-load — don't treat that as the user clearing their code
-    const code = settings.dutyLogSyncCode;
+    const code = isGuest ? "" : settings.dutyLogSyncCode; // a code saved on a guest's device is kept, not used
     if (!code) {
       setDutyLogEntries([]);
       if (user?.uid) localStorage.removeItem(lsDutyLogDataKey(user.uid));
@@ -757,6 +768,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
   // 2. If Firestore is newer → show conflict modal (user chooses Keep Local or Keep Cloud).
   // 3. If no conflict → PUSH local data to Firestore.
   const syncData = async () => {
+    if (isGuest) { setSignInPrompt(true); return; }
     if (!user || syncStatus === "syncing" || !isOnline) return;
     setSyncStatus("syncing");
     if (settings.dutyLogSyncCode && fetchDutyLog()) setSyncBoth(true); // piggyback Duty Log refresh on manual sync taps; the chip shows both as one job
@@ -897,22 +909,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     setTimeout(() => setSyncStatus("idle"), 3000);
   };
 
-  // ── Save data to Firestore ──
-  // Strip NaN, Infinity, and undefined — Firestore rejects all three
-  const sanitizeForFirestore = (val) => {
-    if (Array.isArray(val)) return val.map(sanitizeForFirestore);
-    if (val !== null && typeof val === "object") {
-      const out = {};
-      for (const [k, v] of Object.entries(val)) {
-        if (v === undefined) continue;
-        out[k] = sanitizeForFirestore(v);
-      }
-      return out;
-    }
-    if (typeof val === "number" && !isFinite(val)) return 0; // NaN / Infinity → 0
-    return val;
-  };
-
+  // ── Save data ──
   const saveData = (dataOverride) => {
     if (!user) return true;
     // Never save before loadData has completed — prevents overwriting real data with initialData() empty rows
@@ -1276,7 +1273,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
 
   // ── Header sync chip — ONE chip, driven only by what is really happening (see SyncChip in ELogbookIcons.jsx) ──
   // Each job is idle | busy | ok (the short window the app holds a result) | bad.
-  const dutyOn = isOnline && !!settings.dutyLogSyncCode;
+  const dutyOn = !isGuest && isOnline && !!settings.dutyLogSyncCode;
   const dutyBadStates = ["invalid", "not-found", "error"];
   const saveSt = saveStatus === "saving" ? "busy" : saveStatus === "error" ? "bad" : saveStatus === "saved" ? "ok" : "idle";
   const cloudSt = syncStatus === "syncing" ? "busy" : syncStatus === "error" ? "bad" : syncStatus === "synced" ? "ok" : "idle";
@@ -1310,7 +1307,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         : !isOnline ? { color: GREY, text: "Offline" }
         : lastSyncTime ? { color: "var(--cb-ok)", text: `Synced ${lastSyncTime}` }
         : { color: GREY, text: "Not synced yet" }) },
-    ...(settings.dutyLogSyncCode ? [{ name: "DUTY LOG",
+    ...(!isGuest && settings.dutyLogSyncCode ? [{ name: "DUTY LOG",
       ...(!isOnline ? { color: GREY, text: "Offline" }
         : dutyLogStatus.state === "invalid" ? { color: "var(--cb-danger)", text: "Invalid code" }
         : dutyLogStatus.state === "not-found" ? { color: "var(--cb-danger)", text: "No backup found" }
@@ -1320,9 +1317,11 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         : { color: GREY, text: "Not checked yet" }) }] : []),
   ];
 
+  if (isGuest) chipLines.splice(1); // no cloud and no Duty Log: the card shows the device line only
+
   // Shared between the phone-only chip row and the desktop/tablet period row, so there's one source of truth for both.
   const syncChipsGroup = (
-    <SyncChip job={chipJob} rest={{ pending: unsynced, time: timeOnly(lastSyncTime) }} lines={chipLines} onRetry={retryChipJob} />
+    <SyncChip job={chipJob} rest={{ pending: unsynced, time: timeOnly(lastSyncTime) }} lines={chipLines} onRetry={retryChipJob} local={isGuest} />
   );
 
   // Month/year selects — shared between the desktop period row and the phone
@@ -1381,14 +1380,15 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
       {/* SYNC button */}
       <button
         onClick={syncData}
-        disabled={syncStatus === "syncing" || !isOnline}
-        title={!isOnline ? "Offline. Connect to sync." : syncStatus === "syncing" ? "Syncing…" : "Sync to cloud"}
+        disabled={!isGuest && (syncStatus === "syncing" || !isOnline)}
+        title={isGuest ? "Sync needs an account" : !isOnline ? "Offline. Connect to sync." : syncStatus === "syncing" ? "Syncing…" : "Sync to cloud"}
         style={{
           ...iconBtnStyle,
           color: !isOnline ? "var(--cb-ink-dim)" : syncStatus === "synced" ? "var(--cb-ok)" : syncStatus === "error" ? "var(--cb-danger)" : syncStatus === "syncing" ? "var(--cb-warn)" : "var(--cb-accent)",
           borderColor: !isOnline ? "var(--cb-line-2)" : syncStatus === "synced" ? "var(--cb-ok)" : syncStatus === "error" ? "var(--cb-danger)" : syncStatus === "syncing" ? "var(--cb-warn)" : "var(--cb-line-2)",
           opacity: (syncStatus === "syncing" || !isOnline) ? 0.4 : 1,
           cursor: (syncStatus === "syncing" || !isOnline) ? "not-allowed" : "pointer",
+          ...(isGuest && { color: "var(--cb-ink-dim)", borderColor: "var(--cb-line-2)", opacity: 0.45, cursor: "pointer" }),
         }}
       >
         <svg
@@ -1442,7 +1442,12 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
           }} />
         )}
       </button>
-      {/* Sign Out */}
+      {/* Sign Out — a guest gets Sign in instead */}
+      {isGuest ? (
+        <button onClick={onSignIn} style={{ ...iconBtnStyle, padding: "5px 10px", fontFamily: "inherit", fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", whiteSpace: "nowrap" }}>
+          SIGN IN
+        </button>
+      ) : (
       <button
         onClick={onLogout}
         title="Sign out"
@@ -1458,6 +1463,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
           <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
         </svg>
       </button>
+      )}
     </>
   );
 
@@ -1479,6 +1485,13 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
     }}>
       <style>{`
         .elb-dlgbtn { transition: color 0.15s, background-color 0.15s, border-color 0.15s; }
+        @media (max-width: 340px) { .elb-topbar-usertext[data-guest] { display: none !important; } } /* no room for "GUEST" beside the banner; the G avatar says it */
+        .elb-guestban { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--elb-dur, 260ms) var(--cb-ease-in), opacity var(--elb-dur, 260ms) var(--cb-ease-in); }
+        .elb-guestban > div { overflow: hidden; min-height: 0; }
+        .elb-guestban.elb-closing { grid-template-rows: 0fr; opacity: 0; }
+        .elb-guestban-in { display: flex; align-items: center; gap: 14px; margin: 14px 24px 0; padding: 11px 14px; border-radius: 4px; border-left: 2px solid var(--cb-warn); background: color-mix(in srgb, var(--cb-warn) 10%, var(--cb-surface-1)); color: var(--cb-ink); }
+        .elb-guestban-in p { margin: 0; flex: 1; text-align: left; font-family: var(--cb-font-body); font-size: 13px; line-height: 1.5; }
+        .elb-guestban-in button { background: none; border: 0; padding: 0 4px; color: var(--cb-ink-2); font-size: 18px; line-height: 1; cursor: pointer; }
         @keyframes fadeIn    { from { opacity: 0;                } to { opacity: 1;                } }
         @keyframes blink     { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
         @keyframes elb-mig-stripe { to { background-position: 28px 0; } }
@@ -1748,15 +1761,15 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
 
         {/* RIGHT: User info + avatar */}
         <div className="elb-topbar-right" style={{ display: "flex", alignItems: "center", gap: 12, marginLeft: "auto", paddingRight: 20 }}>
-          <div className="elb-topbar-usertext" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+          <div className="elb-topbar-usertext" data-guest={isGuest || undefined} style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
             <span className="elb-topbar-username" style={{
               fontFamily: "'Tourney',system-ui,sans-serif",
               fontWeight: 700, fontSize: 12, letterSpacing: "0.14em",
               color: "var(--elb-txt,#e8f4fd)", lineHeight: 1,
             }}>
-              {(settings.fullName || user.displayName || user.email || "").toUpperCase()}
+              {(isGuest ? "Guest" : settings.fullName || user.displayName || user.email || "").toUpperCase()}
             </span>
-            {(settings.airline || settings.licenceType || settings.licenceNumber) && (
+            {!isGuest && (settings.airline || settings.licenceType || settings.licenceNumber) && (
               <span style={{
                 fontFamily: "var(--cb-font-mono)",
                 fontSize: 9, letterSpacing: "0.16em",
@@ -1775,7 +1788,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
               display: "flex", alignItems: "center", justifyContent: "center",
               fontFamily: "'Tourney',system-ui,sans-serif", fontWeight: 700, fontSize: 14, color: "var(--cb-surface-0)",
             }}>
-              {(settings.fullName || user.displayName || user.email || "?")[0].toUpperCase()}
+              {(isGuest ? "G" : settings.fullName || user.displayName || user.email || "?")[0].toUpperCase()}
             </div>
           )}
         </div>
@@ -1871,6 +1884,17 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
           ]}
         />
 
+      {bannerExit.mounted && (
+        <div className={"elb-guestban" + closingCls(bannerExit)}>
+          <div>
+            <div className="elb-guestban-in elb-anim-rise" role="note">
+              <p>Your flights are saved to this device only.</p>
+              <button type="button" aria-label="Dismiss" onClick={() => { guestBannerClosed = true; setBannerOpen(false); }}>×</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── CONTENT ── */}
       <div style={{ padding: "18px 24px" }}>
         <div key={activeTab} className={contentAnim.className} style={contentAnim.style}>
@@ -1918,6 +1942,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
             animate={settings.animEnabled !== false}
             onOpenSector={handleCalendarSelect}
             computeFlightTimes={(row, year, monthIdx) => calcFlightTimes(row, settings.dayNightMethod, year, monthIdx)}
+            onlineOnly={isGuest}
           />
         )}
         {logbookView === "list" && (
@@ -2104,7 +2129,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         </div>
       )}
 
-      <OfflineMapNotice onOpen={() => { setSettingsInitialTab("maps"); setSettingsOpen(true); }} />
+      {!isGuest && <OfflineMapNotice onOpen={() => { setSettingsInitialTab("maps"); setSettingsOpen(true); }} />}
 
       {/* ── SETTINGS MODAL ── */}
       <SettingsModal
@@ -2121,6 +2146,7 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
         onReauthAndDeleteGoogle={onReauthAndDeleteGoogle}
         onReauthAndDeleteGooglePopup={onReauthAndDeleteGooglePopup}
         userProvider={userProvider}
+        onSignIn={isGuest ? onSignIn : undefined}
         onFeedback={() => setFeedbackOpen(true)}
         onGuide={() => setGuideOpen(true)}
         needRefresh={update.needRefresh}
@@ -2162,6 +2188,39 @@ export default function ELogbook2026({ user, onLogout, onDeleteAccount, onReauth
                 fontSize: "var(--elb-hint-sz)", letterSpacing: "0.1em", padding: "7px 18px",
                 cursor: "pointer", borderRadius: 4, fontWeight: 700,
               }}>CONFIRM</button>
+            </div>
+          </ChamferFrame>
+        </div>
+      )}
+
+      {/* ── SIGN IN TO SYNC (guest) ── */}
+      {signInExit.mounted && (
+        <div className={"elb-fade" + closingCls(signInExit)} onClick={e => { if (e.target === e.currentTarget) setSignInPrompt(false); }} style={{
+          position: "fixed", inset: 0, background: "var(--cb-scrim)", zIndex: 3000,
+          display: "flex", alignItems: "center", justifyContent: "center", padding: 20,
+          fontFamily: "var(--elb-font, 'Courier New', monospace)",
+        }}>
+          <ChamferFrame className={"elb-pop" + closingCls(signInExit)} pad="24px 24px 20px" style={{ width: "100%", maxWidth: 420 }}
+            role="dialog" aria-modal="true" aria-label="Sign in to sync">
+            <div style={{ fontSize: "var(--elb-td-sz)", fontWeight: 700, color: "var(--elb-txt, #e8ecf5)", marginBottom: 12, letterSpacing: "0.04em" }}>
+              Sign in to sync
+            </div>
+            <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--elb-txt-muted, #b8c0d4)", lineHeight: 1.7, marginBottom: 20, fontFamily: "var(--cb-font-body)" }}>
+              Cloud Sync needs an account. Create an account or sign in to start Cloud Sync.
+            </div>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+              <button className="elb-dlgbtn" onClick={() => setSignInPrompt(false)} style={{
+                background: "var(--cb-surface-2)", border: "1px solid var(--elb-border, #1a3050)", boxShadow: "var(--elb-key)",
+                color: "var(--elb-txt-muted, #b8c0d4)", fontFamily: "inherit",
+                fontSize: "var(--elb-hint-sz)", letterSpacing: "0.1em", padding: "7px 18px",
+                cursor: "pointer", borderRadius: 4,
+              }}>NOT NOW</button>
+              <button className="elb-dlgbtn" onClick={onSignIn} style={{
+                background: "var(--cb-pri)", border: "1px solid transparent", boxShadow: "var(--elb-key)",
+                color: "var(--cb-on-acc)", fontFamily: "inherit",
+                fontSize: "var(--elb-hint-sz)", letterSpacing: "0.1em", padding: "7px 18px",
+                cursor: "pointer", borderRadius: 4, fontWeight: 700,
+              }}>SIGN IN →</button>
             </div>
           </ChamferFrame>
         </div>

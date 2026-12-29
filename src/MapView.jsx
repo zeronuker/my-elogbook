@@ -752,7 +752,7 @@ function pick(E, x, y) {
 
 // ── component ───────────────────────────────────────────────────────────────
 
-export default function MapView({ data, year, monthIdx, theme, animate = true, onOpenSector, computeFlightTimes }) {
+export default function MapView({ data, year, monthIdx, theme, animate = true, onOpenSector, computeFlightTimes, onlineOnly }) {
   const isLight = theme === "light";
   const colors = MAP_COLORS[isLight ? "light" : "dark"];
   const acc = isLight ? "#0b8a78" : MINT;
@@ -769,9 +769,9 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
   const [online, setOnline] = useState(() => navigator.onLine);
   // The offline map packs the user downloaded: with them the map works without a signal (online it is still CARTO).
   const packState = useSyncExternalStore(packs.subscribe, packs.getState);
-  const mapPack = packUsable(packState.map.status), terrainPack = packUsable(packState.terrain.status);
+  const mapPack = !onlineOnly && packUsable(packState.map.status), terrainPack = !onlineOnly && packUsable(packState.terrain.status);
   const povOk = online || mapPack;
-  useEffect(() => { packs.refresh(); }, []);
+  useEffect(() => { if (!onlineOnly) packs.refresh(); }, [onlineOnly]);
   const mapEl = useRef(null), glEl = useRef(null), skyEl = useRef(null), canvasEl = useRef(null), tipEl = useRef(null);
 
   const earliest = useMemo(() => collectSectors(data, "0000-01-01", "9999-12-31", getCoords).sectors[0]?.date, [data]);

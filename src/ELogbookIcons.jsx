@@ -16,6 +16,7 @@ const Svg = ({ children }) => (
 const ICON = {
   save: <Svg><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></Svg>,
   cloud: <Svg><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></Svg>,
+  phone: <Svg><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/></Svg>,
   duty: <Svg><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></Svg>,
   sync: <Svg><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></Svg>,
 };
@@ -38,7 +39,8 @@ function iconsOf(job) {
   return <>{ICON.cloud}{ICON.duty}</>;
 }
 
-export function SyncChip({ job, rest, lines, onRetry }) {
+// `local`: there is no cloud to report on (guest mode), so the chip rests on "ON THIS DEVICE" and only ever shows saves.
+export function SyncChip({ job, rest, lines, onRetry, local }) {
   const [open, setOpen] = useState(false);
   const [side, setSide] = useState("right"); // which edge of the chip the tap card lines up with: the card must stay on screen
   const wrapRef = useRef(null);
@@ -57,14 +59,14 @@ export function SyncChip({ job, rest, lines, onRetry }) {
   const color = !job ? "var(--cb-ink-dim)" : bad ? RED : job.st === "ok" ? GREEN : job.k === "duty" ? ORANGE : "var(--cb-ink-2)";
   const mark = job?.st === "ok" ? "✓ " : bad ? "✗ " : "";
   const cls = !job ? "" : job.st === "ok" ? "elb-chip-pop" : job.st === "busy" ? (job.k === "both" ? "elb-sc-spin" : "elb-sc-pulse") : "";
-  const label = job ? `${mark}${WORDS[job.k][job.st]}` : rest.pending ? "PENDING" : rest.time;
+  const label = job ? `${mark}${WORDS[job.k][job.st]}` : local ? "ON THIS DEVICE" : rest.pending ? "PENDING" : rest.time;
 
   return (
     <span ref={wrapRef} style={{ position: "relative", display: "inline-flex" }}>
       <button
         className={cls || undefined}
         aria-expanded={open}
-        aria-label={`Sync status: ${label}`}
+        aria-label={`${local ? "Save" : "Sync"} status: ${label}`}
         onClick={() => {
           setSide(wrapRef.current.getBoundingClientRect().right - 270 < 8 ? "left" : "right"); // phones: the chip sits at the left edge
           if (bad) { onRetry?.(job); setOpen(true); } else setOpen(o => !o);
@@ -76,8 +78,8 @@ export function SyncChip({ job, rest, lines, onRetry }) {
           color, transition: "color var(--elb-dur, 200ms) ease",
         }}
       >
-        <span style={{ display: "inline-flex", gap: 3 }}>{job ? iconsOf(job) : ICON.cloud}</span>
-        {!job && rest.pending && <i aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: AMBER, boxShadow: `0 0 6px ${AMBER}` }} />}
+        <span style={{ display: "inline-flex", gap: 3 }}>{job ? iconsOf(job) : local ? ICON.phone : ICON.cloud}</span>
+        {!job && !local && rest.pending && <i aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: AMBER, boxShadow: `0 0 6px ${AMBER}` }} />}
         {label}
       </button>
       {card.mounted && (

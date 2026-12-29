@@ -17,7 +17,8 @@
     "check:routemap": "node scripts/check-route-map.mjs",
     "check:mapview": "node scripts/check-map-view.mjs",
     "check:yearstats": "node scripts/check-year-stats.mjs",
-    "check:packs": "node scripts/check-offline-packs.mjs"
+    "check:packs": "node scripts/check-offline-packs.mjs",
+    "check:guest": "node scripts/check-guest.mjs"
   },
   "dependencies": {
     "@maplibre/maplibre-gl-leaflet": "^0.1.4",

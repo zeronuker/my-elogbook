@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useUpdate } from '@brand/useUpdate'
 import { auth, db } from './firebase'
 import {
@@ -24,6 +24,11 @@ import LoadingOverlay from './LoadingOverlay'
 import DrawnLoader from '@brand/DrawnLoader'
 import SplashScreen from '@brand/SplashScreen'
 import { useExitAnim } from './useExitAnim'
+import { GUEST } from './guestData'
+import GuestHandover, { GuestToast, readGuestLogbook } from './GuestHandover'
+
+// Set while the app is being used without an account; survives reloads.
+const GUEST_MODE_KEY = 'elb_guest'
 
 // Session key used to prevent infinite reload loops from the auto-recovery safety net
 const AUTH_RECOVERY_KEY = 'elb_auth_recovery_attempted'
@@ -76,6 +81,17 @@ function App() {
   const onboardingDoneRef = useRef(false)
   const prevIsSigningUpRef = useRef(false)
   const overlayTimeoutRef = useRef(null)
+  const leavingForGuestRef = useRef(false) // set just before signing out to carry on without an account
+  const [guest, setGuest] = useState(() => {
+    try { return localStorage.getItem(GUEST_MODE_KEY) === '1' } catch { return false }
+  })
+  const setGuestMode = useCallback((on) => {
+    setGuest(on)
+    try {
+      if (on) localStorage.setItem(GUEST_MODE_KEY, '1')
+      else localStorage.removeItem(GUEST_MODE_KEY)
+    } catch { /* storage unavailable — guest mode lasts until reload */ }
+  }, [])
 
   // Check localStorage availability once on mount (fails in private/incognito on some browsers)
   useEffect(() => {
@@ -189,6 +205,8 @@ function App() {
           accountDeletedRef.current = false
           localStorage.removeItem('elb_pending_delete') // deletion completed cleanly
           setShowAccountDeleted(true)
+        } else if (leavingForGuestRef.current) {
+          leavingForGuestRef.current = false // not a logout the user needs to hear about
         } else {
           setShowLogoutConfirm(true)
         }
@@ -197,6 +215,7 @@ function App() {
       // again (after a deletion) lands in the app rather than staying stuck.
       if (currentUser) {
         setShowAccountDeleted(false)
+        setGuestMode(false)
       }
 
       prevUserRef.current = currentUser
@@ -205,7 +224,7 @@ function App() {
     })
 
     return unsubscribe
-  }, [])
+  }, [setGuestMode])
 
   // Resume an interrupted account deletion on load. If the previous run was cut
   // short (crash / tab close mid-sequence), finish erasing the data and remove
@@ -673,6 +692,31 @@ function App() {
     await deleteUser(user)
   }
 
+  // "Try without account" on the landing page, and "Continue without account" while an email is still unverified.
+  const enterGuest = async () => {
+    if (auth.currentUser) {
+      leavingForGuestRef.current = true
+      await signOut(auth)
+    }
+    setShowLogoutConfirm(false)
+    setShowAccountDeleted(false)
+    setVerifyAction(null)
+    setSignupError(null)
+    setGuestMode(true)
+  }
+
+  const asGuest = guest && !user && !verifyAction
+
+  // A logbook made without an account, still on this device when someone signs in.
+  const guestLogbook = useMemo(() => (user?.uid && !DEV_BYPASS ? readGuestLogbook() : null), [user?.uid])
+  const [handled, setHandled] = useState(null)
+  const [toast, setToast] = useState(null)
+  const finishHandover = useCallback((message) => {
+    setHandled(guestLogbook)
+    setToast(message || null)
+  }, [guestLogbook])
+  const clearToast = useCallback(() => setToast(null), [])
+
   const splash = showSplash && <SplashScreen onFinish={onSplashFinish} />
 
   if (authLoading || !profileResolved) {
@@ -686,7 +730,7 @@ function App() {
     )
   }
 
-  if (showOnboarding || showLogoutConfirm || showAccountDeleted || verifyAction) {
+  if (!asGuest && (showOnboarding || showLogoutConfirm || showAccountDeleted || verifyAction)) {
     return (
       <>
         {splash}
@@ -707,15 +751,29 @@ function App() {
           onClearError={() => setSignupError(null)}
           update={update}
           updateReady={updateReady}
+          onGuest={enterGuest}
         />
         {loadingExit.mounted && <LoadingOverlay closing={loadingExit.closing} />}
       </>
     )
   }
 
+  // Settle the guest logbook before the signed-in one loads, so the two never mix.
+  if (user && guestLogbook && handled !== guestLogbook) {
+    return (
+      <>
+        {splash}
+        <GuestHandover uid={user.uid} guestLogbook={guestLogbook} onDone={finishHandover} />
+      </>
+    )
+  }
+
+  const account = asGuest ? GUEST : user
+
   return (
     <>
       {splash}
+      {toast && <GuestToast message={toast} onDone={clearToast} />}
       {storageBannerExit.mounted && (
         <div className={'elb-fade' + (storageBannerExit.closing ? ' elb-closing' : '')} style={{
           position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9999,
@@ -730,13 +788,15 @@ function App() {
         </div>
       )}
       <ELogbook2026
-        user={user}
+        key={asGuest ? 'guest' : 'account'}
+        user={account}
+        onSignIn={() => setGuestMode(false)}
         onLogout={() => signOut(auth)}
         onDeleteAccount={handleDeleteAccount}
         onReauthAndDelete={handleReauthAndDelete}
         onReauthAndDeleteGoogle={handleReauthAndDeleteGoogle}
         onReauthAndDeleteGooglePopup={handleReauthAndDeleteGooglePopup}
-        userProvider={user?.providerData[0]?.providerId || 'password'}
+        userProvider={account?.providerData[0]?.providerId || 'password'}
         update={update}
         updateReady={updateReady}
       />

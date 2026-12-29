@@ -230,7 +230,7 @@ const ScreenSignUp2 = memo(({ formData, updateFormData, isLoading, goTo }) => {
 });
 
 // Screen: Landing
-const ScreenLanding = memo(({ goTo }) => (
+const ScreenLanding = memo(({ goTo, onGuest }) => (
   <div className="onb-land">
     <div className="onb-land-logo-wrap">
       <BrandBanner subtitle="PILOT eLOGBOOK" />
@@ -240,7 +240,6 @@ const ScreenLanding = memo(({ goTo }) => (
     <div className="onb-badges">
       <span className="onb-badge onb-badge-blue">CAD 1901</span>
       <span className="onb-badge onb-badge-blue">MCAR 2016 Regulations 69 & 74</span>
-      <span className="onb-badge onb-badge-green">FREE</span>
       <span className="onb-badge onb-badge-green">OFFLINE-FIRST</span>
     </div>
     <div className="onb-land-btns">
@@ -251,11 +250,21 @@ const ScreenLanding = memo(({ goTo }) => (
       </ChamferFrame>
       <ChamferFrame className="onb-lbtn signup" onClick={() => goTo('signup1')}>
         <div className="onb-lbtn-icon"><SignupIcon size={36} /></div>
-        <div className="onb-lbtn-title">SIGN UP FREE</div>
+        <div className="onb-lbtn-title">SIGN UP</div>
         <div className="onb-lbtn-sub">Start a new logbook</div>
       </ChamferFrame>
+      <ChamferFrame className="onb-lbtn guest" role="button" tabIndex={0} onClick={onGuest}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onGuest() } }}>
+        <div className="onb-lbtn-icon">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="var(--cb-accent)" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" /><path d="M4 21c1-5 15-5 16 0" />
+          </svg>
+        </div>
+        <div className="onb-lbtn-title">TRY WITHOUT ACCOUNT</div>
+        <div className="onb-lbtn-sub">Your flights will be saved on this device only</div>
+      </ChamferFrame>
     </div>
-    <div className="onb-land-legal">By continuing you agree to our Terms of Service.<br/>We store your data securely and keep it private.</div>
+    <div className="onb-land-legal">By continuing you agree to our Terms of Service.<br/>With an account, we store your data securely and keep it private.</div>
   </div>
 ));
 
@@ -303,7 +312,7 @@ const ScreenLogin = memo(({ onLogin, signupError, isLoading, onClearError, goTo,
           </div>
           <GoogleSignInButton onCredential={onGoogleCredential} onFallback={onGoogleAuth} active={active} disabled={isLoading} />
           <div style={{ textAlign: 'center', marginTop: '12px', fontSize: '8px', color: 'var(--muted)', letterSpacing: '0.06em' }}>
-            No account? <span style={{ color: 'var(--accent)', cursor: 'pointer' }} onClick={() => goTo('signup1')}>SIGN UP FREE</span>
+            No account? <span style={{ color: 'var(--accent)', cursor: 'pointer' }} onClick={() => goTo('signup1')}>SIGN UP</span>
           </div>
         </div>
       </ChamferFrame>
@@ -312,7 +321,7 @@ const ScreenLogin = memo(({ onLogin, signupError, isLoading, onClearError, goTo,
 });
 
 // Screen: Email Verification
-const ScreenEmailVerification = memo(({ email, onResendVerification }) => {
+const ScreenEmailVerification = memo(({ email, onResendVerification, onGuest }) => {
   const [resendState, setResendState] = useState('idle') // idle | sending | sent | error
   const [resendError, setResendError] = useState('')
   const [cooldown, setCooldown] = useState(0)
@@ -366,6 +375,7 @@ const ScreenEmailVerification = memo(({ email, onResendVerification }) => {
             )}
           </div>
           <button className="onb-btn onb-btn-g onb-waiting-btn" disabled>WAITING FOR VERIFICATION...</button>
+          <button type="button" className="onb-btn onb-btn-g" onClick={onGuest}>CONTINUE WITHOUT ACCOUNT</button>
         </div>
       </ChamferFrame>
     </div>
@@ -549,6 +559,7 @@ function OnboardingFlow({
   onClearError,
   update,
   updateReady,
+  onGuest,
 }) {
   const [authMode, setAuthMode] = useState(() =>
     user?.providerData?.[0]?.providerId === 'google.com' ? 'signup2' : 'landing'
@@ -983,6 +994,7 @@ function OnboardingFlow({
     }
 
     .onb-lbtn:hover { --cf-face: var(--raised); }
+    .onb-lbtn.guest { grid-column: 1 / -1; }
     .onb-lbtn.signup { --cf-face: color-mix(in srgb, var(--cb-accent) 10%, var(--cb-surface-1)); }
     .onb-lbtn.signup:hover { --cf-face: color-mix(in srgb, var(--cb-accent) 16%, var(--cb-surface-1)); }
 
@@ -1159,10 +1171,10 @@ function OnboardingFlow({
   const progressPercent = showProgress ? ((signupIndex + 1) / signupModes.length) * 100 : 0;
 
   const screens = {
-    landing: <ScreenLanding goTo={goTo} />,
+    landing: <ScreenLanding goTo={goTo} onGuest={onGuest} />,
     login: <ScreenLogin onLogin={onLogin} signupError={signupError} isLoading={isLoading} onClearError={onClearError} goTo={goTo} onGoogleCredential={onGoogleCredential} onGoogleAuth={onGoogleAuth} active={authMode === 'login'} />,
     signup1: <ScreenSignUp1 formData={formData} updateFormData={updateFormData} passwordValidation={passwordValidation} onSignup={onSignup} onGoogleAuth={onGoogleAuth} onGoogleCredential={onGoogleCredential} active={authMode === 'signup1'} signupError={signupError} isLoading={isLoading} goTo={goTo} />,
-    emailVerification: <ScreenEmailVerification email={formData.email} onResendVerification={onResendVerification} />,
+    emailVerification: <ScreenEmailVerification email={formData.email} onResendVerification={onResendVerification} onGuest={onGuest} />,
     signup2: <ScreenSignUp2 formData={formData} updateFormData={updateFormData} isLoading={isLoading} goTo={goTo} />,
     forgotPassword: <ScreenForgotPassword onForgotPassword={onForgotPassword} goTo={goTo} />,
     logout: <ScreenLogout />,
