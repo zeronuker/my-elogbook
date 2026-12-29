@@ -75,7 +75,7 @@ function LandingMockup() {
       <div style={{ fontSize: 13, letterSpacing: "0.22em", color: "var(--cb-ink)", fontWeight: 700, fontFamily: "'Tourney',system-ui,sans-serif", marginBottom: 2 }}>CLAUDEBORNE</div>
       <div style={{ fontSize: 9, letterSpacing: "0.14em", color: DIM, marginBottom: 22, fontFamily: F }}>eLOGBOOK · CAAM / MCAR 2016</div>
       <div style={{ maxWidth: 240, margin: "0 auto" }}>
-        <MockBtn label="SIGN UP" primary />
+        <div style={{ opacity: 0.4 }}><MockBtn label="SIGN UP" /></div>
         <MockBtn label="LOG IN" />
         <MockBtn label="TRY WITHOUT ACCOUNT" />
         <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 0" }}>
@@ -85,19 +85,6 @@ function LandingMockup() {
         </div>
         <MockBtn label="G  CONTINUE WITH GOOGLE" />
       </div>
-    </div>
-  );
-}
-
-function SignUpMockup() {
-  return (
-    <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "20px 24px", margin: "14px auto 20px", maxWidth: 360 }}>
-      <div style={{ fontSize: 10, letterSpacing: "0.16em", color: A, fontWeight: 700, marginBottom: 16, fontFamily: F }}>CREATE ACCOUNT</div>
-      <MockField label="EMAIL ADDRESS" value="pilot@example.com" />
-      <MockField label="PASSWORD" value="••••••••••" />
-      <MockField label="CONFIRM PASSWORD" value="••••••••••" />
-      <div style={{ marginTop: 14 }}><MockBtn label="SIGN UP" primary /></div>
-      <div style={{ fontSize: 10, color: DIM, letterSpacing: "0.06em", marginTop: 8, fontFamily: F }}>We'll send a verification email to your inbox.</div>
     </div>
   );
 }
@@ -752,16 +739,10 @@ const SECTIONS = [
     id: 1, title: "Getting started",
     Content: () => (
       <div className="htg-content">
-        <p>You can use ClaudeBorne eLogBook with or without an account. An account backs your logbook up to the cloud. Sign up with your email, or use Google to get going faster.</p>
+        <p>You can use ClaudeBorne eLogBook with or without an account. An account backs your logbook up to the cloud.</p>
         <LandingMockup />
         <h4>Creating an account</h4>
-        <ul>
-          <li>Tap <strong>Sign Up</strong> on the landing page</li>
-          <li>Enter your email address and choose a password</li>
-          <li>Check your inbox and tap the verification link before logging in</li>
-          <li>If the email doesn't arrive, tap <strong>Resend verification email</strong> on the verification screen (30-second cooldown between resends)</li>
-        </ul>
-        <SignUpMockup />
+        <p>Online accounts are coming soon.</p>
         <h4>Signing in with Google</h4>
         <ul>
           <li>Tap <strong>Continue with Google</strong></li>

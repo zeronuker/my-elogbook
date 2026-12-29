@@ -21,6 +21,7 @@ import { doc, setDoc, getDoc, deleteDoc, collection, addDoc, query, where, getDo
 import ELogbook2026 from './ELogbook'
 import OnboardingFlow from './OnboardingFlow'
 import LoadingOverlay from './LoadingOverlay'
+import { COMING_SOON } from './signups'
 import DrawnLoader from '@brand/DrawnLoader'
 import SplashScreen from '@brand/SplashScreen'
 import { useExitAnim } from './useExitAnim'
@@ -545,7 +546,8 @@ function App() {
       setIsSigningUp(false)
     } catch (error) {
       console.error('Google credential sign-in error:', error)
-      setSignupError('Google sign-in failed. Please try again, or use email/password instead.')
+      setSignupError(error.code === 'auth/admin-restricted-operation' ? COMING_SOON
+        : 'Google sign-in failed. Please try again, or use email/password instead.')
       setIsSigningUp(false)
     }
   }
@@ -590,6 +592,8 @@ function App() {
         errorMsg = 'The network blocked Google sign-in, often because of an ad blocker. Turn it off for this site, or sign in with email and password.'
       } else if (error.code === 'auth/internal-error') {
         errorMsg = 'Sign-in failed. An ad blocker or popup blocker may be the cause. Turn it off for this site, or sign in with email and password.'
+      } else if (error.code === 'auth/admin-restricted-operation') {
+        errorMsg = COMING_SOON
       }
 
       console.error('Google auth error:', error)

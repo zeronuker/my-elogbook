@@ -2,6 +2,7 @@ import { useState, useEffect, useId, useRef, memo } from 'react';
 import { exitMs } from './useExitAnim';
 import { auth } from './firebase';
 import GoogleSignInButton from './GoogleSignInButton';
+import { COMING_SOON } from './signups';
 import BrandBanner from '@brand/BrandBanner';
 import { CHANGELOG } from './changelog';
 import { currentVersion } from '@brand/Changelog';
@@ -248,10 +249,10 @@ const ScreenLanding = memo(({ goTo, onGuest }) => (
         <div className="onb-lbtn-title">LOG IN</div>
         <div className="onb-lbtn-sub">Open your logbook</div>
       </ChamferFrame>
-      <ChamferFrame className="onb-lbtn signup" onClick={() => goTo('signup1')}>
+      <ChamferFrame className="onb-lbtn signup" aria-disabled="true">
         <div className="onb-lbtn-icon"><SignupIcon size={36} /></div>
         <div className="onb-lbtn-title">SIGN UP</div>
-        <div className="onb-lbtn-sub">Start a new logbook</div>
+        <div className="onb-lbtn-sub">Online accounts are coming soon</div>
       </ChamferFrame>
       <ChamferFrame className="onb-lbtn guest" role="button" tabIndex={0} onClick={onGuest}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onGuest() } }}>
@@ -279,6 +280,10 @@ const ScreenLogin = memo(({ onLogin, signupError, isLoading, onClearError, goTo,
     if (result?.unverified) goTo('emailVerification')
   }
 
+  // "Coming soon" is news, not an error: same box, accent instead of danger.
+  const calm = signupError === COMING_SOON
+  const tone = calm ? 'var(--cb-accent)' : 'var(--cb-danger)'
+
   return (
     <div style={{ maxWidth: '380px', width: '100%' }}>
       <button className="onb-back" onClick={() => goTo('landing')}>← BACK</button>
@@ -288,7 +293,7 @@ const ScreenLogin = memo(({ onLogin, signupError, isLoading, onClearError, goTo,
           <div className="onb-stitle">WELCOME BACK</div>
           <div className="onb-ssub">Sign in to open your logbook on any device.</div>
           {signupError && (
-            <div className="elb-fade" style={{ background: 'color-mix(in srgb, var(--cb-danger) 10%, transparent)', border: '1px solid var(--cb-danger)', color: 'var(--cb-danger)', padding: '10px 12px', borderRadius: 4, fontSize: '11px', marginBottom: '14px' }}>
+            <div className="elb-fade" style={{ background: `color-mix(in srgb, ${tone} 10%, transparent)`, border: `1px solid ${tone}`, color: calm ? 'var(--cb-ink)' : tone, padding: '10px 12px', borderRadius: 4, fontSize: '11px', marginBottom: '14px' }}>
               {signupError}
             </div>
           )}
@@ -313,7 +318,7 @@ const ScreenLogin = memo(({ onLogin, signupError, isLoading, onClearError, goTo,
           </div>
           <GoogleSignInButton onCredential={onGoogleCredential} onFallback={onGoogleAuth} active={active} disabled={isLoading} />
           <div style={{ textAlign: 'center', marginTop: '12px', fontSize: '8px', color: 'var(--muted)', letterSpacing: '0.06em' }}>
-            No account? <span style={{ color: 'var(--accent)', cursor: 'pointer' }} onClick={() => goTo('signup1')}>SIGN UP</span>
+            No account? Online accounts are coming soon
           </div>
         </div>
       </ChamferFrame>
@@ -995,8 +1000,8 @@ function OnboardingFlow({
 
     .onb-lbtn:hover { --cf-face: var(--raised); }
     .onb-lbtn.guest { grid-column: 1 / -1; }
-    .onb-lbtn.signup { --cf-face: color-mix(in srgb, var(--cb-accent) 10%, var(--cb-surface-1)); }
-    .onb-lbtn.signup:hover { --cf-face: color-mix(in srgb, var(--cb-accent) 16%, var(--cb-surface-1)); }
+    .onb-lbtn.signup { opacity: 0.4; cursor: default; }
+    .onb-lbtn.signup:hover { --cf-face: var(--cb-surface-1); }
 
     .onb-lbtn-icon { font-size: 32px; margin-bottom: 12px; }
     .onb-lbtn-title { font-size: 15px; font-weight: 700; letter-spacing: 0.1em; color: var(--text); margin-bottom: 6px; }

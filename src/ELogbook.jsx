@@ -2235,7 +2235,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
               Sign in to sync
             </div>
             <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--elb-txt-muted, #b8c0d4)", lineHeight: 1.7, marginBottom: 20, fontFamily: "var(--cb-font-body)" }}>
-              Cloud Sync needs an account. Create an account or sign in to start Cloud Sync.
+              Cloud Sync needs an account. Sign in to start Cloud Sync.
             </div>
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
               <button className="elb-dlgbtn" onClick={() => setSignInPrompt(false)} style={{
