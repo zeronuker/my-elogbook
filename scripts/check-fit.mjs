@@ -65,7 +65,7 @@ const run = async width => {
   await page.goto(`${BASE}/?reallogin=1`)
   await page.waitForSelector('.onb-screen.active')
   await check('landing')
-  for (const [card, label] of [['LOG IN', 'log in'], ['SIGN UP FREE', 'sign up']]) {
+  for (const [card, label] of [['LOG IN', 'log in'], ['SIGN UP', 'sign up']]) {
     await page.evaluate(t => [...document.querySelectorAll('.onb-screen.active div')]
       .filter(e => e.textContent.trim().toUpperCase().startsWith(t) && e.children.length < 6 && e.getBoundingClientRect().height > 100)
       .pop()?.click(), card)

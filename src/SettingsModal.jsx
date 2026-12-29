@@ -916,6 +916,7 @@ const settingsCss = `
   /* ── Guest mode: a fieldset switches every control inside it off at once ── */
   .sm-plain, .sm-locked { border: 0; margin: 0; padding: 0; min-width: 0; }
   .sm-locked { opacity: 0.45; pointer-events: none; }
+  .sm-plain > .cbs-row:last-child, .sm-locked > .cbs-row:last-child { border-bottom: 0; } /* the fieldset hides the section's own last-row rule */
 
   /* ── Delete account section ─────────────────────────────────────── */
   .sm-delete-trigger {

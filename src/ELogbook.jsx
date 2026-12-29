@@ -27,7 +27,6 @@ import {
 } from "./logbookConstants";
 import { SyncChip, TabLogbookIcon, TabSummaryIcon, TabLimitsIcon } from "./ELogbookIcons";
 import { makeThemeCss, accentId } from "./theme";
-import { sanitizeForFirestore } from "./guestData";
 import { useTransitionAnim } from "./useTransitionAnim";
 import { useExitAnim } from "./useExitAnim";
 import { useEscClose } from "./useEscClose";
@@ -922,6 +921,21 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
     setSyncConflict(null);
     setSyncStatus("synced");
     setTimeout(() => setSyncStatus("idle"), 3000);
+  };
+
+  // Strip NaN, Infinity, and undefined — Firestore rejects all three
+  const sanitizeForFirestore = (val) => {
+    if (Array.isArray(val)) return val.map(sanitizeForFirestore);
+    if (val !== null && typeof val === "object") {
+      const out = {};
+      for (const [k, v] of Object.entries(val)) {
+        if (v === undefined) continue;
+        out[k] = sanitizeForFirestore(v);
+      }
+      return out;
+    }
+    if (typeof val === "number" && !isFinite(val)) return 0; // NaN / Infinity → 0
+    return val;
   };
 
   // ── Save data ──

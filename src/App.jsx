@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useUpdate } from '@brand/useUpdate'
 import { auth, db } from './firebase'
 import {
@@ -24,11 +24,13 @@ import LoadingOverlay from './LoadingOverlay'
 import DrawnLoader from '@brand/DrawnLoader'
 import SplashScreen from '@brand/SplashScreen'
 import { useExitAnim } from './useExitAnim'
-import { GUEST } from './guestData'
-import GuestHandover, { GuestToast, readGuestLogbook } from './GuestHandover'
 
 // Set while the app is being used without an account; survives reloads.
 const GUEST_MODE_KEY = 'elb_guest'
+
+// Stands in for the signed-in user. Its uid gives the guest its own localStorage keys (elb_data_guest, ...), so guest
+// and account logbooks never meet: nothing is moved or copied between them.
+const GUEST = { uid: 'guest', isGuest: true, providerData: [] }
 
 // Session key used to prevent infinite reload loops from the auto-recovery safety net
 const AUTH_RECOVERY_KEY = 'elb_auth_recovery_attempted'
@@ -331,10 +333,10 @@ function App() {
         }
       } catch (err) {
         console.error('Error checking profile:', err)
-        // If Firestore fails for an authenticated Google user, let them in rather
+        // If Firestore fails for a Google or verified email user, let them in rather
         // than stranding them on the landing page
         const isGoogle = user?.providerData?.[0]?.providerId === 'google.com'
-        if (isGoogle) {
+        if (isGoogle || user?.emailVerified) {
           setShowOnboarding(false)
         } else {
           setShowOnboarding(true)
@@ -461,7 +463,8 @@ function App() {
     setSignupError(null)
 
     try {
-      await signInWithEmailAndPassword(auth, email, password)
+      const { user: signedIn } = await signInWithEmailAndPassword(auth, email, password)
+      setVerifyAction(null) // or the screen from an email link stays in front of the app
       setShowLoadingOverlay(true) // Overlay while profile check runs
       setIsSigningUp(false)
 
@@ -475,7 +478,7 @@ function App() {
         overlayTimeoutRef.current = null
         setShowLoadingOverlay(false)
       }, 5000)
-      return { success: true }
+      return { success: true, unverified: !signedIn.emailVerified }
     } catch (error) {
       let errorMsg = "We couldn't log you in. Check your email and password."
 
@@ -529,6 +532,7 @@ function App() {
     try {
       const credential = GoogleAuthProvider.credential(idToken)
       const result = await signInWithCredential(auth, credential)
+      setVerifyAction(null)
       const { isNew } = await ensureGoogleProfile(result.user)
       onboardingDoneRef.current = true
       if (isNew) {
@@ -553,6 +557,7 @@ function App() {
     setSignupError(null)
     try {
       const result = await signInWithPopup(auth, new GoogleAuthProvider())
+      setVerifyAction(null)
       const googleUser = result.user
       const { isNew } = await ensureGoogleProfile(googleUser)
       onboardingDoneRef.current = true
@@ -697,7 +702,7 @@ function App() {
     await deleteUser(user)
   }
 
-  // "Try without account" on the landing page, and "Continue without account" while an email is still unverified.
+  // "Try without account" on the landing page.
   const enterGuest = async () => {
     if (auth.currentUser) {
       leavingForGuestRef.current = true
@@ -711,16 +716,6 @@ function App() {
   }
 
   const asGuest = guest && !user && !verifyAction
-
-  // A logbook made without an account, still on this device when someone signs in.
-  const guestLogbook = useMemo(() => (user?.uid && !DEV_BYPASS ? readGuestLogbook() : null), [user?.uid])
-  const [handled, setHandled] = useState(null)
-  const [toast, setToast] = useState(null)
-  const finishHandover = useCallback((message) => {
-    setHandled(guestLogbook)
-    setToast(message || null)
-  }, [guestLogbook])
-  const clearToast = useCallback(() => setToast(null), [])
 
   const splash = showSplash && <SplashScreen onFinish={onSplashFinish} />
 
@@ -763,22 +758,11 @@ function App() {
     )
   }
 
-  // Settle the guest logbook before the signed-in one loads, so the two never mix.
-  if (user && guestLogbook && handled !== guestLogbook) {
-    return (
-      <>
-        {splash}
-        <GuestHandover uid={user.uid} guestLogbook={guestLogbook} onDone={finishHandover} />
-      </>
-    )
-  }
-
   const account = asGuest ? GUEST : user
 
   return (
     <>
       {splash}
-      {toast && <GuestToast message={toast} onDone={clearToast} />}
       {storageBannerExit.mounted && (
         <div className={'elb-fade' + (storageBannerExit.closing ? ' elb-closing' : '')} style={{
           position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9999,

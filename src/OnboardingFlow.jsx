@@ -274,8 +274,9 @@ const ScreenLogin = memo(({ onLogin, signupError, isLoading, onClearError, goTo,
   const [loginPassword, setLoginPassword] = useState('')
 
   const handleLoginClick = async () => {
-    await onLogin(loginEmail, loginPassword)
-    // Auth state listener will handle navigation
+    const result = await onLogin(loginEmail, loginPassword)
+    // Auth state listener will handle navigation, except for an email that still needs verifying
+    if (result?.unverified) goTo('emailVerification')
   }
 
   return (
@@ -321,7 +322,7 @@ const ScreenLogin = memo(({ onLogin, signupError, isLoading, onClearError, goTo,
 });
 
 // Screen: Email Verification
-const ScreenEmailVerification = memo(({ email, onResendVerification, onGuest }) => {
+const ScreenEmailVerification = memo(({ email, onResendVerification }) => {
   const [resendState, setResendState] = useState('idle') // idle | sending | sent | error
   const [resendError, setResendError] = useState('')
   const [cooldown, setCooldown] = useState(0)
@@ -375,7 +376,6 @@ const ScreenEmailVerification = memo(({ email, onResendVerification, onGuest }) 
             )}
           </div>
           <button className="onb-btn onb-btn-g onb-waiting-btn" disabled>WAITING FOR VERIFICATION...</button>
-          <button type="button" className="onb-btn onb-btn-g" onClick={onGuest}>CONTINUE WITHOUT ACCOUNT</button>
         </div>
       </ChamferFrame>
     </div>
@@ -709,7 +709,7 @@ function OnboardingFlow({
     }
 
     .onb-screen { display: none; }
-    .onb-screen.active { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .onb-screen.active { display: flex; flex-direction: column; align-items: center; justify-content: center; margin: auto; } /* auto margin: a tall screen starts at the top and scrolls, instead of being cut off */
     /* Replays each time a screen becomes active (display none → flex) */
     @media (prefers-reduced-motion: no-preference) {
       .onb-screen.active { animation: elb-rise var(--elb-dur, 260ms) var(--cb-ease); }
@@ -1174,7 +1174,7 @@ function OnboardingFlow({
     landing: <ScreenLanding goTo={goTo} onGuest={onGuest} />,
     login: <ScreenLogin onLogin={onLogin} signupError={signupError} isLoading={isLoading} onClearError={onClearError} goTo={goTo} onGoogleCredential={onGoogleCredential} onGoogleAuth={onGoogleAuth} active={authMode === 'login'} />,
     signup1: <ScreenSignUp1 formData={formData} updateFormData={updateFormData} passwordValidation={passwordValidation} onSignup={onSignup} onGoogleAuth={onGoogleAuth} onGoogleCredential={onGoogleCredential} active={authMode === 'signup1'} signupError={signupError} isLoading={isLoading} goTo={goTo} />,
-    emailVerification: <ScreenEmailVerification email={formData.email} onResendVerification={onResendVerification} onGuest={onGuest} />,
+    emailVerification: <ScreenEmailVerification email={user?.email || formData.email} onResendVerification={onResendVerification} />,
     signup2: <ScreenSignUp2 formData={formData} updateFormData={updateFormData} isLoading={isLoading} goTo={goTo} />,
     forgotPassword: <ScreenForgotPassword onForgotPassword={onForgotPassword} goTo={goTo} />,
     logout: <ScreenLogout />,
