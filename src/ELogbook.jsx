@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import DOMPurify from "dompurify";
 import { db } from "./firebase";
-import { doc, setDoc, getDoc, getDocs, collection } from "firebase/firestore";
+import { doc, setDoc, getDoc, getDocsFromServer, collection } from "firebase/firestore";
 import OfflineMapNotice from "./OfflineMapNotice";
 import { useMapUpdate } from "./useMapUpdate";
 import SettingsModal, { DEFAULT_SETTINGS, ACCENT_MIGRATION } from "./SettingsModal";
@@ -96,6 +96,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
   const [migrating, setMigrating] = useState(false); // true while pulling existing data from Firestore on first load
   const [migStep, setMigStep] = useState(0); // 0 profile, 1 logbook download, 2 saving locally, 3 done
   const [migYears, setMigYears] = useState(0); // year docs found in the cloud
+  const [loadFailed, setLoadFailed] = useState(false); // that first pull got no answer: offer to try again
   const mapUpdate = useMapUpdate() && !isGuest;   // a newer offline map is on offer: dot on the Settings button
   const [signInPrompt, setSignInPrompt] = useState(false); // a guest tapped Sync
   const [bannerOpen, setBannerOpen] = useState(!guestBannerClosed);
@@ -204,7 +205,8 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
 
   // Fetch every year doc and merge into a flat `data`-shaped object (monthIdx-year keys).
   const fetchAllYearsData = async (uid) => {
-    const snap = await getDocs(collection(db, "users", uid, "logbook"));
+    // From the server only: offline, getDocs "succeeds" with no documents, which reads as an empty logbook.
+    const snap = await getDocsFromServer(collection(db, "users", uid, "logbook"));
     const merged = {};
     snap.forEach(docSnap => {
       if (docSnap.id === "data") return; // the settings/pointer doc, not a year
@@ -393,23 +395,35 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
 
       // No local data — first load or new device — pull from Firestore
       setMigrating(true);
+      setLoadFailed(false);
       setMigStep(0);
-      const ref  = doc(db, "users", uid, "logbook", "data");
-      const snap = await getDoc(ref);
-      setMigStep(1);
+      // Nothing counts as loaded until the server has answered: a blank logbook taken for the real one
+      // gets saved on this device and can be synced over the cloud.
+      let docData = null, yearsData = {};
+      try {
+        const snap = await getDoc(doc(db, "users", uid, "logbook", "data"));
+        setMigStep(1);
+        if (snap.exists()) {
+          docData = snap.data();
+          yearsData = await fetchAllYearsData(uid);
+        }
+      } catch (err) {
+        console.error("Load error:", err);
+        setLoadFailed(true); // stays behind the loading overlay
+        return;
+      }
+      if (docData && Object.keys(yearsData).length === 0 && docData.logbookData && Object.keys(docData.logbookData).length > 0) {
+        // Legacy doc, never split into per-year docs yet — one-time additive
+        // migration. The legacy logbookData field is left untouched either way,
+        // so this is safe to retry if it fails partway.
+        await pushYearsData(uid, docData.logbookData).catch(err => console.error("Year-split migration failed:", err));
+        yearsData = docData.logbookData;
+      }
+      // No await between these and applyDocData: the first save must see the loaded logbook, not the blank one.
       goQuiet();
       dataLoadedRef.current = true;
       setDataLoaded(true);
-      if (snap.exists()) {
-        const docData = snap.data();
-        let yearsData = await fetchAllYearsData(uid);
-        if (Object.keys(yearsData).length === 0 && docData.logbookData && Object.keys(docData.logbookData).length > 0) {
-          // Legacy doc, never split into per-year docs yet — one-time additive
-          // migration. The legacy logbookData field is left untouched either way,
-          // so this is safe to retry if it fails partway.
-          await pushYearsData(uid, docData.logbookData).catch(err => console.error("Year-split migration failed:", err));
-          yearsData = docData.logbookData;
-        }
+      if (docData) {
         setMigYears(new Set(Object.keys(yearsData).map(k => k.split("-")[1])).size);
         setMigStep(2);
         applyDocData(docData, yearsData);
@@ -512,7 +526,8 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
   // localStorage is synchronous and instant — no network, no interval needed.
   // Skip until dataLoadedRef is true to avoid overwriting real data with empty initialData().
   useEffect(() => {
-    if (!dataLoadedRef.current) return;
+    // dataLoaded as well as the ref: in the pass that loads a saved copy, `data` is still the blank logbook.
+    if (!dataLoadedRef.current || !dataLoaded) return;
     saveData(data);
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -2346,6 +2361,16 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
           fontFamily: "var(--cb-font-mono)",
         }}>
           <div className="elb-mig" style={{ color: "var(--elb-acc, #3FE0C5)" }}>
+          {loadFailed ? (
+            <div role="alertdialog" aria-label="Couldn't load your logbook" className="elb-fade">
+              <div className="elb-mig-title">COULDN'T LOAD YOUR LOGBOOK</div>
+              <div className="elb-mig-sub">Check your connection, then try again. Nothing has been changed.</div>
+              <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
+                <button type="button" className="cb-btn" onClick={onLogout}>SIGN OUT</button>
+                <button type="button" className="cb-btn cb-btn--primary" autoFocus onClick={() => loadData(user.uid)}>TRY AGAIN</button>
+              </div>
+            </div>
+          ) : (<>
             <DrawnLoader art="sync" className="elb-mig-art" />
             <div className="elb-mig-title">MIGRATING YOUR DATA</div>
             <div className="elb-mig-sub">One-time setup. Copying your logbook to this device.</div>
@@ -2362,6 +2387,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
               ))}
             </ul>
             <div className="elb-mig-fin">{migStep >= 3 ? "OPENING YOUR LOGBOOK" : ""}</div>
+          </>)}
           </div>
         </div>
       )}

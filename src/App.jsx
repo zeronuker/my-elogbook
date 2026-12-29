@@ -17,7 +17,7 @@ import {
   sendPasswordResetEmail,
   applyActionCode
 } from 'firebase/auth'
-import { doc, setDoc, getDoc, deleteDoc, collection, addDoc, query, where, getDocs, updateDoc } from 'firebase/firestore'
+import { doc, setDoc, getDoc, deleteDoc, collection, addDoc, query, where, getDocs, getDocsFromServer, updateDoc } from 'firebase/firestore'
 import ELogbook2026 from './ELogbook'
 import OnboardingFlow from './OnboardingFlow'
 import LoadingOverlay from './LoadingOverlay'
@@ -177,6 +177,14 @@ function App() {
     localStorage.removeItem(`elb_last_sync_display_${uid}`)
   }
 
+  // Everything the account holds in the cloud: every year of flights, the settings doc and the profile.
+  // Listed from the server, because offline an empty list would leave the flights behind.
+  const eraseAccountData = async (uid) => {
+    const logbook = await getDocsFromServer(collection(db, 'users', uid, 'logbook'))
+    await Promise.all(logbook.docs.map(d => deleteDoc(d.ref)))
+    await deleteDoc(doc(db, 'users', uid, 'profile', 'data'))
+  }
+
   // GDPR erasure: anonymise the user's feedback submissions (blank uid + email,
   // keep the content) before the account is deleted. Best-effort and
   // non-blocking — a failure here never prevents account deletion. Must run
@@ -215,6 +223,7 @@ function App() {
       // again (after a deletion) lands in the app rather than staying stuck.
       if (currentUser) {
         setShowAccountDeleted(false)
+        setShowLogoutConfirm(false) // or signing back in after a sign out stays on the login screen
         setGuestMode(false)
       }
 
@@ -240,8 +249,7 @@ function App() {
         // If auth is already gone (deleteUser had succeeded), or it's a
         // different user, there's nothing safe to do — just clear the flag.
         if (current && current.uid === pendingUid) {
-          await deleteDoc(doc(db, 'users', pendingUid, 'profile', 'data')).catch(() => {})
-          await deleteDoc(doc(db, 'users', pendingUid, 'logbook', 'data')).catch(() => {})
+          await eraseAccountData(pendingUid)
           clearLocalStorage(pendingUid)
           await anonymizeFeedback(pendingUid)
           accountDeletedRef.current = true
@@ -253,7 +261,7 @@ function App() {
         // Data is already erased but the auth account couldn't be removed
         // (likely needs re-auth). Surface a message so the user knows to finish
         // via Settings → Delete Account.
-        setSignupError("Your logbook data was deleted, but we couldn't remove your account. Go to Settings, then Delete Account, to finish.")
+        setSignupError("We couldn't finish deleting your account. Go to Settings, then Delete Account, to finish.")
       } finally {
         localStorage.removeItem('elb_pending_delete')
       }
@@ -647,8 +655,7 @@ function App() {
     // Identity confirmed — now safe to erase. Mark a deletion in progress so an
     // interrupted run (crash / tab close mid-sequence) finishes on next load.
     localStorage.setItem('elb_pending_delete', uid)
-    await deleteDoc(doc(db, 'users', uid, 'profile', 'data'))
-    await deleteDoc(doc(db, 'users', uid, 'logbook', 'data'))
+    await eraseAccountData(uid)
     clearLocalStorage(uid)
     await anonymizeFeedback(uid)
     accountDeletedRef.current = true
@@ -665,8 +672,7 @@ function App() {
     await reauthenticateWithPopup(user, new GoogleAuthProvider())
     // Identity confirmed — mark in progress, then erase.
     localStorage.setItem('elb_pending_delete', uid)
-    await deleteDoc(doc(db, 'users', uid, 'profile', 'data'))
-    await deleteDoc(doc(db, 'users', uid, 'logbook', 'data'))
+    await eraseAccountData(uid)
     clearLocalStorage(uid)
     await anonymizeFeedback(uid)
     accountDeletedRef.current = true
@@ -684,8 +690,7 @@ function App() {
     await reauthenticateWithCredential(user, credential)
     // Identity confirmed — mark in progress, then erase.
     localStorage.setItem('elb_pending_delete', uid)
-    await deleteDoc(doc(db, 'users', uid, 'profile', 'data'))
-    await deleteDoc(doc(db, 'users', uid, 'logbook', 'data'))
+    await eraseAccountData(uid)
     clearLocalStorage(uid)
     await anonymizeFeedback(uid)
     accountDeletedRef.current = true
