@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 // Main tab strip with a highlight that glides to the active tab (look is in
 // oxygen.css, .elb-tabind). Tab borders for the active tab are transparent so the
-// moving highlight draws them. `tabs` = [{ id, icon, label }].
-export default function MainTabs({ tabs, active, onChange }) {
+// moving highlight draws them. `tabs` = [{ id, icon, label }]. `aside` sits at the
+// right end of the row and drops to a line of its own when it does not fit.
+export default function MainTabs({ tabs, active, onChange, aside }) {
   const rowRef = useRef(null);
   const [ind, setInd] = useState(null);
   const [armed, setArmed] = useState(false); // first placement is instant, later moves glide
@@ -25,6 +26,7 @@ export default function MainTabs({ tabs, active, onChange }) {
 
   return (
     <div className="elb-tabsbar" style={{ overflowX: "auto", overflowY: "hidden" }}>
+      <div className="elb-tabsrow">
       <div ref={rowRef} className="elb-maintabs" role="tablist" style={{ position: "relative", display: "flex", gap: 4, alignItems: "flex-end", borderBottom: "1px solid var(--elb-border, #1e3a5f)" }}>
         {ind && <i className={"elb-tabind" + (armed ? " elb-tabind-go" : "")} aria-hidden="true" style={{ width: ind.width, transform: `translateX(${ind.left}px)` }} />}
         {tabs.map(tab => {
@@ -34,8 +36,10 @@ export default function MainTabs({ tabs, active, onChange }) {
               position: "relative", zIndex: 1,
               display: "flex", alignItems: "center", gap: 6,
               background: "transparent",
-              border: "1px solid " + (on ? "transparent" : "var(--elb-border, #1e3a5f)"),
-              borderBottom: "1px solid " + (on ? "transparent" : "var(--elb-border, #1e3a5f)"),
+              // no bottom edge of its own: the strip's line shows under unselected tabs, the highlight covers it under the
+              // selected one. One colour property, as React drops a borderBottom set beside a changing border.
+              borderStyle: "solid", borderWidth: 1,
+              borderColor: on ? "transparent" : "var(--elb-border, #1e3a5f) var(--elb-border, #1e3a5f) transparent",
               borderRadius: "4px 4px 0 0",
               color: on ? "var(--elb-acc, #4fc3f7)" : "var(--elb-txt-muted, #5a7a9a)",
               padding: "7px 18px",
@@ -50,6 +54,8 @@ export default function MainTabs({ tabs, active, onChange }) {
             }}>{tab.icon}{tab.label}</button>
           );
         })}
+      </div>
+      {aside}
       </div>
     </div>
   );

@@ -5,8 +5,8 @@ import { W, H, FPS } from "./lib.js";
 const AUDIO = { numberOfChannels: 2, sampleRate: 48000, bitrate: 160e3 };
 const rate = width => (width === 1080 ? 6e6 : 3.5e6);
 
-// onProgress(0 to 1) returns false to stop early; then this returns null.
-export async function makeVideo(film, music, onProgress) {
+// pace() is awaited after every frame. It resolves false to stop early; then this returns null.
+export async function makeVideo(film, music, pace) {
   let width = 0;
   for (const w of [1080, 720]) if (!width && await canEncodeVideo("avc", { width: w, height: w * H / W, bitrate: rate(w) })) width = w;
   if (!width) throw new Error("no H.264 encoder");
@@ -24,7 +24,7 @@ export async function makeVideo(film, music, onProgress) {
     for (let i = 0; i < count; i++) {
       film.draw(ctx, i / FPS);
       await video.add(i / FPS, 1 / FPS);   // waits while the encoder is busy
-      if (i % 10 === 9) { if (onProgress((i + 1) / count) === false) { stopped = true; return; } await new Promise(r => setTimeout(r)); }
+      if (await pace() === false) { stopped = true; return; }
     }
     video.close();
   };

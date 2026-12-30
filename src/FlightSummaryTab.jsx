@@ -2,7 +2,9 @@ import { useState, useMemo, useRef } from "react";
 import { MONTHS, YEARS, calcFlightTimes, parseHHMM, toHHMM, makeMonthRows } from "./logbookCalculations";
 import { thStyle, thSubStyle, tdStyle } from "./logbookConstants";
 import { useTransitionAnim } from "./useTransitionAnim";
+import { useExitAnim } from "./useExitAnim";
 import DatePicker from "@brand/DatePicker";
+import Select from "@brand/Select";
 import YearInReview from "./YearInReview";
 import { AnnualIcon, GrandTotalIcon } from "./SubTabIcons";
 import { LockTag, LockedLabel, usePaidPlan } from "./PaidPlan";
@@ -10,14 +12,24 @@ import { LockTag, LockedLabel, usePaidPlan } from "./PaidPlan";
 // Transition order: Annual Overview years in sequence, then Grand Total.
 const SUB_ORDER = [...YEARS.map(y => `annual-${y}`), "grand"];
 
-export default function FlightSummaryTab({ data, settings, selectedMonth, selectedYear, setSelectedMonth, setSelectedYear, setActiveTab, subTab, setSubTab, paxOf, guest }) {
+const PERIODS = [
+  { value: "asof", label: "AS OF TODAY" },
+  { value: "month", label: "CURRENT MONTH" },
+  { value: "12m", label: "LAST 12 MONTHS" },
+  { value: "custom", label: "CUSTOM" },
+];
+// "yyyy-mm-dd" on this device's clock. toISOString() is UTC, which in Malaysia is still yesterday until 8am.
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const dayText = s => { const [y, m, d] = s.split("-").map(Number); return `${d} ${MONTHS[m - 1].slice(0, 3)} ${y}`; };
+
+export default function FlightSummaryTab({ data, settings, selectedMonth, selectedYear, setSelectedMonth, setSelectedYear, setActiveTab, subTab, setSubTab, paxOf, guest, uid }) {
   const openPaid = usePaidPlan(); // a guest sees this year and "as of today"; the rest opens the window
   const [periodPreset, setPeriodPreset] = useState("asof"); // "12m" | "month" | "asof" | "custom"
   const [periodCustomFrom, setPeriodCustomFrom] = useState(() => {
     const d = new Date(); d.setDate(1);
-    return d.toISOString().split("T")[0];
+    return ymd(d);
   });
-  const [periodCustomTo, setPeriodCustomTo] = useState(() => new Date().toISOString().split("T")[0]);
+  const [periodCustomTo, setPeriodCustomTo] = useState(() => ymd(new Date()));
   const [periodIncludeCF, setPeriodIncludeCF] = useState(true);
   const [periodWarning, setPeriodWarning] = useState("");
   // Animate sub-tab switches and Annual Overview year changes — not first entry, which the parent already animates.
@@ -29,7 +41,7 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
 
   const GT_KEYS = ["dayP1", "dayP1US", "dayP2", "nightP1", "nightP1US", "nightP2"];
 
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = ymd(new Date());
   const earliestLogDateStr = useMemo(() => {
     let earliest = null;
     Object.entries(data).forEach(([key, rows]) => {
@@ -43,7 +55,7 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
         if (!earliest || d < earliest) earliest = d;
       });
     });
-    return earliest ? earliest.toISOString().split("T")[0] : todayStr;
+    return earliest ? ymd(earliest) : todayStr;
   }, [data, todayStr]);
 
   // Resolves the active preset (or custom inputs) into a clamped { from, to } range.
@@ -51,7 +63,7 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
     let from, to;
     if (periodPreset === "12m") {
       const d = new Date(); d.setMonth(d.getMonth() - 12);
-      from = d.toISOString().split("T")[0];
+      from = ymd(d);
       to = todayStr;
     } else if (periodPreset === "month") {
       const now = new Date();
@@ -127,6 +139,9 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
     return { periodTotals: totals, periodSum: sum };
   }, [data, periodRange.from, periodRange.to, periodIncludeCF, settings.carryForward, settings.dayNightMethod]);
 
+  // the dates under the period dropdown: they fade out for Custom, which shows its own two dates
+  const rangeLine = useExitAnim(periodPreset !== "custom", `${dayText(periodRange.from)} to ${dayText(periodRange.to)}`);
+
   const summaryByMonth = useMemo(() =>
     MONTHS.map((_, i) => {
       const mRows = data[`${i}-${selectedYear}`] || makeMonthRows(i, selectedYear);
@@ -191,7 +206,7 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
                 </button>
               </div>
             : selectedYear < new Date().getFullYear()
-            ? <YearInReview data={data} year={selectedYear} settings={settings} paxOf={paxOf}>{selectedYear} ANNUAL OVERVIEW</YearInReview>
+            ? <YearInReview data={data} year={selectedYear} settings={settings} paxOf={paxOf} uid={uid}>{selectedYear} ANNUAL OVERVIEW</YearInReview>
             : <div className="yir-title">{selectedYear} ANNUAL OVERVIEW</div>}
         </div>
         <div className="elb-tablewrap" style={{ overflowX: "auto" }}>
@@ -285,38 +300,28 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
           GRAND TOTAL HOURS
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
-          {[
-            { key: "12m",    label: "LAST 12 MONTHS" },
-            { key: "month",  label: "CURRENT MONTH" },
-            { key: "asof",   label: "AS OF TODAY" },
-            { key: "custom", label: "CUSTOM" },
-          ].map(p => {
-            const active = periodPreset === p.key;
-            const locked = guest && p.key !== "asof";
-            return (
-              <button
-                key={p.key}
-                type="button"
-                onClick={() => { if (locked) return openPaid(); setPeriodPreset(p.key); setPeriodWarning(""); }}
-                style={{
-                  background: active ? "color-mix(in srgb, var(--cb-accent) 14%, transparent)" : "color-mix(in srgb, var(--cb-accent) 8%, transparent)",
-                  border: active ? "1px solid var(--cb-accent)" : "1px solid var(--cb-line-2)",
-                  borderRadius: 4, color: active ? "var(--cb-accent)" : "var(--elb-txt-muted, #4a6a8a)",
-                  fontFamily: "var(--elb-font, 'Courier New', monospace)",
-                  fontSize: 10, letterSpacing: "0.1em", padding: "3px 8px",
-                  cursor: "pointer", transition: "all 0.15s",
-                }}
-              >
-                {locked ? <LockedLabel>{p.label}</LockedLabel> : p.label}
-              </button>
-            );
-          })}
-
-          <span style={{ width: 1, height: 18, background: "var(--cb-line-2)", margin: "0 4px" }} />
+        <div style={{ display: "flex", alignItems: "flex-start", flexWrap: "wrap", gap: "8px 16px", marginBottom: 10 }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
+            <Select
+              value={periodPreset}
+              aria-label="Period"
+              onChange={v => { if (guest && v !== "asof") return openPaid(); setPeriodPreset(v); setPeriodWarning(""); }}
+              options={PERIODS.map(p => (guest && p.value !== "asof" ? { value: p.value, label: <LockedLabel>{p.label}</LockedLabel> } : p))}
+              style={{
+                width: "max-content", background: "var(--cb-surface-2)", border: "1px solid var(--cb-line-2)", borderRadius: 4,
+                color: "var(--cb-accent)", fontFamily: "var(--cb-font-mono)", fontSize: "var(--elb-hint-sz)", fontWeight: 700,
+                letterSpacing: "0.1em", padding: "8px 10px",
+              }}
+            />
+            {rangeLine.mounted && (
+              <div className={"elb-fade" + (rangeLine.closing ? " elb-closing" : "")} style={{ fontSize: "var(--elb-hint-sz)", color: "var(--cb-ink-dim)", letterSpacing: "0.04em" }}>
+                {rangeLine.payload}
+              </div>
+            )}
+          </div>
 
           <label onClick={guest ? (e) => { e.preventDefault(); openPaid(); } : undefined}
-            style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", minHeight: 34 }}>
             <input
               type="checkbox"
               checked={periodIncludeCF}

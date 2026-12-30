@@ -169,8 +169,13 @@ function AppOverviewMockup() {
   const iconBtn = (label) => (
     <div key={label} title={label} style={{ width: 28, height: 28, border: `1px solid ${BDR}`, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", color: A, fontSize: 12, fontFamily: F, cursor: "default" }}>{label}</div>
   );
+  const pick = (label) => <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "3px 7px", fontSize: 10, color: TXT, fontFamily: F }}>{label}</div>;
+  const chip = (cls) => <span className={cls} style={{ fontSize: 9, color: DIM, fontFamily: F, whiteSpace: "nowrap" }}>☁ 09:41</span>;
   return (
     <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, margin: "14px 0 20px", overflow: "hidden" }}>
+      {/* as the app: on a phone the picker is under the title, the sync chip under the icons and the tabs share the row */}
+      <style>{`.htg-phone { display: none !important; }
+@media (max-width: 639px) { .htg-phone { display: flex !important; } .htg-wide { display: none !important; } .htg-tab { flex: 1; min-width: 0; text-align: center; padding: 8px 2px !important; font-size: 9px !important; letter-spacing: 0 !important; } }`}</style>
       {/* Topbar */}
       <div style={{ background: BG2, borderBottom: `1px solid ${BDR}`, padding: "10px 16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -198,28 +203,26 @@ function AppOverviewMockup() {
           </div>
           <div style={{ fontSize: 9, letterSpacing: "0.2em", color: A, fontFamily: F, margin: "3px 0 4px" }}>FLIGHT RECORDS</div>
           <div style={{ fontSize: 10, color: DIM, fontFamily: F }}>CAAM · MCAR 2016</div>
+          <div className="htg-phone" style={{ gap: 6, marginTop: 6 }}>{pick("JUNE ▾")}{pick("2026 ▾")}</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{ fontSize: 9, color: DIM, fontFamily: F, letterSpacing: "0.12em" }}>SELECT PERIOD</span>
-            <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "3px 10px", fontSize: 10, color: TXT, fontFamily: F }}>JUNE ▾</div>
-            <div style={{ background: BG, border: `1px solid ${BDR}`, borderRadius: 4, padding: "3px 10px", fontSize: 10, color: TXT, fontFamily: F }}>2026 ▾</div>
-          </div>
-          <div style={{ display: "flex", gap: 6 }}>
+          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            {chip("htg-wide")}
             {["↻", "🔍", "⬡", "🧭", "⚙", "⏻"].map(iconBtn)}
           </div>
+          {chip("htg-phone")}
         </div>
       </div>
 
-      {/* Tab bar — 3 tabs, matching current app exactly */}
-      <div style={{ display: "flex", borderBottom: `1px solid ${BDR}`, background: BG }}>
+      {/* Tab bar — 3 tabs and the period picker, matching current app exactly */}
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", borderBottom: `1px solid ${BDR}`, background: BG }}>
         {[
           { label: "📋 LOGBOOK", active: true },
           { label: "📊 FLIGHT SUMMARY", active: false },
           { label: "⏱ COMPLIANCE", active: false },
         ].map((t, i) => (
-          <div key={i} style={{
-            padding: "8px 16px", fontSize: 11, fontFamily: F, letterSpacing: "0.1em",
+          <div key={i} className="htg-tab" style={{
+            padding: "8px 8px", fontSize: 11, fontFamily: F, letterSpacing: "0.1em",
             color: t.active ? A : MUT,
             borderTop: `2px solid ${t.active ? A : "transparent"}`,
             borderLeft: t.active ? `1px solid ${BDR}` : "none",
@@ -228,6 +231,9 @@ function AppOverviewMockup() {
             marginBottom: t.active ? -1 : 0,
           }}>{t.label}</div>
         ))}
+        <div className="htg-wide" style={{ display: "flex", gap: 6, marginLeft: "auto", padding: "4px 8px" }}>
+          {pick("‹")}{pick("JUNE ▾")}{pick("2026 ▾")}{pick("›")}
+        </div>
       </div>
     </div>
   );
@@ -802,7 +808,7 @@ const SECTIONS = [
         <ul>
           <li><strong>Logbook</strong>: your month-by-month flight records. This is where you enter and edit individual sectors.</li>
           <li><strong>Flight Summary</strong>: has two views, Annual Overview (hours by month for the selected year) and Grand Total (hours by aircraft type for any period).</li>
-          <li><strong>Play your story</strong>: once a year is over (from 1 January for the year before), the Annual Overview heading turns into a <strong>▶ Play your story</strong> button with CLICK TO PLAY under it. It plays your year as a film of about 80 seconds with music: a globe for your routes, longest and shortest flights and the countries you flew to, and moving numbers for your flights, hours, months, passengers and aircraft. Chapters with nothing to show are left out. Tap the right side or swipe left for the next chapter, tap the left side to go back, and hold to pause. At the end, <strong>Share video</strong> makes a video of it on your own device and opens the share options.</li>
+          <li><strong>Play your story</strong>: once a year is over (from 1 January for the year before), the Annual Overview heading turns into a <strong>▶ Play your story</strong> button with CLICK TO PLAY under it. It plays your year as a film of about 80 seconds with music: a globe for your routes, longest and shortest flights and the countries you flew to, and moving numbers for your flights, hours, months, passengers and aircraft. Chapters with nothing to show are left out. Tap the right side or swipe left for the next chapter, tap the left side to go back, and hold to pause. The video is made on your own device while you watch, and <strong>Share video</strong> appears at the end (a moment later if you skipped ahead). It is kept on that device for 30 days and plays straight away next time; if your logbook or font changes, it is made again.</li>
           <li><strong>Compliance</strong>: tracks flight time limits, duty hour limits and takeoff/landing recency per aircraft type.</li>
         </ul>
         <h4>Toolbar</h4>
@@ -815,10 +821,10 @@ const SECTIONS = [
         </ul>
         <h4>Period selector</h4>
         <ul>
-          <li>The month and year dropdowns (top right of the page header) control which month is shown in the Logbook tab</li>
+          <li>The month and year dropdowns (at the right end of the tabs row; under the title on a phone) control which month is shown in the Logbook tab</li>
           <li>The current month is selected by default on each login</li>
         </ul>
-        <Tip>The status chip below the toolbar shows what is happening: SAVING then SAVED on your device when you edit, and PENDING (amber dot) until your edits reach the cloud. Tap it for the details, or tap a red FAILED to retry. Sync is separate: it pushes saved data to the cloud.</Tip>
+        <Tip>The status chip by the toolbar shows what is happening: SAVING then SAVED on your device when you edit, and PENDING (amber dot) until your edits reach the cloud. Tap it for the details, or tap a red FAILED to retry. Sync is separate: it pushes saved data to the cloud.</Tip>
       </div>
     ),
   },
@@ -857,7 +863,7 @@ const SECTIONS = [
         </ul>
         <h4>Adding a flight</h4>
         <ul>
-          <li>Navigate to the correct month using the period selector (top right)</li>
+          <li>Navigate to the correct month using the period selector</li>
           <li>Tap an empty row and fill in the columns from left to right</li>
           <li>The day/night split and TOTAL fill in on their own once STD, STA, DEP and ARR are set</li>
           <li>To add more rows, tap <strong>✚ ADD SECTOR</strong> at the bottom of the table</li>

@@ -16,6 +16,7 @@
 button:has(> .elb-locktag), label:has(> .elb-locktag) { position: relative; }
 [role="tab"] > .elb-locktag, .cbs-seg .elb-locktag, .eim-tab > .elb-locktag { top: 3px; right: 3px; } /* inside tabs and segments, whose frames would clip it */
 .mv-seg .elb-locktag { top: 50%; translate: 0 -50%; } /* the map's scope row is too short for a corner */
+.cbsel-list li > .elb-locktag { position: static; flex: none; } /* in a dropdown's row the lock sits at its end */
 .elb-lockroom { padding-right: 8px; }
 label > .elb-lockroom { padding-right: 14px; } /* a label has no padding of its own */ /* keeps the words clear of the corner lock */
 .elb-lockbtn { position: relative; padding: 0; background: none; border: 0; cursor: pointer; }

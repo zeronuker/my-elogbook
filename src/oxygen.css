@@ -127,13 +127,15 @@ button[style*="var(--elb-key)"]:disabled { --elb-key: 0 0 0 transparent; }
   border-radius: var(--cb-radius-sm) var(--cb-radius-sm) 0 0;
   box-shadow: 0 8px 22px color-mix(in srgb, var(--cb-accent) 22%, transparent);
 }
+/* the highlight's glow stops at the strip's bottom edge: the period picker can sit on the line below */
+.elb-maintabs { clip-path: inset(-30px -30px 0); }
 /* Gliding highlights: spring, 2.2x */
 .elb-tabind-go { transition: transform calc(var(--elb-dur, 260ms) * 2.2) var(--oxy-spring), width calc(var(--elb-dur, 260ms) * 2.2) var(--oxy-ease); }
 
-/* ── Sticky header (>= 641px): top bar + tab strip stay in view. The strip is solid, so what
+/* ── Sticky header (>= 640px): top bar + tab strip stay in view. The strip is solid, so what
    scrolls under it never shows through; its shadow grows as you scroll (--oxy-scroll is set in
    main.jsx). overflow-x: clip (not hidden) so sticky still works against the page scroll. ── */
-@media (min-width: 641px) {
+@media (min-width: 640px) {
   .elb-app-root { overflow-x: clip !important; }
   .elb-topbar { position: sticky; top: 0; z-index: 30; }
   .elb-tabsbar {

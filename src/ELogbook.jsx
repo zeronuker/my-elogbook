@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useSyncExternalStore } from "react";
 import DOMPurify from "dompurify";
 import { db } from "./firebase";
 import { doc, setDoc, getDoc, getDocsFromServer, collection } from "firebase/firestore";
@@ -44,6 +44,7 @@ const closingCls = (exit) => (exit.closing ? " elb-closing" : "");
 import FlightSummaryTab from "./FlightSummaryTab";
 import LogbookTab from "./LogbookTab";
 import MainTabs from "./MainTabs";
+import { pruneVideos } from "./yearFilm/store.js";
 import CalendarView from "./CalendarView";
 import { SectorsIcon, CalendarIcon, MapIcon } from "./SubTabIcons";
 import MapView from "./MapView";
@@ -76,6 +77,8 @@ const timeOnly = (full) => (full ? full.split(" · ").pop() : "—");
 export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount, onReauthAndDelete, onReauthAndDeleteGoogle, onReauthAndDeleteGooglePopup, userProvider, update, updateReady }) {
   // Without an account: everything stays on this device. No cloud, no Duty Log link, no offline maps.
   const isGuest = !!user?.isGuest;
+  const narrowTabs = useSyncExternalStore(onNarrowChange, isNarrow);
+  useEffect(() => { pruneVideos().catch(() => {}); }, []);   // saved Year in Review videos go after 30 days
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [data, setData] = useState(initialData);
@@ -1279,7 +1282,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
   // Annual Overview is a whole-year view, so the picker drops the month and the arrows step by year.
   const yearOnly = activeTab === "summary" && summarySubTab === "annual";
   // Grand Total and Compliance don't depend on the selected month/year, so the picker is hidden there.
-  // visibility (not display) keeps the header height and the sync chips in place when switching tabs.
+  // Under the title on a phone, visibility keeps the header height; in the tabs row it is left out, so the line runs the full width.
   const showPicker = !(activeTab === "ftl" || (activeTab === "summary" && summarySubTab === "grand"));
   const pickerVis = showPicker ? "visible" : "hidden";
   const yearLocked = isGuest && yearOnly; // greyed, and any tap opens the Paid plan window
@@ -1393,14 +1396,14 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
   const renderMonthYearSelects = (abbreviateMonth) => (
     <div style={{ display: "flex", alignItems: "stretch", gap: 6 }}>
       {!yearOnly && (
-        <Select value={selectedMonth} onChange={handleMonthChange} style={selectStyle}
+        <Select value={selectedMonth} onChange={handleMonthChange} style={abbreviateMonth ? { ...selectStyle, minWidth: 0 } : selectStyle}
           options={MONTHS.map((m, i) => ({ value: i, label: (abbreviateMonth ? m.slice(0, 3) : m).toUpperCase() }))} />
       )}
-      <Select value={titleYear} onChange={handleYearChange} style={{ ...selectStyle, minWidth: 90 }}
+      <Select value={titleYear} onChange={handleYearChange} style={{ ...selectStyle, minWidth: abbreviateMonth ? 0 : 90 }}
         options={YEARS.map(y => ({ value: y, label: y }))} />
     </div>
   );
-  const monthYearSelects = renderMonthYearSelects(false);
+  const monthYearSelects = renderMonthYearSelects(narrowTabs);
   const monthYearSelectsPhone = renderMonthYearSelects(true);
   const atNow = yearOnly ? selectedYear === new Date().getFullYear() : isCurrentPeriod;
   const todayBtn = (activeTab === "logbook" || yearOnly) && (
@@ -1631,20 +1634,22 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
             min-height: calc(61px + var(--ios-edge, 0px) + env(safe-area-inset-top, 0px));
             padding: calc(env(safe-area-inset-top, 0px) + var(--ios-edge, 0px) + 8px) 24px 8px 0 !important;
             display: grid !important; align-items: center; gap: 4px 20px;
-            grid-template-columns: auto 1fr; grid-template-areas: "title icons" "period chips";
+            grid-template-columns: auto 1fr; grid-template-areas: "title icons" ". chips";
           }
           .elb-app-main[data-bar-hidden="true"] .elb-pageheader-top,
           .elb-app-main[data-bar-hidden="true"] .elb-title-col,
           .elb-app-main[data-bar-hidden="true"] .elb-pageheader-right { display: contents !important; }
           .elb-app-main[data-bar-hidden="true"] .elb-title-col > :first-child { grid-area: title; }
-          .elb-app-main[data-bar-hidden="true"] .elb-pageheader-period { display: contents; }
-          .elb-app-main[data-bar-hidden="true"] .elb-pageheader-period > :first-child { grid-area: period; }
-          .elb-app-main[data-bar-hidden="true"] .elb-pageheader-period > :last-child { grid-area: chips; justify-self: end; }
+          .elb-app-main[data-bar-hidden="true"] .elb-chiprow-flash { grid-area: chips; justify-self: end; }
           .elb-app-main[data-bar-hidden="true"] .elb-iconrow-desktop { grid-area: icons; justify-self: end; }
           .elb-app-main[data-bar-hidden="true"] .elb-title-text { font-size: 30px !important; }
         }
-        /* Small tablets (640 to 700px): title column + icon row would run past the screen edge, so tighten the spacing */
-        @media (min-width: 640px) and (max-width: 700px) {
+        /* Above 700px there is room for the sync chip in the same row, just left of the icons */
+        @media (min-width: 701px) {
+          .elb-app-main[data-bar-hidden="true"] .elb-pageheader { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "title chips icons"; }
+        }
+        /* Below 900px: title, chip and icon row would run into each other or past the screen edge, so tighten the spacing */
+        @media (min-width: 640px) and (max-width: 899px) {
           .elb-app-main[data-bar-hidden="true"] .elb-pageheader { gap: 4px 8px; margin-left: 90px; padding-right: 12px !important; }
           .elb-app-main[data-bar-hidden="true"] .elb-iconrow-desktop { gap: 3px !important; }
         }
@@ -1713,19 +1718,10 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
           .elb-app-main[data-bar-hidden="true"] { --elb-logo-top: 10px; --elb-logo-h: 60px; --elb-logo-bottom: 10px; }
           .elb-app-main[data-bar-hidden="true"] .elb-topbar-brand { height: var(--elb-logo-h); align-self: flex-start !important; margin-top: var(--elb-logo-top); }
           .elb-app-main[data-bar-hidden="true"] .elb-pageheader {
-            grid-template-columns: auto auto 1fr; grid-template-areas: "title period icons" ". . chips";
-            /* title, selector and icons share one row, 30px tall, centred on the logo; the chip hangs under the icons */
-            grid-template-rows: 30px auto;
-            padding-top: calc(env(safe-area-inset-top, 0px) + var(--ios-edge, 0px) + var(--elb-logo-top) + (var(--elb-logo-h) - 30px) / 2) !important;
-            padding-bottom: 4px !important;
-          }
-        }
-        /* 1180px and up: room for the sync chip in the same row, just left of the icons. The bar is then only as tall as the logo
-           plus --elb-logo-top above and --elb-logo-bottom below. */
-        @media (min-width: 1180px) {
-          .elb-app-main[data-bar-hidden="true"] .elb-pageheader {
-            grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "title period chips icons";
+            /* title, chip and icons share one row, 30px tall, centred on the logo: the bar is only as tall as the logo
+               plus --elb-logo-top above and --elb-logo-bottom below */
             grid-template-rows: 30px;
+            padding-top: calc(env(safe-area-inset-top, 0px) + var(--ios-edge, 0px) + var(--elb-logo-top) + (var(--elb-logo-h) - 30px) / 2) !important;
             padding-bottom: calc((var(--elb-logo-h) - 30px) / 2 + var(--elb-logo-bottom)) !important;
           }
         }
@@ -1749,10 +1745,37 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
         }
         .elb-iconrow-desktop { display: flex; }
         .elb-offline-inline { display: contents; }
-        .elb-pageheader-period { display: flex; }
+        .elb-tabsrow { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
+        .elb-tabsrow > .elb-maintabs { flex: 1 0 auto; }
+        .elb-pageheader-period { display: flex; margin-left: auto; padding: 3px 24px 3px 0; }
+        /* Sync chip left of the icons. Same padding above and below, with the icons centred on the title */
+        @media (min-width: 640px) {
+          .elb-pageheader { padding-top: 10px !important; padding-bottom: 10px !important; }
+          .elb-pageheader-top { align-items: center !important; }
+          /* the tabs start as far down as the picker beside them (its 3px top padding) */
+          .elb-tabsrow { align-items: flex-start; }
+          .elb-tabsrow > .elb-maintabs { margin-top: 3px; }
+          .elb-pageheader-right { flex-direction: row-reverse !important; align-items: center !important; }
+        }
         .elb-merged-phone { display: none; }
         .elb-chiprow-phone { display: none; }
+        .elb-chiprow-flash { display: flex; }
+        /* iPad portrait and narrower: slimmer tabs leave room for the picker beside them */
+        @media (min-width: 640px) and (max-width: 899px) {
+          .elb-maintab { padding: 7px 10px !important; }
+          .elb-pageheader-period { padding-right: 12px; }
+          /* the sync chip is its icon alone: its words do not fit beside the title and the icons (tap it for the details) */
+          .elb-chiprow-flash .elb-chip-words { display: none; }
+          .elb-chiprow-flash button { min-width: 28px; justify-content: center; }
+        }
+        /* The narrowest of these: offline, with SIGN IN, the row still needs a smaller title and less padding */
+        @media (min-width: 640px) and (max-width: 699px) {
+          .elb-pageheader { padding-left: 12px !important; padding-right: 12px !important; }
+          .elb-pageheader-top { gap: 8px !important; }
+          .elb-pageheader-top .elb-title-text { font-size: 30px !important; }
+        }
         @media (max-width: 639px) {
+          .elb-tabsrow > .elb-maintabs { flex-basis: 100%; }
           .elb-topbar-caam { display: none; }
           .elb-topbar-username { max-width: min(100%, 180px); }
           .elb-pageheader-right { gap: 6px !important; }
@@ -1891,7 +1914,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
           <div className="elb-iconrow-desktop" style={{ gap: 6, justifyContent: "flex-end", alignItems: "center" }}>
             {iconButtonsRow}
           </div>
-          {/* PHONE-ONLY: sync chips stack under the icons (desktop/tablet render them inside the period row below) */}
+          {/* Sync chip under the icons */}
           <div className="elb-chiprow-phone elb-chiprow-flash" style={{ justifyContent: "flex-end", alignItems: "center" }}>
             {syncChipsGroup}
           </div>
@@ -1901,9 +1924,21 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
         </div>
         </div>
 
-        {/* PERIOD ROW (desktop/tablet only): prev/next month + month/year selects + today, left; sync chips, right */}
-        <div className="elb-pageheader-period" style={{ alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-          <div {...pickerLock} style={{ display: "flex", alignItems: "stretch", gap: 8, visibility: pickerVis }}>
+        </div>
+      </div>
+
+        {/* ── TABS ── with the period picker at the end of the row (on a phone it is under the title instead) */}
+        <MainTabs
+          active={activeTab}
+          onChange={setActiveTab}
+          tabs={[
+            { id: "logbook",  icon: <TabLogbookIcon />, label: "LOGBOOK" },
+            { id: "summary",  icon: <TabSummaryIcon />, label: "FLIGHT SUMMARY" },
+            { id: "ftl",      icon: <TabLimitsIcon />,  label: "COMPLIANCE" },
+          ]}
+          aside={showPicker &&
+        <div className="elb-pageheader-period">
+          <div {...pickerLock} style={{ display: "flex", alignItems: "stretch", gap: 8 }}>
             <button
               onClick={() => (yearOnly ? stepYear(-1) : stepMonth(-1))}
               disabled={isFirstPeriod}
@@ -1937,21 +1972,8 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
             </button>
             {todayBtn}
           </div>
-          {syncChipsGroup}
         </div>
-
-        </div>
-      </div>
-
-        {/* ── TABS ── */}
-        <MainTabs
-          active={activeTab}
-          onChange={setActiveTab}
-          tabs={[
-            { id: "logbook",  icon: <TabLogbookIcon />, label: "LOGBOOK" },
-            { id: "summary",  icon: <TabSummaryIcon />, label: "FLIGHT SUMMARY" },
-            { id: "ftl",      icon: <TabLimitsIcon />,  label: "COMPLIANCE" },
-          ]}
+          }
         />
 
       {bannerExit.mounted && (
@@ -2059,6 +2081,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
             setSubTab={setSummarySubTab}
             paxOf={paxOf}
             guest={isGuest}
+            uid={user.uid}
           />
         )}
 
@@ -2478,6 +2501,11 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
     </PaidPlanContext.Provider>
   );
 }
+
+// Below 900px the picker beside the tabs shows the short month name.
+const narrowQuery = () => window.matchMedia("(max-width: 899px)");
+const onNarrowChange = notify => { const m = narrowQuery(); m.addEventListener("change", notify); return () => m.removeEventListener("change", notify); };
+const isNarrow = () => narrowQuery().matches;
 
 const iconBtnStyle = {
   background: "var(--cb-surface-2)",

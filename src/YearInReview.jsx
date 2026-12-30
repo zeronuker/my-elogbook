@@ -9,7 +9,7 @@ import { computeYearStats } from "./yearStats.js";
 // The film loads only when someone presses play, so it adds nothing to the app's start-up.
 const YearFilm = lazy(() => import("./YearFilm.jsx"));
 
-function Entry({ data, year, settings, paxOf, children }) {
+function Entry({ data, year, settings, paxOf, uid, children }) {
   const [open, setOpen] = useState(null);   // { audio, id } while the film shows. iPad and iPhone allow sound only when it starts inside the press.
   const film = useExitAnim(!!open, open); // keeps the film on screen while it fades out
   const play = () => { const ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); setOpen({ audio: ac, id: Date.now() }); };
@@ -29,7 +29,7 @@ function Entry({ data, year, settings, paxOf, children }) {
           CLICK TO PLAY
         </span>
       </button>
-      <Suspense fallback={null}>{film.mounted && <YearFilm key={film.payload.id} st={st} year={year} settings={settings} audio={film.payload.audio} closing={film.closing} onClose={close} />}</Suspense>
+      <Suspense fallback={null}>{film.mounted && <YearFilm key={film.payload.id} st={st} year={year} uid={uid} settings={settings} audio={film.payload.audio} closing={film.closing} onClose={close} />}</Suspense>
     </>
   );
 }

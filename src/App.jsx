@@ -25,6 +25,7 @@ import { COMING_SOON } from './signups'
 import DrawnLoader from '@brand/DrawnLoader'
 import SplashScreen from '@brand/SplashScreen'
 import { useExitAnim } from './useExitAnim'
+import { dropVideos } from './yearFilm/store.js'
 
 // Set while the app is being used without an account; survives reloads.
 const GUEST_MODE_KEY = 'elb_guest'
@@ -187,6 +188,7 @@ function App() {
     localStorage.setItem('elb_pending_delete', uid) // from here on it has to be finished, now or on the next start
     await Promise.all(logbook.docs.map(d => deleteDoc(d.ref)))
     await deleteDoc(doc(db, 'users', uid, 'profile', 'data'))
+    await dropVideos().catch(() => {}) // saved Year in Review videos on this device
   }
 
   // GDPR erasure: anonymise the user's feedback submissions (blank uid + email,

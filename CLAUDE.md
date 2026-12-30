@@ -4,7 +4,8 @@
 
 - Before any change that touches the screen, read `brand-kit/DESIGN.md` and build to it. If the folder is empty,
   run `git submodule update --init brand-kit`. If it still cannot be read, stop and tell the user.
-- After a screen change, run only `npm run check:brand` (about a second), then say "Full test not run".
+- After a screen change, run only `npm run check:brand` (about a second), then say "Full test not run". Skip
+  `check:brand` for a small change.
 - **Run the full test only when the user asks** ("run the full test"): browser checks, screenshots, every device
   size, dark and light, and the pass / fail table in DESIGN.md section 10. Never claim something was checked
   when it was not.

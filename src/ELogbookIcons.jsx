@@ -80,7 +80,7 @@ export function SyncChip({ job, rest, lines, onRetry, local }) {
       >
         <span style={{ display: "inline-flex", gap: 3 }}>{job ? iconsOf(job) : local ? ICON.phone : ICON.cloud}</span>
         {!job && !local && rest.pending && <i aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: AMBER, boxShadow: `0 0 6px ${AMBER}` }} />}
-        {label}
+        <span className="elb-chip-words">{label}</span>
       </button>
       {card.mounted && (
         <div className={card.closing ? "elb-fade elb-closing" : "elb-fade"} role="status" style={{
