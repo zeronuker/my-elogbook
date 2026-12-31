@@ -8,6 +8,7 @@
     "build": "node brand-kit/scripts/write-build-info.mjs && vite build",
     "lint": "eslint .",
     "check:pdf": "node scripts/check-logbook-pdf.mjs",
+    "check:motion": "node scripts/check-motion-settings.mjs",
     "check:brand": "node brand-kit/scripts/check-brand.mjs",
     "check:fit": "node scripts/check-fit.mjs",
     "preview": "vite preview",

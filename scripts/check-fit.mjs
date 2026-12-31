@@ -61,9 +61,13 @@ const run = async width => {
   }, selector, text.toUpperCase(), n)
   const esc = () => page.keyboard.press('Escape').then(() => sleep(900))
 
+  // Screens come in only after the splash has gone, so measuring under it reports content still off to the side.
+  const splashGone = () => page.waitForFunction(() => !document.querySelector('.cb-splash'), { timeout: 30000 })
+
   // Real login flow (landing, log in, sign up): ?reallogin=1 in this throw-away profile only.
   await page.goto(`${BASE}/?reallogin=1`)
   await page.waitForSelector('.onb-screen.active')
+  await splashGone()
   await check('landing')
   for (const [card, label] of [['LOG IN', 'log in'], ['SIGN UP', 'sign up']]) {
     await page.evaluate(t => [...document.querySelectorAll('.onb-screen.active div')]
@@ -77,6 +81,7 @@ const run = async width => {
   // Logged-in app via the dev bypass.
   await page.goto(`${BASE}/?devbypass=1`)
   await page.waitForSelector('.elb-maintab', { timeout: 30000 })
+  await splashGone()
   for (const tab of ['LOGBOOK', 'FLIGHT SUMMARY', 'COMPLIANCE']) {
     await click('.elb-maintab', tab)
     await check(`tab ${tab}`)

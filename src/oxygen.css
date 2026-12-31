@@ -191,7 +191,7 @@ tr.elb-row-in  {
 tr.elb-row-in > td { animation: oxy-row-flash calc(var(--elb-dur, 260ms) * 4) var(--oxy-ease); }
 tr.elb-row-out { animation-name: oxy-row-out !important; animation-timing-function: var(--oxy-ease) !important; }
 /* Deleting: slower panel collapse, then slower row exit (LogbookTab sets data-removing and times its steps at 1.8x) */
-tbody[data-removing] td[colspan] > div[style*="grid-template-rows"] { transition-duration: calc(var(--elb-dur, 260ms) * 1.8) !important; transition-timing-function: var(--oxy-ease) !important; }
+tbody[data-removing] td[colspan] > div[style*="grid-template-rows"] { transition-duration: calc(var(--elb-dur, 260ms) * 1.08) !important; transition-delay: calc(var(--elb-dur, 260ms) * 0.72) !important; transition-timing-function: var(--oxy-ease) !important; }
 tbody[data-removing] tr.elb-row-out { animation-duration: calc(var(--elb-dur, 260ms) * 1.8) !important; }
 
 /* ── Sync chips: elastic pop when a save/sync check lands (class set in ELogbookIcons.jsx) ── */

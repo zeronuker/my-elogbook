@@ -69,6 +69,14 @@ export const FONT_FAMILIES = {
 
 export const ANIM_SPEED_MS = { normal: 260, slow: 600, slower: 1100 };
 
+// Saves made before Page transitions had their own settings start from the animation ones
+// (DESIGN.md 7.1). Spread it before the saved settings, so a saved page choice wins.
+export const pageSeed = (saved) => ({
+  pageEnabled: saved.animEnabled !== false,
+  pageStyle: !saved.animStyle || saved.animStyle === "slide" ? "slide" : "rise", // Cascade has no page version
+  pageSpeed: saved.animSpeed || "normal",
+});
+
 // Row density sets cell top/bottom padding; column density sets cell left/right padding.
 export const DENSITY_PAD = {
   compact:  "3px",

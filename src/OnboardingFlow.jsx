@@ -1,5 +1,5 @@
 import { useState, useEffect, useId, useRef, memo } from 'react';
-import { exitMs } from './useExitAnim';
+import { pageMs } from './pageMs';
 import { auth } from './firebase';
 import GoogleSignInButton from './GoogleSignInButton';
 import { COMING_SOON } from './signups';
@@ -231,6 +231,9 @@ const ScreenSignUp2 = memo(({ formData, updateFormData, isLoading, goTo }) => {
 });
 
 // Screen: Landing
+// screen order, for which way a change slides
+const MODES = ['landing', 'login', 'signup1', 'emailVerification', 'signup2', 'forgotPassword', 'logout', 'accountDeleted', 'verifyResult', 'done'];
+
 const ScreenLanding = memo(({ goTo, onGuest }) => {
   const [legal, setLegal] = useState(null);
   return (
@@ -574,8 +577,10 @@ function OnboardingFlow({
   updateReady,
   onGuest,
 }) {
+  // Start on the screen that was asked for, so the landing page never flashes past first.
   const [authMode, setAuthMode] = useState(() =>
-    user?.providerData?.[0]?.providerId === 'google.com' ? 'signup2' : 'landing'
+    showLogoutConfirm ? 'logout' : showAccountDeleted ? 'accountDeleted' : verifyAction ? 'verifyResult'
+      : user?.providerData?.[0]?.providerId === 'google.com' ? 'signup2' : 'landing'
   );
   const [formData, setFormData] = useState({
     email: '',
@@ -610,6 +615,13 @@ function OnboardingFlow({
     hasNumber: false,
     hasSymbol: false
   });
+
+  // These screens use the default Animations: the style for the windows they open (Privacy Notice), and on,
+  // whatever the signed-out pilot had picked. The device's Reduce motion still applies.
+  useEffect(() => {
+    document.documentElement.dataset.inner = 'slide';
+    delete document.documentElement.dataset.reduceMotion;
+  }, []);
 
   // Listen for email verification
   useEffect(() => {
@@ -667,16 +679,21 @@ function OnboardingFlow({
     }
   };
 
-  // The screen being left stays on top for one exit animation while it fades out
+  // A screen change is a page move: the old screen leaves, then the new one enters. These screens show before
+  // anyone's settings are known, so they always use the default (Slide, Normal).
   const [leavingMode, setLeavingMode] = useState(null);
+  const [moved, setMoved] = useState(null); // { dir } once a screen has changed: the next one waits its turn
+  const [gone, setGone] = useState(false); // leaving for the guest logbook
+  const enterGuest = () => { setGone(true); setTimeout(onGuest, pageMs()); };
   const leaveT = useRef(0);
   useEffect(() => () => clearTimeout(leaveT.current), []);
 
   const goTo = (mode) => {
     if (mode !== authMode) {
       setLeavingMode(authMode);
+      setMoved({ dir: MODES.indexOf(mode) > MODES.indexOf(authMode) ? 1 : -1 });
       clearTimeout(leaveT.current);
-      leaveT.current = setTimeout(() => setLeavingMode(null), exitMs());
+      leaveT.current = setTimeout(() => setLeavingMode(null), pageMs());
     }
     setAuthMode(mode);
     // BUG 7 FIX: Clear error messages when navigating between screens
@@ -708,7 +725,7 @@ function OnboardingFlow({
       justify-content: center;
       padding: 20px;
       z-index: 1000;
-      overflow: auto;
+      overflow: hidden auto;
     }
 
     .onb-container::before {
@@ -724,14 +741,13 @@ function OnboardingFlow({
 
     .onb-screen { display: none; }
     .onb-screen.active { display: flex; flex-direction: column; align-items: center; justify-content: center; margin: auto; } /* auto margin: a tall screen starts at the top and scrolls, instead of being cut off */
-    /* Replays each time a screen becomes active (display none → flex) */
+    /* The motion comes from .elb-page (index.css). The new screen waits for the old one to leave. */
     @media (prefers-reduced-motion: no-preference) {
-      .onb-screen.active { animation: elb-rise var(--elb-dur, 260ms) var(--cb-ease); }
+      .onb-screen.next.active, html[data-reduce-motion="true"] .onb-screen.next.active { animation-delay: var(--elb-page-dur, 260ms) !important; }
     }
     .onb-screen.leaving {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       position: absolute; inset: 0; padding: inherit; pointer-events: none;
-      animation: cb-fade-out var(--elb-dur, 260ms) var(--cb-ease-in) forwards;
     }
 
     .onb-prog-bar {
@@ -1210,7 +1226,7 @@ function OnboardingFlow({
   const progressPercent = showProgress ? ((signupIndex + 1) / signupModes.length) * 100 : 0;
 
   const screens = {
-    landing: <ScreenLanding goTo={goTo} onGuest={onGuest} />,
+    landing: <ScreenLanding goTo={goTo} onGuest={enterGuest} />,
     login: <ScreenLogin onLogin={onLogin} signupError={signupError} isLoading={isLoading} onClearError={onClearError} goTo={goTo} onGoogleCredential={onGoogleCredential} onGoogleAuth={onGoogleAuth} active={authMode === 'login'} />,
     signup1: <ScreenSignUp1 formData={formData} updateFormData={updateFormData} passwordValidation={passwordValidation} onSignup={onSignup} onGoogleAuth={onGoogleAuth} onGoogleCredential={onGoogleCredential} active={authMode === 'signup1'} signupError={signupError} isLoading={isLoading} goTo={goTo} />,
     emailVerification: <ScreenEmailVerification email={user?.email || formData.email} onResendVerification={onResendVerification} />,
@@ -1242,7 +1258,7 @@ function OnboardingFlow({
       )}
       <div className="onb-container">
         {Object.entries(screens).map(([mode, component]) => (
-          <div key={mode} className={`onb-screen ${authMode === mode ? 'active' : leavingMode === mode ? 'leaving' : ''}`}>
+          <div key={mode} style={{ '--dir': moved?.dir ?? 1 }} className={'onb-screen' + (authMode === mode ? ` active elb-page elb-anim-slide${moved ? ' next' : ''}${gone ? ' elb-leaving' : ''}` : leavingMode === mode ? ' leaving elb-page elb-anim-slide elb-leaving' : '')}>
             {component}
           </div>
         ))}
@@ -1254,6 +1270,7 @@ function OnboardingFlow({
           position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', '--cf-c': '10px',
           fontFamily: "var(--cb-font-mono)", fontSize: 12,
           color: 'var(--cb-ink)', zIndex: 9999, whiteSpace: 'nowrap',
+          animation: 'cb-pop-in calc(var(--cb-dur) * 2) var(--cb-spring)',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <span style={{ color: 'var(--cb-accent)' }}>↑</span>

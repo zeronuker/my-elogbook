@@ -13,6 +13,8 @@ import DatePicker from "@brand/DatePicker";
 import { useEscClose } from "./useEscClose";
 import { useScrollLock } from "./useScrollLock";
 import { ANIM_SPEED_MS } from "./logbookConstants";
+import PageSwitch from "./PageSwitch";
+import { showInner } from "@brand/motion";
 import OfflineMapsTab from "./OfflineMapsTab";
 import { useMapUpdate } from "./useMapUpdate";
 import { Locked, Lockable, LockedLabel, PaidChip, usePaidPlan } from "./PaidPlan";
@@ -65,6 +67,9 @@ export const DEFAULT_SETTINGS = {
   animEnabled: true,
   animStyle: "slide",
   animSpeed: "normal",
+  pageEnabled: true,
+  pageStyle: "slide",
+  pageSpeed: "normal",
   // Preferences
   dateFormat: "D",
   rowsPerPage: 15,
@@ -123,6 +128,9 @@ const TAB_DEFAULTS = {
     animEnabled: true,
     animStyle: "slide",
     animSpeed: "normal",
+    pageEnabled: true,
+    pageStyle: "slide",
+    pageSpeed: "normal",
   },
   logbook: {
     dateFormat: "D",
@@ -159,14 +167,14 @@ export default function SettingsModal({ open, onClose, settings, onSave, onPrevi
   const draftRef = useRef(draft);
   useEffect(() => { draftRef.current = draft; }, [draft]);
 
-  // Reset tab/flash when Settings opens. If a caller passed initialTab, honour it on each open.
-  useEffect(() => {
-    if (open) {
-      setTab(OLD_TAB_IDS[initialTab] || initialTab || "profile");
-      setSavedFlash(false);
-      setFootState(null);
-    }
-  }, [open, initialTab]);
+  // Reset tab/flash when Settings opens, honouring a caller's initialTab. During render: after it,
+  // the last tab would show first and then animate away.
+  const opening = open ? startTab : null;
+  const [opened, setOpened] = useState(opening);
+  if (opening !== opened) {
+    setOpened(opening);
+    if (opening) { setTab(opening); setSavedFlash(false); setFootState(null); }
+  }
 
   // Sync draft from settings only when Settings opens — NOT on every settings
   // reference change while open (the cloud save's onSnapshot confirmation fires
@@ -258,20 +266,26 @@ export default function SettingsModal({ open, onClose, settings, onSave, onPrevi
     );
   }
 
-  const anim = { style: draft.animStyle === "stagger" ? "cascade" : draft.animStyle, ms: draft.animEnabled === false ? 0 : ANIM_SPEED_MS[draft.animSpeed] || ANIM_SPEED_MS.normal };
+  const anim = { ms: draft.animEnabled === false ? 0 : ANIM_SPEED_MS[draft.animSpeed] || ANIM_SPEED_MS.normal };
+
+  // A tab is inside the window, so it follows Animations like the rest of it: old out, then new in.
+  const wrapPane = (id, pane) => (
+    <PageSwitch inWindow pageKey={id} className="cbs-pane-in"
+      onSwap={(el) => { el.parentElement.scrollTop = 0; }}>{pane}</PageSwitch>
+  );
 
   return (
     <>
       <style>{settingsCss}</style>
       <SettingsWindow appName="eLogbook" version={currentVersion(CHANGELOG)} tabs={tabs} active={tab}
-        onTab={changeTab} onClose={close} closing={closing} anim={anim} footer={footer} zIndex={2090}>
+        onTab={changeTab} onClose={close} closing={closing} anim={anim} wrapPane={wrapPane} escByApp footer={footer} zIndex={2090}>
         {tab === "profile"    && <ProfileTab    d={draft} upd={upd} userEmail={userEmail} onDeleteAccount={onDeleteAccount} onReauthAndDelete={onReauthAndDelete} onReauthAndDeleteGoogle={onReauthAndDeleteGoogle} onReauthAndDeleteGooglePopup={onReauthAndDeleteGooglePopup} userProvider={userProvider} onSignIn={onSignIn} />}
         {tab === "appearance" && <AppearanceTab d={draft} upd={upd} />}
         {tab === "logbook"    && <LogbookTab    d={draft} upd={upd} dutyLogStatus={dutyLogStatus} guest={guest} />}
         {tab === "maps"       && (guest
           ? <><div className="sm-title-chip"><PaidChip text="Paid" /></div><Locked text={null}><fieldset className="sm-plain" disabled><OfflineMapsTab locked /></fieldset></Locked></>
           : <OfflineMapsTab />)}
-        {tab === "about"      && <AboutTab onFeedback={onFeedback} onGuide={onGuide} needRefresh={needRefresh} updateServiceWorker={updateServiceWorker} checkForUpdate={checkForUpdate} checkingUpdate={checkingUpdate} updateChecked={updateChecked} currentBuildVersion={currentBuildVersion} autoUpdateDisabled={autoUpdateDisabled} setAutoUpdateDisabled={setAutoUpdateDisabled} animStyle={draft.animStyle} />}
+        {tab === "about"      && <AboutTab onFeedback={onFeedback} onGuide={onGuide} needRefresh={needRefresh} updateServiceWorker={updateServiceWorker} checkForUpdate={checkForUpdate} checkingUpdate={checkingUpdate} updateChecked={updateChecked} currentBuildVersion={currentBuildVersion} autoUpdateDisabled={autoUpdateDisabled} setAutoUpdateDisabled={setAutoUpdateDisabled} />}
       </SettingsWindow>
     </>
   );
@@ -358,7 +372,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
         </button>
       ) : needsPassword ? (
         /* ── Password re-auth prompt (email/password users) ── */
-        <div key="pw" className="sm-delete-confirm elb-anim-rise">
+        <div key="pw" className="sm-delete-confirm elb-anim-rise" ref={showInner} data-inner-box="">
           <div className="sm-delete-warn">Confirm your identity</div>
           <div className="sm-delete-body">
             Enter your password to delete your account and all your logbook data for good.
@@ -405,7 +419,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
         </div>
       ) : needsGoogleReauth ? (
         /* ── Google re-auth prompt (Google users) — uses GIS so it works on PWA ── */
-        <div key="google" className="sm-delete-confirm elb-anim-rise">
+        <div key="google" className="sm-delete-confirm elb-anim-rise" ref={showInner} data-inner-box="">
           <div className="sm-delete-warn">Confirm your identity</div>
           <div className="sm-delete-body">
             Confirm with Google to delete your account and all your logbook data for good.
@@ -449,7 +463,7 @@ function ProfileTab({ d, upd, userEmail, onDeleteAccount, onReauthAndDelete, onR
         </div>
       ) : (
         /* ── Initial confirmation panel ── */
-        <div key="confirm" className="sm-delete-confirm elb-anim-rise">
+        <div key="confirm" className="sm-delete-confirm elb-anim-rise" ref={showInner} data-inner-box="">
           <div className="sm-delete-warn">This can't be undone</div>
           <div className="sm-delete-body">
             This deletes your logbook data, carry-forward hours and eLOGBOOK account for good.
@@ -519,6 +533,8 @@ function AppearanceTab({ d, upd }) {
   const brightness = Number(d.brightness) || 100;
   const accentPreset = d.accentPreset || "gradient";
   const animOn = d.animEnabled !== false;
+  const pageOn = d.pageEnabled !== false;
+  const speeds = [{ value: "normal", label: "Normal" }, { value: "slow", label: "Slow" }, { value: "slower", label: "Slower" }];
 
   return (
     <>
@@ -560,23 +576,38 @@ function AppearanceTab({ d, upd }) {
         </SettingsRow>
       </SettingsSection>
 
-      <SettingsSection title="Animation">
-        <SettingsRow label="Enable animations" hint="Also off when your device has reduced motion turned on">
+      <SettingsSection title="Page transitions">
+        <SettingsRow label="Page transitions">
+          <Switch label="Page transitions" on={pageOn} onChange={(v) => upd({ pageEnabled: v })} />
+        </SettingsRow>
+        <Reveal open={pageOn}>
+          <SettingsRow label="Style" wide>
+            <Seg label="Page transition style" value={["slide", "rise", "fade"].includes(d.pageStyle) ? d.pageStyle : "slide"}
+              onChange={(v) => upd({ pageStyle: v })}
+              options={[{ value: "slide", label: "Slide" }, { value: "rise", label: "Rise" }, { value: "fade", label: "Fade" }]} />
+          </SettingsRow>
+          <SettingsRow label="Speed" wide>
+            <Seg label="Page transition speed" value={d.pageSpeed || "normal"} onChange={(v) => upd({ pageSpeed: v })} options={speeds} />
+          </SettingsRow>
+        </Reveal>
+      </SettingsSection>
+
+      <SettingsSection title="Animations">
+        <SettingsRow label="Enable animations">
           <Switch label="Enable animations" on={animOn} onChange={(v) => upd({ animEnabled: v })} />
         </SettingsRow>
         <Reveal open={animOn}>
           <SettingsRow label="Animate row detail panel">
             <Switch label="Animate row detail panel" on={d.panelExpandAnimation !== false} onChange={(v) => upd({ panelExpandAnimation: v })} />
           </SettingsRow>
-          <SettingsRow label="Transition style" wide>
+          <SettingsRow label="Style" wide>
             <Seg label="Transition style"
               value={["slide", "rise", "stagger"].includes(d.animStyle) ? d.animStyle : "slide"}
               onChange={(v) => upd({ animStyle: v })}
-              options={[{ value: "slide", label: "Slide" }, { value: "rise", label: "Fade rise" }, { value: "stagger", label: "Cascade" }]} />
+              options={[{ value: "slide", label: "Slide" }, { value: "rise", label: "Rise" }, { value: "stagger", label: "Cascade" }]} />
           </SettingsRow>
           <SettingsRow label="Speed" wide>
-            <Seg label="Animation speed" value={d.animSpeed || "normal"} onChange={(v) => upd({ animSpeed: v })}
-              options={[{ value: "normal", label: "Normal" }, { value: "slow", label: "Slow" }, { value: "slower", label: "Slower" }]} />
+            <Seg label="Animation speed" value={d.animSpeed || "normal"} onChange={(v) => upd({ animSpeed: v })} options={speeds} />
           </SettingsRow>
         </Reveal>
       </SettingsSection>
@@ -768,7 +799,7 @@ function LogbookTab({ d, upd, dutyLogStatus, guest }) {
 // ════════════════════════════════════════════════════════════════════
 //  ABOUT TAB
 // ════════════════════════════════════════════════════════════════════
-function AboutTab({ onFeedback, onGuide, needRefresh, updateServiceWorker, checkForUpdate, checkingUpdate, updateChecked, currentBuildVersion, autoUpdateDisabled, setAutoUpdateDisabled, animStyle }) {
+function AboutTab({ onFeedback, onGuide, needRefresh, updateServiceWorker, checkForUpdate, checkingUpdate, updateChecked, currentBuildVersion, autoUpdateDisabled, setAutoUpdateDisabled }) {
   const [legal, setLegal] = useState(null); // "terms" | "privacy" | null
   const [kept, setKept] = useState(null);   // the device agreed not to clear this app's storage (null until known)
   useEffect(() => { Promise.resolve(navigator.storage?.persisted?.()).then(p => setKept(!!p)); }, []);
@@ -818,7 +849,7 @@ function AboutTab({ onFeedback, onGuide, needRefresh, updateServiceWorker, check
             <button type="button" className="cbs-btn" onClick={() => setLegal("privacy")}>Privacy Notice</button>
           </div>
         </SettingsRow>
-        <LegalModal doc={legal} onClose={() => setLegal(null)} animStyle={animStyle} />
+        <LegalModal doc={legal} onClose={() => setLegal(null)} />
       </SettingsSection>
 
       <SettingsSection title="Changelog">

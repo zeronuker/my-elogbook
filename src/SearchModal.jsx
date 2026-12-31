@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import PageSwitch from "./PageSwitch";
 import { parseHHMM } from "./logbookCalculations";
 import ChamferFrame from "@brand/ChamferFrame";
 import { useExitAnim } from "./useExitAnim";
@@ -41,12 +42,14 @@ export default function SearchModal({ open, onClose, monthData, dutyLogEntries, 
   const inputRef = useRef(null);
   const listRef = useRef(null);
 
+  // Reset on opening, during render: after it, the last search's page would show first and then animate away.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) { setQuery(""); setActiveIndex(0); }
+  }
   useEffect(() => {
-    if (open) {
-      setQuery("");
-      setActiveIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 0);
-    }
+    if (open) setTimeout(() => inputRef.current?.focus(), 0);
   }, [open]);
 
   useEscClose(open, onClose);
@@ -108,8 +111,6 @@ export default function SearchModal({ open, onClose, monthData, dutyLogEntries, 
     return hits;
   }, [query, monthData, dutyLogEntries]);
 
-  useEffect(() => { setActiveIndex(0); }, [query]);
-
   // The page follows the highlighted result, so arrow keys cross page boundaries.
   const totalPages = Math.ceil(results.length / PAGE_SIZE);
   const page = Math.floor(activeIndex / PAGE_SIZE);
@@ -125,12 +126,6 @@ export default function SearchModal({ open, onClose, monthData, dutyLogEntries, 
     setActiveIndex(p * PAGE_SIZE);
     if (isTouch()) inputRef.current?.blur(); else inputRef.current?.focus();
   };
-
-  // On a page change, bring the highlighted row into view (top after ↓ or a
-  // page click, bottom after ↑).
-  useEffect(() => {
-    listRef.current?.querySelector(".srch-result.focus")?.scrollIntoView({ block: "nearest" });
-  }, [page]);
 
   const handleSelect = (hit) => {
     onJumpTo(hit);
@@ -174,7 +169,8 @@ export default function SearchModal({ open, onClose, monthData, dutyLogEntries, 
             <input
               ref={inputRef}
               value={query}
-              onChange={e => setQuery(e.target.value)}
+              // new words start at the top of page 1 in the same render, so nothing old is animated out
+              onChange={e => { setQuery(e.target.value); setActiveIndex(0); if (listRef.current) listRef.current.scrollTop = 0; }}
               onKeyDown={handleKeyDown}
               placeholder="Airport, markings, captain, crew, remarks…"
             />
@@ -195,33 +191,36 @@ export default function SearchModal({ open, onClose, monthData, dutyLogEntries, 
           {query.trim() !== "" && results.length === 0 && (
             <div className="srch-empty elb-fade">No flights match "{query.trim()}".</div>
           )}
-          {results.slice(pageStart, pageStart + PAGE_SIZE).map((hit, n) => (
-            <div
-              key={`${hit.monthKey}-${hit.row.id}`}
-              className={"srch-result" + (pageStart + n === activeIndex ? " focus" : "")}
-              onMouseEnter={() => setActiveIndex(pageStart + n)}
-              onClick={() => handleSelect(hit)}
-            >
-              <div className="srch-date">
-                {String(parseInt(hit.row.date, 10) || "").padStart(2, "0")} {MONTHS_SHORT[hit.monthIdx]}
-                <b>{hit.year}</b>
+          {/* a new page of results comes in once the old one has left; then the highlighted row is brought into view */}
+          <PageSwitch key={query} inWindow pageKey={page} onSwap={(el) => el.querySelector(".srch-result.focus")?.scrollIntoView({ block: "nearest" })}>
+            {results.slice(pageStart, pageStart + PAGE_SIZE).map((hit, n) => (
+              <div
+                key={`${hit.monthKey}-${hit.row.id}`}
+                className={"srch-result" + (pageStart + n === activeIndex ? " focus" : "")}
+                onMouseMove={() => setActiveIndex(pageStart + n)}
+                onClick={() => handleSelect(hit)}
+              >
+                <div className="srch-date">
+                  {String(parseInt(hit.row.date, 10) || "").padStart(2, "0")} {MONTHS_SHORT[hit.monthIdx]}
+                  <b>{hit.year}</b>
+                </div>
+                <div className="srch-route">
+                  {hit.tag === "Departure" ? highlightMatch(hit.row.departure, query) : (hit.row.departure || "—")}
+                  <span className="srch-arw">→</span>
+                  {hit.tag === "Arrival" ? highlightMatch(hit.row.arrival, query) : (hit.row.arrival || "—")}
+                </div>
+                <div className="srch-detail">
+                  {hit.tag === "Markings" ? highlightMatch(hit.row.markings, query) : (hit.row.markings || "—")}
+                  {" · "}
+                  {hit.tag === "Captain" ? highlightMatch(hit.row.captain, query) : (hit.row.captain || "—")}
+                  {hit.row.type && <> · {hit.row.type}</>}
+                  {hit.tag === "Remarks" && <> · <span className="srch-detail-hit">{highlightMatch(hit.matchText, query)}</span></>}
+                  {hit.tag === "Crew" && <> · crew: <span className="srch-detail-hit">{highlightMatch(hit.matchText, query)}</span></>}
+                </div>
+                <div className="srch-tag">{hit.tag}</div>
               </div>
-              <div className="srch-route">
-                {hit.tag === "Departure" ? highlightMatch(hit.row.departure, query) : (hit.row.departure || "—")}
-                <span className="srch-arw">→</span>
-                {hit.tag === "Arrival" ? highlightMatch(hit.row.arrival, query) : (hit.row.arrival || "—")}
-              </div>
-              <div className="srch-detail">
-                {hit.tag === "Markings" ? highlightMatch(hit.row.markings, query) : (hit.row.markings || "—")}
-                {" · "}
-                {hit.tag === "Captain" ? highlightMatch(hit.row.captain, query) : (hit.row.captain || "—")}
-                {hit.row.type && <> · {hit.row.type}</>}
-                {hit.tag === "Remarks" && <> · <span className="srch-detail-hit">{highlightMatch(hit.matchText, query)}</span></>}
-                {hit.tag === "Crew" && <> · crew: <span className="srch-detail-hit">{highlightMatch(hit.matchText, query)}</span></>}
-              </div>
-              <div className="srch-tag">{hit.tag}</div>
-            </div>
-          ))}
+            ))}
+          </PageSwitch>
         </div>
 
         {totalPages > 1 && (

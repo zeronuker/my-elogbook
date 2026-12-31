@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef, Fragment } from "react";
+import { playInner } from "@brand/motion";
 import RollingTime from "./RollingTime";
 import { getCoords } from "./airportCoords";
 import {
@@ -59,6 +60,30 @@ export default function LogbookTab({
     }, step);
   };
 
+  // Opening and closing a row's panel, and swapping in its delete confirm: the contents follow the Animations style.
+  const wasExpanded = useRef(expandedRowIdx);
+  const wasConfirm = useRef(confirmDeleteRowIdx);
+  useLayoutEffect(() => {
+    const before = wasExpanded.current, confirmBefore = wasConfirm.current;
+    wasExpanded.current = expandedRowIdx;
+    wasConfirm.current = confirmDeleteRowIdx;
+    if (before === expandedRowIdx) {
+      // the confirm and the button share one element, so it has to be replayed by hand
+      if (confirmBefore !== confirmDeleteRowIdx) playInner(tbodyRef.current?.querySelector(`[data-unfold="${expandedRowIdx}"] [data-inner-box]`), true);
+      return;
+    }
+    const panel = (i) => tbodyRef.current?.querySelector(`[data-unfold="${i}"]`);
+    const on = settings.panelExpandAnimation !== false;
+    const times = tbodyRef.current?.dataset.removing ? 1.8 : 1; // deleting is deliberately slower (removeRow)
+    playInner(panel(before), false, on, times);
+    playInner(panel(expandedRowIdx), true, on);
+  }, [expandedRowIdx, confirmDeleteRowIdx]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A deleted row's cells follow the same style on the way out.
+  useLayoutEffect(() => {
+    if (leavingRowId != null) playInner(tbodyRef.current?.querySelector(`[data-search-row="${leavingRowId}"]`), false, true, 1.8);
+  }, [leavingRowId]);
+
   // New row: the totals bar glides down so the table looks like it grows open, and a new
   // row below the fold is scrolled into view smoothly.
   const tbodyRef = useRef(null);
@@ -68,6 +93,7 @@ export default function LogbookTab({
     const totals = tbodyRef.current?.lastElementChild;
     const ms = exitMs();
     if (!row || !totals || !ms) return;
+    playInner(row, true);
     const h = row.offsetHeight + (row.nextElementSibling?.offsetHeight || 0);
     totals.animate([{ transform: `translateY(${-h}px)` }, { transform: "none" }], { duration: ms * 2.5, easing: "cubic-bezier(.22,1,.36,1)" });
   }, [newRowId]);
@@ -344,7 +370,6 @@ export default function LogbookTab({
                 title={rowTitle}
                 data-search-row={row.id}
                 style={{
-                  "--i": rowIdx,
                   background: rowBg,
                   borderLeft: hasSignal ? "3px solid #a855f7" : "3px solid transparent",
                   transition: "background 0.15s, border-color 0.15s",
@@ -616,14 +641,17 @@ export default function LogbookTab({
                   return cells;
                 })()}
               </tr>
-              <tr style={{ "--i": rowIdx }}>
+              <tr>
                 <td colSpan={columns.length + 1} style={{ padding: 0, border: "none" }}>
                   <div style={{
                     display: "grid",
                     gridTemplateRows: isExpanded ? "1fr" : "0fr",
-                    transition: settings.panelExpandAnimation !== false ? "grid-template-rows var(--elb-dur, 0.22s) ease" : "none",
+                    // opens before its contents arrive, shuts after they have left (playInner)
+                    transition: settings.panelExpandAnimation === false ? "none"
+                      : isExpanded ? "grid-template-rows calc(var(--elb-dur, 260ms) * 0.5) ease"
+                      : "grid-template-rows calc(var(--elb-dur, 260ms) * 0.6) ease calc(var(--elb-dur, 260ms) * 0.4)",
                   }}>
-                    <div style={{ overflow: "hidden" }}>
+                    <div style={{ overflow: "hidden" }} data-unfold={rowIdx} data-grows="">
                       {(isExpanded || openedRowIds.has(row.id)) && (() => {
                         const prevRow = rowIdx > 0 ? rows[rowIdx - 1] : null;
                         const canDuplicate = !!prevRow && isEmptyStaticRow(row);
@@ -639,6 +667,7 @@ export default function LogbookTab({
                               {canDuplicate && (
                                 <>
                                   <button
+                                    data-step=""
                                     onClick={() => duplicatePreviousRow(rowIdx)}
                                     style={{
                                       display: "inline-flex", alignItems: "center", gap: 6,
@@ -648,27 +677,29 @@ export default function LogbookTab({
                                       marginBottom: 4,
                                     }}
                                   >DUPLICATE PREVIOUS ROW</button>
-                                  <div style={{ fontSize: 10.5, color: "var(--cb-ink-dim)", margin: "0 0 12px" }}>
+                                  <div data-step="" style={{ fontSize: 10.5, color: "var(--cb-ink-dim)", margin: "0 0 12px" }}>
                                     Copies date, type, registration, captain and capacity from the row above, and sets departure to that row's arrival.
                                   </div>
                                 </>
                               )}
-                              <AutoTextarea
-                                key={`remarks-${row.id}`}
-                                defaultValue={row.remarks}
-                                onBlur={e => { e.target.style.borderColor = "var(--elb-bdr, #1e3a5f)"; updateCell(rowIdx, "remarks", e.target.value.trim()); }}
-                                onFocus={e => { e.target.style.borderColor = "var(--cb-accent)"; e.target.style.minHeight = "66px"; }}
-                                placeholder="Enter remarks for this sector..."
-                                rows={hasRemarks ? 3 : 1}
-                                style={{
-                                  width: "100%", background: "var(--cb-surface-1, #141a2e)", border: "1px solid var(--elb-bdr, #1e3a5f)",
-                                  borderRadius: 4, color: "var(--cb-ink, #e8ecf5)", fontFamily: "var(--cb-font-mono)",
-                                  fontSize: 12.5, padding: "9px 10px", outline: "none",
-                                  boxSizing: "border-box", lineHeight: 1.6, minHeight: hasRemarks ? 66 : 30,
-                                  transition: "min-height 0.15s ease", marginBottom: 14,
-                                }}
-                              />
-                              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                              <div data-step="">
+                                <AutoTextarea
+                                  key={`remarks-${row.id}`}
+                                  defaultValue={row.remarks}
+                                  onBlur={e => { e.target.style.borderColor = "var(--elb-bdr, #1e3a5f)"; updateCell(rowIdx, "remarks", e.target.value.trim()); }}
+                                  onFocus={e => { e.target.style.borderColor = "var(--cb-accent)"; e.target.style.minHeight = "66px"; }}
+                                  placeholder="Enter remarks for this sector..."
+                                  rows={hasRemarks ? 3 : 1}
+                                  style={{
+                                    width: "100%", background: "var(--cb-surface-1, #141a2e)", border: "1px solid var(--elb-bdr, #1e3a5f)",
+                                    borderRadius: 4, color: "var(--cb-ink, #e8ecf5)", fontFamily: "var(--cb-font-mono)",
+                                    fontSize: 12.5, padding: "9px 10px", outline: "none",
+                                    boxSizing: "border-box", lineHeight: 1.6, minHeight: hasRemarks ? 66 : 30,
+                                    transition: "min-height 0.15s ease", marginBottom: 14,
+                                  }}
+                                />
+                              </div>
+                              <div data-step="" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                                 <input
                                   type="checkbox"
                                   className="cbchk"
@@ -696,7 +727,7 @@ export default function LogbookTab({
 
                             {settings.dutyLogSyncCode && (
                               <div style={{ flex: "1 1 280px", maxWidth: 340, paddingLeft: 28, borderLeft: "1px solid var(--elb-bdr, #1e3a5f)" }}>
-                                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+                                <div data-step="" style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
                                   <span style={{ fontSize: 10.5, letterSpacing: "0.1em", color: "var(--cb-ink-dim)", textTransform: "uppercase" }}>Duty Log</span>
                                   {dutyLogMatch ? (
                                     dutyLogMatch.uncertain ? (
@@ -719,8 +750,8 @@ export default function LogbookTab({
                                 </div>
                                 {dutyLogMatch ? (
                                   <>
-                                    <div style={{ fontSize: 9, letterSpacing: "0.08em", color: "var(--cb-ink-dim)", textTransform: "uppercase", marginBottom: 8 }}>Crew</div>
-                                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                                    <div data-step="" style={{ fontSize: 9, letterSpacing: "0.08em", color: "var(--cb-ink-dim)", textTransform: "uppercase", marginBottom: 8 }}>Crew</div>
+                                    <div data-step="" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                                       {(dutyLogMatch.log.crew || []).length > 0 ? sortCrewByRank(dutyLogMatch.log.crew).map((c, ci) => (
                                         <div key={ci} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12 }}>
                                           <span style={{ color: "var(--cb-ink, #e8ecf5)" }}>{c.name}</span>
@@ -746,9 +777,9 @@ export default function LogbookTab({
                             )}
 
                             {canDelete && (
-                              <div style={{ flex: "1 1 100%", marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--elb-bdr, #1e3a5f)" }}>
+                              <div data-step="" style={{ flex: "1 1 100%", marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--elb-bdr, #1e3a5f)" }}>
                                 {isConfirmingDelete ? (
-                                  <div className="elb-anim-rise" style={{
+                                  <div className="elb-anim-rise" data-inner-box="" style={{
                                     display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10,
                                     background: "color-mix(in srgb, var(--cb-danger) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-danger) 40%, transparent)",
                                     borderRadius: 4, padding: "8px 11px", fontSize: 11, color: "var(--cb-ink)",
@@ -766,7 +797,7 @@ export default function LogbookTab({
                                     </div>
                                   </div>
                                 ) : (
-                                  <div className="elb-anim-rise" style={{ display: "flex", justifyContent: "flex-end" }}>
+                                  <div className="elb-anim-rise" data-inner-box="" style={{ display: "flex", justifyContent: "flex-end" }}>
                                     <button
                                       onClick={() => {
                                         if (rowHasData(row)) setConfirmDeleteRowIdx(rowIdx);
@@ -794,7 +825,7 @@ export default function LogbookTab({
           })}
 
           {/* ── TOTALS ROW ── */}
-          <tr style={{ "--i": rows.length, background: "var(--elb-bginput, #0b1828)", borderTop: "2px solid var(--elb-bdr, #1e3a5f)" }}>
+          <tr style={{ background: "var(--elb-bginput, #0b1828)", borderTop: "2px solid var(--elb-bdr, #1e3a5f)" }}>
             <td colSpan={totalsLabelColSpan} style={{ ...tdStyle, color: "var(--cb-accent)", fontSize: 12, letterSpacing: "0.12em", fontWeight: 700 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                 <button

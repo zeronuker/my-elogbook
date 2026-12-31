@@ -1,6 +1,6 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { getCoords } from "./airportCoords";
-import { useTransitionAnim } from "./useTransitionAnim";
+import PageSwitch from "./PageSwitch";
 import {
   parseHHMM, toHHMM, isPointDay,
   getAllSectors, rollingMins, rolling12MonthFlightMins, ftlCls,
@@ -19,11 +19,6 @@ const SUB_TABS = [
 // `guest`: hours and counts only, in grey, with no verdict of any kind.
 export default function LimitsRecencyTab({ data, settings, setActivePopup, guest }) {
   const [subTab, setSubTab] = useState("flight");
-  // Animate sub-tab switches only — not first entry, which the parent already animates.
-  const subAnim = useTransitionAnim(subTab, SUB_ORDER, settings.animStyle);
-  const prevSubTab = useRef(subTab);
-  const hasChanged = useRef(false);
-  if (prevSubTab.current !== subTab) { prevSubTab.current = subTab; hasChanged.current = true; }
 
   const dutyBufferMins = settings.useStandardFormula === false
     ? 0
@@ -305,7 +300,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup, guest
         ))}
       </div>
 
-      <div className={hasChanged.current ? subAnim.className : ""} style={subAnim.style}>
+      <PageSwitch pageKey={subTab} order={SUB_ORDER} pageStyle={settings.pageStyle}>
       {subTab === "flight" && (<>
       {/* ── STATUS BANNER ── */}
       {guest ? <div className="elb-paidnote"><span>See limits, time remaining and warnings with the paid plan.</span><PaidChip /></div> : <div style={{
@@ -532,7 +527,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup, guest
       </div>
 
       </>)}
-      </div>
+      </PageSwitch>
 
       {/* ── DISCLAIMER ── */}
       <div style={{

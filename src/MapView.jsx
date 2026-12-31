@@ -15,7 +15,7 @@ import MapTimeline, { SPEED_MIN, SPEED_MAX } from "./MapTimeline";
 import MapExportModal from "./MapExportModal";
 import DatePicker from "@brand/DatePicker";
 import DrawnLoader from "@brand/DrawnLoader";
-import { motionOff } from "@brand/motion";
+import { motionOff, showInner, hideInner } from "@brand/motion";
 import { povTiles, flatTiles, fetchTiles } from "./povPrefetch";
 import * as packs from "./offlinePacks";
 import { packUsable } from "./offlinePacksCore";
@@ -993,7 +993,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
           ))}
         </div>
         {rangeBar.mounted && (
-          <div className={"mv-range-bar" + (rangeBar.closing ? " elb-closing" : "")}>
+          <div ref={rangeBar.closing ? hideInner : showInner} className={"mv-range-bar" + (rangeBar.closing ? " elb-closing" : "")}>
             <label>FROM <DatePicker className="mv-in" value={from} max={to} onChange={v => setRangeFrom(v)} /></label>
             <label>TO <DatePicker className="mv-in" value={to} min={from} onChange={v => setRangeTo(v)} /></label>
           </div>
@@ -1017,7 +1017,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
           </div>
         )}
         {selExit.mounted && (
-          <div className={"mv-sel" + (selExit.closing ? " elb-closing" : "")}>
+          <div ref={selExit.closing ? hideInner : showInner} className={"mv-sel" + (selExit.closing ? " elb-closing" : "")}>
             <header>
               <div>
                 <b>{sp.selected.t === "a" ? sp.selected.k : sp.selected.k.replace("-", " - ")}</b>
@@ -1025,7 +1025,7 @@ export default function MapView({ data, year, monthIdx, theme, animate = true, o
               </div>
               <button onClick={() => setSelected(null)} aria-label="Close">{"×"}</button>
             </header>
-            <ul>
+            <ul data-steps="">
               {sp.flights.map(f => (
                 <li key={`${f.month}-${f.row.id}`}>
                   <button onClick={() => onOpenSector(f.row, f.month, f.year)}>

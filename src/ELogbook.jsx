@@ -24,11 +24,13 @@ import {
 } from "./logbookCalculations";
 import {
   DUTY_LOG_SYNC_URL, DUTY_LOG_CODE_RE, timeCols,
-  FTL_POPUPS, ANIM_SPEED_MS,
+  FTL_POPUPS, pageSeed,
 } from "./logbookConstants";
 import { SyncChip, TabLogbookIcon, TabSummaryIcon, TabLimitsIcon } from "./ELogbookIcons";
 import { makeThemeCss, accentId } from "./theme";
-import { useTransitionAnim } from "./useTransitionAnim";
+import PageSwitch from "./PageSwitch";
+import { showInner, hideInner } from "@brand/motion";
+import { pageMs } from "./pageMs";
 import { useExitAnim } from "./useExitAnim";
 import { useEscClose } from "./useEscClose";
 import { PaidPlanContext, LockTag } from "./PaidPlan";
@@ -39,7 +41,7 @@ const MONTH_KEYS = YEARS.flatMap(y => Array.from({ length: 12 }, (_, m) => `${m}
 // One transition order for the content area: every logbook month in sequence, then the other tabs.
 // Order for the page-heading transition: year-only headings (Annual Overview), then every month heading.
 const TITLE_ORDER = [...YEARS.map(y => `y:${y}`), ...MONTH_KEYS.map(k => `m:${k}`)];
-const CONTENT_ORDER = [...MONTH_KEYS.map(k => `logbook:${k}`), ...TAB_IDS.filter(id => id !== "logbook")];
+const VIEW_ORDER = ["list", "calendar", "map"].flatMap(v => MONTH_KEYS.map(k => `${v}:${k}`));
 const closingCls = (exit) => (exit.closing ? " elb-closing" : "");
 import FlightSummaryTab from "./FlightSummaryTab";
 import LogbookTab from "./LogbookTab";
@@ -74,7 +76,7 @@ const timeOnly = (full) => (full ? full.split(" · ").pop() : "—");
 
 // ─── Main component ────────────────────────────────────────────────────────────
 
-export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount, onReauthAndDelete, onReauthAndDeleteGoogle, onReauthAndDeleteGooglePopup, userProvider, update, updateReady }) {
+export default function ELogbook2026({ user, onSignIn: signInNow, onLogout: logoutNow, onDeleteAccount, onReauthAndDelete, onReauthAndDeleteGoogle, onReauthAndDeleteGooglePopup, userProvider, update, updateReady }) {
   // Without an account: everything stays on this device. No cloud, no Duty Log link, no offline maps.
   const isGuest = !!user?.isGuest;
   const narrowTabs = useSyncExternalStore(onNarrowChange, isNarrow);
@@ -84,6 +86,11 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
   const [data, setData] = useState(initialData);
   const [editingCell, setEditingCell] = useState(null);
   const [activeTab, setActiveTab] = useState("logbook");
+  const [leaving, setLeaving] = useState(false); // signing out or in: the logbook leaves like a page first
+  // If nothing replaces the logbook (sign-out in the dev preview), it comes back instead of staying blank.
+  const leaveThen = (go) => go && (() => { setLeaving(true); setTimeout(() => { go(); setTimeout(() => setLeaving(false), 1500); }, pageMs()); });
+  const onSignIn = leaveThen(signInNow);
+  const onLogout = leaveThen(logoutNow);
   const [summarySubTab, setSummarySubTab] = useState("annual"); // "annual" | "grand" — kept here so it survives switching main tabs
   const [saveStatus, setSaveStatus] = useState("idle");
   const [saveError, setSaveError] = useState(""); // stores last error message for display
@@ -279,7 +286,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
       setData(normalized);
     }
     if (docData.settings) {
-      const merged = { ...DEFAULT_SETTINGS, ...docData.settings };
+      const merged = { ...DEFAULT_SETTINGS, ...pageSeed(docData.settings), ...docData.settings };
       // One-time move to the brand font (JetBrains Mono). Saves made since carry fontMigrated (it is in
       // DEFAULT_SETTINGS), so a font picked afterwards, Courier included, is kept. The device remembers it too,
       // so a save from an older copy of the app (no fontMigrated) can't undo a font picked here.
@@ -587,6 +594,10 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
   useEffect(() => {
     document.documentElement.dataset.reduceMotion = String(lookAnimOff); // the brand kit's off switch (motion.css)
   }, [lookAnimOff]);
+  const innerStyle = { rise: "rise", stagger: "cascade" }[look.animStyle] || "slide";
+  useEffect(() => {
+    document.documentElement.dataset.inner = innerStyle; // how things inside a page move (motion.js)
+  }, [innerStyle]);
 
   // ── One-time accent migration: legacy hex → preset id ──
   useEffect(() => {
@@ -1037,18 +1048,9 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
   // time. Each one already no-ops safely before login (empty pulseRowId,
   // no #root table yet), so hoisting them here changes nothing behaviorally.
   const monthKey = `${selectedMonth}-${selectedYear}`;
-  // One transition for the content area: it replays on a tab switch and on every month/year change in the logbook.
-  const contentAnim = useTransitionAnim(activeTab === "logbook" ? `logbook:${monthKey}` : activeTab, CONTENT_ORDER, (previewSettings || settings).animStyle);
-  // The big "OCTOBER 2026" / "2026" heading animates whenever its text changes. Stagger targets child
-  // elements the heading doesn't have, so it uses the rise animation instead.
-  const titleStyle = (previewSettings || settings).animStyle;
+  const pageStyle = (previewSettings || settings).pageStyle;
   // A guest's Flight Summary stays on this year, whatever the logbook's picker says.
   const titleYear = isGuest && activeTab === "summary" && summarySubTab === "annual" ? new Date().getFullYear() : selectedYear;
-  const titleAnim = useTransitionAnim(
-    activeTab === "summary" && summarySubTab === "annual" ? `y:${titleYear}` : `m:${monthKey}`,
-    TITLE_ORDER,
-    titleStyle === "stagger" ? "rise" : titleStyle,
-  );
 
   // The new row's enter animation only needs to play once, on mount.
   useEffect(() => {
@@ -1306,8 +1308,8 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
     setExpandedRowIdx(null);
     setConfirmDeleteRowIdx(null);
 
-    const animOn = settings.animEnabled !== false;
-    const gap = animOn ? (ANIM_SPEED_MS[settings.animSpeed] || ANIM_SPEED_MS.normal) + 150 : 0;
+    const move = pageMs();
+    const gap = move ? move * 2 + 150 : 0;
     const steps = [];
     if (activeTab !== "logbook") steps.push(() => setActiveTab("logbook"));
     if (hit.year !== selectedYear || hit.monthIdx !== selectedMonth) {
@@ -1318,7 +1320,9 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
       pulseTimerRef.current = setTimeout(() => setPulseRowIds(null), 3500);
     });
     // The search window is still closing; give it a moment before the first step.
-    jumpTimersRef.current = steps.map((fn, i) => setTimeout(fn, (animOn ? 250 : 0) + i * gap));
+    // Coming from Calendar or Map, the list only mounts once that view has left: the row is not there to scroll to before.
+    const first = Math.max(settings.animEnabled !== false ? 250 : 0, activeTab === "logbook" && logbookView !== "list" ? gap : 0);
+    jumpTimersRef.current = steps.map((fn, i) => setTimeout(fn, first + i * gap));
   };
 
   // Tapping a sector in the calendar: back to the list view, then the same jump + pulse as a search result.
@@ -1545,7 +1549,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
   // ─────────────────────────────────────────────────────────────────────────
   return (
     <PaidPlanContext.Provider value={openPaid}>
-    <div className="elb-app-root elb-fade" style={{
+    <div className={"elb-app-root " + (leaving ? `elb-page elb-anim-${paidOpen || settingsOpen ? "fade" : settings.pageStyle || "slide"} elb-leaving` : "elb-fade")} style={{
       background: "var(--elb-bg, #0a0d12)",
       minHeight: "100vh",
       overflowX: "hidden",
@@ -1898,10 +1902,10 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
         <div className="elb-pageheader-top" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
         {/* LEFT: Title */}
         <div className="elb-title-col">
-          <div className={titleAnim.className} style={{ display: "flex", alignItems: "baseline", gap: "0.22em", lineHeight: 1, ...titleAnim.style }}>
+          <PageSwitch pageKey={activeTab === "summary" && summarySubTab === "annual" ? `y:${titleYear}` : `m:${monthKey}`} order={TITLE_ORDER} pageStyle={pageStyle} style={{ display: "flex", alignItems: "baseline", gap: "0.22em", lineHeight: 1 }}>
             {!yearOnly && <span className="elb-title-text" style={{ fontFamily: "'Tourney',system-ui,sans-serif", fontWeight: 700, fontSize: 36, letterSpacing: "0.02em", color: "var(--elb-txt,#e8f4fd)" }}>{MONTHS[selectedMonth]}</span>}
             <span className="elb-title-text" style={{ fontFamily: "'Tourney',system-ui,sans-serif", fontWeight: 700, fontSize: 36, letterSpacing: "0.02em", background: "linear-gradient(135deg,var(--cb-accent) 0%,#3B8DFF 55%,#5B6BFF 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>{titleYear}</span> {/* brand-ok: the year wears the brand gradient */}
-          </div>
+          </PageSwitch>
           {/* PHONE-ONLY: month/year selects + today sit right under the title (nav arrows dropped for space) */}
           <div className="elb-merged-phone" style={{ alignItems: "center" }}>
             <div {...pickerLock} style={{ display: "flex", alignItems: "stretch", gap: 4, visibility: pickerVis }}>{monthYearSelectsPhone}{todayBtn}</div>
@@ -1980,7 +1984,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
         <div className={"elb-guestban" + closingCls(bannerExit)}>
           <div>
             {/* keyed so a change of message rises in again */}
-            <div key={bannerExit.payload} className={"elb-guestban-in elb-anim-rise" + (bannerHasButton ? " has-action" : "") + (bannerExit.payload === "plan" ? " plan" : "")} role="note">
+            <div key={bannerExit.payload} ref={bannerExit.closing ? hideInner : showInner} data-inner-box="" className={"elb-guestban-in elb-anim-rise" + (bannerHasButton ? " has-action" : "") + (bannerExit.payload === "plan" ? " plan" : "")} role="note">
               <p>{GUEST_REMINDERS[bannerExit.payload]}</p>
               <button type="button" aria-label="Dismiss" onClick={closeBanner}>×</button>
               {bannerHasButton && (
@@ -1995,7 +1999,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
 
       {/* ── CONTENT ── */}
       <div style={{ padding: "18px 24px" }}>
-        <div key={activeTab} className={contentAnim.className} style={contentAnim.style}>
+        <PageSwitch pageKey={activeTab} order={TAB_IDS} pageStyle={pageStyle} appear>
 
         {/* ── LOGBOOK TAB ── */}
         {activeTab === "logbook" && (
@@ -2019,8 +2023,8 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
             ))}
           </div>
         )}
-        {/* Keyed by the view, so switching SECTORS / CALENDAR fades the new one in. */}
-        {activeTab === "logbook" && <div key={logbookView} className="elb-fade">
+        {/* A view or month change is a page move; the key remounts only on a view change. */}
+        {activeTab === "logbook" && <PageSwitch pageKey={`${logbookView}:${monthKey}`} order={VIEW_ORDER} pageStyle={pageStyle}><div key={logbookView}>
         {logbookView === "calendar" && (
           <CalendarView
             data={data}
@@ -2065,7 +2069,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
             findDutyLogMatch={findDutyLogMatch}
           />
         )}
-        </div>}
+        </div></PageSwitch>}
 
         {/* ── SUMMARY TAB ── */}
         {activeTab === "summary" && (
@@ -2094,7 +2098,7 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
             guest={isGuest}
           />
         )}
-        </div>
+        </PageSwitch>
       </div>
 
       {/* ── REGULATORY REFERENCE POPUP ── */}
@@ -2354,7 +2358,6 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
         open={feedbackOpen}
         onClose={() => setFeedbackOpen(false)}
         user={user}
-        animStyle={(previewSettings || settings).animStyle}
       />
 
       {/* ── HOW-TO GUIDE MODAL ── */}
@@ -2362,7 +2365,6 @@ export default function ELogbook2026({ user, onSignIn, onLogout, onDeleteAccount
         open={guideOpen}
         onClose={() => setGuideOpen(false)}
         version={APP_VERSION}
-        animStyle={(previewSettings || settings).animStyle}
       />
 
 

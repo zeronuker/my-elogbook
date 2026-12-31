@@ -5,26 +5,24 @@ import { Seg } from "@brand/SettingsWindow";
 import { useExitAnim } from "./useExitAnim";
 import { useEscClose } from "./useEscClose";
 import { useScrollLock } from "./useScrollLock";
-import { useTransitionAnim } from "./useTransitionAnim";
+import PageSwitch from "./PageSwitch";
 import { TERMS, PRIVACY } from "./legalText";
 
-const LANGS = ["en", "ms"];
 const Z = 2300; // above Settings (2090) and the how-to guide (2200)
 
 // The reading window for the Terms and the Privacy Notice: the kit's Settings window look (.cbs-*),
 // so it is full screen on a phone and animates like Settings.  `doc` is "terms", "privacy" or null.
-export default function LegalModal({ doc, onClose, animStyle }) {
+export default function LegalModal({ doc, onClose }) {
   const { mounted, closing, payload } = useExitAnim(!!doc, doc);
   useScrollLock(mounted);
   useEscClose(!!doc, onClose);
   if (!mounted) return null;
-  return createPortal(<LegalWindow doc={payload} closing={closing} onClose={onClose} animStyle={animStyle} />, document.body);
+  return createPortal(<LegalWindow doc={payload} closing={closing} onClose={onClose} />, document.body);
 }
 
-function LegalWindow({ doc, closing, onClose, animStyle }) {
+function LegalWindow({ doc, closing, onClose }) {
   const [lang, setLang] = useState("en");
   const frame = useRef(null);
-  const anim = useTransitionAnim(lang, LANGS, animStyle);
   const text = doc === "privacy" ? PRIVACY[lang] : TERMS;
 
   useEffect(() => {
@@ -63,8 +61,9 @@ function LegalWindow({ doc, closing, onClose, animStyle }) {
               options={[{ value: "en", label: "English" }, { value: "ms", label: "Bahasa Malaysia" }]} />
           </div>
         )}
-        <div className="cbs-pane" tabIndex={0} key={lang}>
-          <div className={"cbs-pane-in " + (anim.className || "")} style={anim.style} lang={doc === "privacy" ? lang : "en"}>
+        <div className="cbs-pane" tabIndex={0}>
+          <PageSwitch inWindow pageKey={lang} className="cbs-pane-in" lang={doc === "privacy" ? lang : "en"}
+            onSwap={(el) => { el.parentElement.scrollTop = 0; }}>
             {text.intro && <p>{text.intro}</p>}
             {text.sections.map(([heading, blocks]) => (
               <section key={heading}>
@@ -76,7 +75,7 @@ function LegalWindow({ doc, closing, onClose, animStyle }) {
                 ))}
               </section>
             ))}
-          </div>
+          </PageSwitch>
         </div>
       </ChamferFrame>
       <style>{`

@@ -15,6 +15,7 @@ export function makeThemeCss(settings = {}) {
   const fontFamily = FONT_FAMILIES[settings.fontType] || FONT_FAMILIES.jetbrains;
   const animOn = settings.animEnabled !== false;
   const dur = animOn ? ANIM_SPEED_MS[settings.animSpeed] || ANIM_SPEED_MS.normal : 0;
+  const pageDur = settings.pageEnabled !== false ? ANIM_SPEED_MS[settings.pageSpeed] || ANIM_SPEED_MS.normal : 0;
 
   return `
     :root {
@@ -63,7 +64,7 @@ export function makeThemeCss(settings = {}) {
          animations off, data-reduce-motion on <html> (ELogbook.jsx) stops every transition too */
       --elb-dur:${dur}ms;
       --cb-dur:${dur}ms;
-      --elb-stagger:${animOn ? 45 : 0}ms;
+      --elb-page-dur:${pageDur}ms;
     }
   `;
 }

@@ -1,9 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import ChamferFrame from "@brand/ChamferFrame";
 import { useExitAnim } from "./useExitAnim";
 import { useEscClose } from "./useEscClose";
 import { useScrollLock } from "./useScrollLock";
-import { useTransitionAnim } from "./useTransitionAnim";
+import PageSwitch from "./PageSwitch";
 import Select from "@brand/Select";
 
 // ── Design tokens ─────────────────────────────────────────────────────────────
@@ -744,7 +744,7 @@ const SECTIONS = [
   {
     id: 1, title: "Getting started",
     Content: () => (
-      <div className="htg-content">
+      <div className="htg-content" data-steps="">
         <p>You can use ClaudeBorne eLogBook with or without an account. An account backs your logbook up to the cloud.</p>
         <LandingMockup />
         <h4>Creating an account</h4>
@@ -775,7 +775,7 @@ const SECTIONS = [
   {
     id: 2, title: "Installing the app",
     Content: () => (
-      <div className="htg-content">
+      <div className="htg-content" data-steps="">
         <p>ClaudeBorne eLogBook is a Progressive Web App, so you can install it straight from your browser without an app store. Once installed, it works offline.</p>
         <h4>On iPhone / iPad</h4>
         <ul>
@@ -801,7 +801,7 @@ const SECTIONS = [
   {
     id: 3, title: "App overview",
     Content: () => (
-      <div className="htg-content">
+      <div className="htg-content" data-steps="">
         <p>The app has three main tabs and a toolbar.</p>
         <AppOverviewMockup />
         <h4>Main tabs</h4>
@@ -831,7 +831,7 @@ const SECTIONS = [
   {
     id: 4, title: "Search",
     Content: () => (
-      <div className="htg-content">
+      <div className="htg-content" data-steps="">
         <p>Search finds any flight already in your logbook.</p>
         <ul>
           <li>Tap <strong>Search</strong> in the toolbar</li>
@@ -846,7 +846,7 @@ const SECTIONS = [
   {
     id: 5, title: "The logbook",
     Content: () => (
-      <div className="htg-content">
+      <div className="htg-content" data-steps="">
         <p>The Logbook tab shows all flight sectors for the selected month. Each row is one sector. Tap any cell to start editing.</p>
         <LogbookTableMockup />
         <h4>Sectors, Calendar and Map views</h4>
@@ -897,7 +897,7 @@ const SECTIONS = [
   {
     id: 6, title: "Remarks",
     Content: () => (
-      <div className="htg-content">
+      <div className="htg-content" data-steps="">
         <p>Each row has a remarks panel for free-text notes and autoland flagging. Tap the row number in the <strong>#</strong> column to open it. The number changes colour and gets underlined when remarks or an autoland flag are recorded.</p>
         <NumberColumnMockup />
         <h4>Adding remarks</h4>
@@ -923,7 +923,7 @@ const SECTIONS = [
   {
     id: 7, title: "Day / night calculation",
     Content: () => (
-      <div className="htg-content">
+      <div className="htg-content" data-steps="">
         <p>The app splits your block time into day and night from your STD, STA and airport codes, so you don't have to work it out.</p>
         <h4>Methods</h4>
         <ul>
@@ -944,7 +944,7 @@ const SECTIONS = [
   {
     id: 8, title: "Cloud sync",
     Content: () => (
-      <div className="htg-content">
+      <div className="htg-content" data-steps="">
         <p>Your flights save to your device as you type. Use the Sync button to back up to the cloud and keep your devices matching.</p>
         <h4>To sync</h4>
         <ul>
@@ -973,7 +973,7 @@ const SECTIONS = [
   {
     id: 9, title: "Export & import",
     Content: () => (
-      <div className="htg-content">
+      <div className="htg-content" data-steps="">
         <p>ClaudeBorne eLogBook exports your logbook to Excel (.xlsx) or to a printable PDF.</p>
         <h4>To export</h4>
         <ul>
@@ -1023,7 +1023,7 @@ const SECTIONS = [
   {
     id: 10, title: "Carry forward hours",
     Content: () => (
-      <div className="htg-content">
+      <div className="htg-content" data-steps="">
         <p>Carry forward hours are the flight hours you logged before you started using ClaudeBorne eLogBook. Add them so your grand totals and lifetime hours are right.</p>
         <h4>Setting up carry forward hours</h4>
         <ul>
@@ -1041,7 +1041,7 @@ const SECTIONS = [
   {
     id: 11, title: "Settings",
     Content: () => (
-      <div className="htg-content">
+      <div className="htg-content" data-steps="">
         <p>Open Settings with the <strong>⚙ Settings</strong> icon in the toolbar to manage your pilot profile, display, offline maps and app behaviour. The tabs are down the left (a column of icons on a phone); the chosen tab's settings show on the right. Changes save as you go, and <strong>Restore defaults</strong> at the bottom of Appearance and Logbook puts that tab back as it came (it asks first).</p>
         <SettingsMockup />
         <h4>Profile</h4>
@@ -1094,15 +1094,15 @@ const SECTIONS = [
 
 // ── Modal ─────────────────────────────────────────────────────────────────────
 
-const SECTION_ORDER = SECTIONS.map((_, i) => i);
 
-export default function HowToGuideModal({ open, onClose, version, animStyle }) {
+export default function HowToGuideModal({ open, onClose, version }) {
   const [active, setActive] = useState(0);
   const { mounted, closing } = useExitAnim(open);
   useScrollLock(mounted);
-  const topicAnim = useTransitionAnim(active, SECTION_ORDER, animStyle);
 
-  useEffect(() => { if (open) setActive(0); }, [open]);
+  // back to the first chapter on opening, during render so the last one never shows first
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) { setWasOpen(open); if (open) setActive(0); }
 
   useEscClose(open, onClose);
 
@@ -1177,12 +1177,12 @@ export default function HowToGuideModal({ open, onClose, version, animStyle }) {
 
           {/* Content */}
           <div className="htg-pane" style={{ flex: 1, overflowY: "auto", overscrollBehavior: "contain", padding: "24px 28px" }}>
-            <div key={active} className={topicAnim.className} style={topicAnim.style}>
+            <PageSwitch inWindow pageKey={active}>
               <div style={{ fontSize: 12, letterSpacing: "0.14em", color: A, fontWeight: 700, marginBottom: 18, textTransform: "uppercase", fontFamily: F }}>
                 {title}
               </div>
               <Content />
-            </div>
+            </PageSwitch>
           </div>
         </div>
 

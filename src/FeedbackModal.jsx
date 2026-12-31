@@ -5,7 +5,7 @@ import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { CHANGELOG } from "./changelog";
 import { currentVersion } from "@brand/Changelog";
 import { useExitAnim } from "./useExitAnim";
-import { useTransitionAnim } from "./useTransitionAnim";
+import PageSwitch from "./PageSwitch";
 import AutoTextarea from "./AutoTextarea";
 import { useEscClose } from "./useEscClose";
 import { useScrollLock } from "./useScrollLock";
@@ -206,9 +206,8 @@ const css = `
   }
 `;
 
-const TYPE_ORDER = ["bug", "feature", "general"];
 
-export default function FeedbackModal({ open, onClose, type: initialType = "bug", user, animStyle }) {
+export default function FeedbackModal({ open, onClose, type: initialType = "bug", user }) {
   const [type, setType]           = useState(initialType);
   const [description, setDesc]    = useState("");
   const [steps, setSteps]         = useState("");
@@ -218,7 +217,6 @@ export default function FeedbackModal({ open, onClose, type: initialType = "bug"
 
   const { mounted, closing } = useExitAnim(open);
   useScrollLock(mounted);
-  const typeAnim = useTransitionAnim(type, TYPE_ORDER, animStyle);
   useEscClose(open, onClose);
 
   // Reset the form each time the modal opens. Done on open (not on close) so
@@ -354,11 +352,11 @@ export default function FeedbackModal({ open, onClose, type: initialType = "bug"
                   </div>
                 </div>
 
-                {/* Fields below the selector re-play the transition when the type changes */}
-                <div key={type} className={typeAnim.className} style={{ ...typeAnim.style, display: "flex", flexDirection: "column", gap: 16 }}>
+                {/* Fields below the selector leave and arrive when the type changes */}
+                <PageSwitch inWindow easeHeight pageKey={type} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
 
                 {/* Description */}
-                <div className="fb-field">
+                <div className="fb-field" data-steps="">
                   <div className="fb-label">
                     {type === "bug" ? "What went wrong?" : type === "feature" ? "What would you like?" : "Your message"}
                   </div>
@@ -379,7 +377,7 @@ export default function FeedbackModal({ open, onClose, type: initialType = "bug"
 
                 {/* Steps (bug only) */}
                 {type === "bug" && (
-                  <div className="fb-field">
+                  <div className="fb-field" data-steps="">
                     <div className="fb-label">Steps to reproduce <span style={{ opacity: 0.5 }}>(optional)</span></div>
                     <AutoTextarea
                       className="fb-textarea"
@@ -390,7 +388,7 @@ export default function FeedbackModal({ open, onClose, type: initialType = "bug"
                     />
                   </div>
                 )}
-                </div>
+                </PageSwitch>
 
                 {error && <div className="fb-error elb-fade">{error}</div>}
               </div>

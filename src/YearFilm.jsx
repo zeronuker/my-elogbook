@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { playInner } from "@brand/motion";
 import { createPortal } from "react-dom";
 import "./yearFilm.css";
 import DrawnLoader from "@brand/DrawnLoader";
@@ -124,6 +125,7 @@ export default function YearFilm({ st, year, uid, settings, audio, closing, onCl
     const list = film.chapters, i = list.findLastIndex(c => p.at >= c.start), to = by < 0 && p.at - list[i].start > 1.5 ? i : i + by;   // back first returns to the start of this chapter
     if (to >= list.length) return;
     halt(); p.at = list[Math.max(0, to)].start; paint(); play();
+    playInner(canvas.current, true); playInner(video.current, true); // the new chapter arrives in the Animations style
   }, [film, halt, paint, play, still, stops]);
   const again = () => { run.current.at = 0; run.current.stop = 0; if (still) go(0); else play(); };
 
@@ -206,8 +208,8 @@ export default function YearFilm({ st, year, uid, settings, audio, closing, onCl
   return createPortal(
     <div ref={outer} className={`yf elb-fade${closing ? " elb-closing" : ""}`} role="dialog" aria-modal="true" aria-label={`${year} Year in Review`} tabIndex={-1} onKeyDown={onKeyDown}>
       <div className="yf-stage" onPointerDown={onPointerDown} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}>
-        <canvas ref={canvas} role="img" aria-label={name} hidden={saved} />
-        <video ref={video} muted playsInline preload="auto" aria-label={name} hidden={!saved} />
+        <canvas ref={canvas} data-self="" role="img" aria-label={name} hidden={saved} />
+        <video ref={video} data-self="" muted playsInline preload="auto" aria-label={name} hidden={!saved} />
         <div className="yf-bar" aria-hidden="true"><i ref={fill} /></div>
         <div className="yf-head">
           <button type="button" aria-label={muted ? "Sound on" : "Sound off"} aria-pressed={muted} onClick={mute} style={still ? { visibility: "hidden" } : undefined}><Icon d={muted ? SOUND_OFF : SOUND_ON} /></button>

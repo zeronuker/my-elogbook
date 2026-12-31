@@ -1,7 +1,7 @@
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo } from "react";
 import { MONTHS, YEARS, calcFlightTimes, parseHHMM, toHHMM, makeMonthRows } from "./logbookCalculations";
 import { thStyle, thSubStyle, tdStyle } from "./logbookConstants";
-import { useTransitionAnim } from "./useTransitionAnim";
+import PageSwitch from "./PageSwitch";
 import { useExitAnim } from "./useExitAnim";
 import DatePicker from "@brand/DatePicker";
 import Select from "@brand/Select";
@@ -32,12 +32,8 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
   const [periodCustomTo, setPeriodCustomTo] = useState(() => ymd(new Date()));
   const [periodIncludeCF, setPeriodIncludeCF] = useState(true);
   const [periodWarning, setPeriodWarning] = useState("");
-  // Animate sub-tab switches and Annual Overview year changes — not first entry, which the parent already animates.
+  // Sub-tab switches and Annual Overview year changes are page moves of their own.
   const animKey = subTab === "annual" ? `annual-${selectedYear}` : "grand";
-  const subAnim = useTransitionAnim(animKey, SUB_ORDER, settings.animStyle);
-  const prevAnimKey = useRef(animKey);
-  const hasChanged = useRef(false);
-  if (prevAnimKey.current !== animKey) { prevAnimKey.current = animKey; hasChanged.current = true; }
 
   const GT_KEYS = ["dayP1", "dayP1US", "dayP2", "nightP1", "nightP1US", "nightP2"];
 
@@ -192,7 +188,7 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
         ))}
       </div>
 
-      <div className={hasChanged.current ? subAnim.className : ""} style={subAnim.style}>
+      <PageSwitch pageKey={animKey} order={SUB_ORDER} pageStyle={settings.pageStyle}>
       {subTab === "annual" && (
       <div style={{ marginBottom: 24 }}>
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
@@ -296,49 +292,27 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
       {/* ── GRAND TOTAL HOURS IN PERIOD ── */}
       {subTab === "grand" && (
       <div>
-        <div style={{ fontSize: 13, letterSpacing: "0.15em", color: "var(--cb-accent)", marginBottom: 14 }}>
-          GRAND TOTAL HOURS
-        </div>
-
-        <div style={{ display: "flex", alignItems: "flex-start", flexWrap: "wrap", gap: "8px 16px", marginBottom: 10 }}>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
-            <Select
-              value={periodPreset}
-              aria-label="Period"
-              onChange={v => { if (guest && v !== "asof") return openPaid(); setPeriodPreset(v); setPeriodWarning(""); }}
-              options={PERIODS.map(p => (guest && p.value !== "asof" ? { value: p.value, label: <LockedLabel>{p.label}</LockedLabel> } : p))}
-              style={{
-                width: "max-content", background: "var(--cb-surface-2)", border: "1px solid var(--cb-line-2)", borderRadius: 4,
-                color: "var(--cb-accent)", fontFamily: "var(--cb-font-mono)", fontSize: "var(--elb-hint-sz)", fontWeight: 700,
-                letterSpacing: "0.1em", padding: "8px 10px",
-              }}
-            />
-            {rangeLine.mounted && (
-              <div className={"elb-fade" + (rangeLine.closing ? " elb-closing" : "")} style={{ fontSize: "var(--elb-hint-sz)", color: "var(--cb-ink-dim)", letterSpacing: "0.04em" }}>
-                {rangeLine.payload}
-              </div>
-            )}
-          </div>
-
-          <label onClick={guest ? (e) => { e.preventDefault(); openPaid(); } : undefined}
-            style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", minHeight: 34 }}>
-            <input
-              type="checkbox"
-              checked={periodIncludeCF}
-              onChange={e => setPeriodIncludeCF(e.target.checked)}
-              style={{ "--cbchk": "var(--cb-accent)" }}
-              className={guest ? "cbchk elb-off" : "cbchk"}
-            />
-            <span className={guest ? "elb-off elb-lockroom" : undefined} style={{ fontSize: "var(--elb-hint-sz)", letterSpacing: "0.1em", color: periodIncludeCF ? "var(--cb-accent)" : "var(--elb-txt-muted, #4a6a8a)" }}>
-              ADD CARRY FORWARD HOURS
-            </span>
-            {guest && <LockTag />}
-          </label>
-        </div>
-
-        {periodPreset === "custom" && (
-        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 6 }}>
-            <>
+        {/* period, its dates and carry forward on one line above the table */}
+        <div className="elb-gtbar">
+          <Select
+            value={periodPreset}
+            aria-label="Period"
+            onChange={v => { if (guest && v !== "asof") return openPaid(); setPeriodPreset(v); setPeriodWarning(""); }}
+            options={PERIODS.map(p => (guest && p.value !== "asof" ? { value: p.value, label: <LockedLabel>{p.label}</LockedLabel> } : p))}
+            style={{
+              width: "max-content", background: "var(--cb-surface-2)", border: "1px solid var(--cb-line-2)", borderRadius: 4,
+              color: "var(--cb-accent)", fontFamily: "var(--cb-font-mono)", fontSize: "var(--elb-hint-sz)", fontWeight: 700,
+              letterSpacing: "0.1em", padding: "0 10px",
+            }}
+          />
+          {rangeLine.mounted && (
+            <div className={"elb-fade" + (rangeLine.closing ? " elb-closing" : "")} style={{ fontSize: "var(--elb-hint-sz)", color: "var(--cb-ink-dim)", letterSpacing: "0.04em" }}>
+              {rangeLine.payload}
+            </div>
+          )}
+          {periodPreset === "custom" && (
+          <div className="elb-fade" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
               <span style={{ fontSize: 11, letterSpacing: "0.1em", color: "var(--elb-txt-muted, #4a6a8a)" }}>FROM</span>
               <DatePicker
                 value={periodCustomFrom}
@@ -354,6 +328,8 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
                   cursor: "pointer", padding: "0 0 2px 0", outline: "none",
                 }}
               />
+            </span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
               <span style={{ fontSize: 11, letterSpacing: "0.1em", color: "var(--elb-txt-muted, #4a6a8a)" }}>TO</span>
               <DatePicker
                 value={periodCustomTo}
@@ -369,9 +345,25 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
                   cursor: "pointer", padding: "0 0 2px 0", outline: "none",
                 }}
               />
-            </>
+            </span>
+          </div>
+          )}
+
+          <label onClick={guest ? (e) => { e.preventDefault(); openPaid(); } : undefined}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={periodIncludeCF}
+              onChange={e => setPeriodIncludeCF(e.target.checked)}
+              style={{ "--cbchk": "var(--cb-accent)" }}
+              className={guest ? "cbchk elb-off" : "cbchk"}
+            />
+            <span className={guest ? "elb-off elb-lockroom" : undefined} style={{ fontSize: "var(--elb-hint-sz)", letterSpacing: "0.1em", color: periodIncludeCF ? "var(--cb-accent)" : "var(--elb-txt-muted, #4a6a8a)" }}>
+              ADD CARRY FORWARD HOURS
+            </span>
+            {guest && <LockTag />}
+          </label>
         </div>
-        )}
 
         {periodWarning && (
           <div className="elb-fade" style={{ fontSize: 11, color: "var(--cb-warn)", letterSpacing: "0.04em", marginBottom: 14 }}>
@@ -444,7 +436,7 @@ export default function FlightSummaryTab({ data, settings, selectedMonth, select
         )}
       </div>
       )}
-      </div>
+      </PageSwitch>
     </div>
   );
 }

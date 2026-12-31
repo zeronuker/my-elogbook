@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import ExcelJS from "exceljs";
 import ChamferFrame from "@brand/ChamferFrame";
 import { loadPdfFonts } from "./pdfFonts";
-import { useTransitionAnim } from "./useTransitionAnim";
+import PageSwitch from "./PageSwitch";
+import { Reveal } from "@brand/SettingsWindow";
 import { useExitAnim } from "./useExitAnim";
 import DatePicker from "@brand/DatePicker";
 import { useEscClose } from "./useEscClose";
@@ -21,7 +22,6 @@ const TABS = [
   { id: "import", label: "Import", hint: "xlsx · preview" },
   { id: "backup", label: "Backup", hint: "json · restore" },
 ];
-const TAB_IDS = TABS.map(t => t.id);
 
 // Two or more choices side by side; the chosen one is highlighted.
 function Seg({ options, value, onChange, big }) {
@@ -39,7 +39,6 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
   const openPaid = usePaidPlan();
   const firstTab = guest ? "backup" : "export";
   const [tab, setTab] = useState(firstTab);
-  const tabAnim = useTransitionAnim(tab, TAB_IDS, settings?.animStyle);
   const { mounted, closing } = useExitAnim(open);
   useScrollLock(mounted);
   const [dateFrom, setDateFrom] = useState("");
@@ -55,6 +54,9 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
   const [orient, setOrient] = useState("landscape"); // PDF only: "landscape" | "portrait"
   const [backupStatus, setBackupStatus] = useState(null);
   const [restoreFileName, setRestoreFileName] = useState(null);
+  // back to the first tab on opening, during render so the last one never shows first
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) { setWasOpen(open); if (open) setTab(firstTab); }
 
   useEffect(() => {
     if (open) {
@@ -62,7 +64,6 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
       // Only reset date range if blank — preserve last-used values on reopen
       if (!dateFrom) setDateFrom(`${today.getFullYear()}-01-01`);
       if (!dateTo) setDateTo(today.toISOString().split("T")[0]);
-      setTab(firstTab);
       setFile(null);
       setImportPreview(null);
       setImportStatus(null);
@@ -865,14 +866,15 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
 
         {/* ── BODY ── */}
         <div className="eim-body">
-          <div key={tab} className={tabAnim.className} style={tabAnim.style}>
+          <PageSwitch inWindow easeHeight pageKey={tab}>
           {tab === "export" && (
-            <div className="eim-pane">
+            <div className="eim-pane" data-steps="">
               <div className="eim-sh"><h3 className="eim-sh-title">Format</h3><span className="eim-sh-hint">choose one</span></div>
               <Seg big value={format} options={[["xlsx", "Excel"], ["pdf", "PDF"]]} onChange={v => { setFormat(v); setExportStatus(null); }} />
 
+              <PageSwitch inWindow easeHeight pageKey={format}>
               {format === "xlsx" ? (
-                <div className="eim-exp-opts">
+                <div className="eim-exp-opts" data-steps="">
                   <div className="eim-sh"><h3 className="eim-sh-title">Flights to export</h3><span className="eim-sh-hint">flights · xlsx</span></div>
                   <div className="eim-field">
                     <div className="eim-field-meta"><span className="eim-field-label">Include</span></div>
@@ -880,8 +882,8 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
                       <Seg value={scope} options={[["all", "All flights"], ["range", "Date range"]]} onChange={setScope} />
                     </div>
                   </div>
-                  {scope === "range" && (
-                    <div className="eim-daterow">
+                  <Reveal open={scope === "range"}>
+                    <div className="eim-daterow" data-steps="">
                       <div className="eim-datefield">
                         <label>From</label>
                         <DatePicker className="eim-input" value={dateFrom} onChange={setDateFrom} />
@@ -891,10 +893,10 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
                         <DatePicker className="eim-input" value={dateTo} onChange={setDateTo} />
                       </div>
                     </div>
-                  )}
+                  </Reveal>
                 </div>
               ) : (
-                <div className="eim-exp-opts">
+                <div className="eim-exp-opts" data-steps="">
                   <div className="eim-sh"><h3 className="eim-sh-title">Page setup</h3><span className="eim-sh-hint">entire logbook · pdf</span></div>
                   <div className="eim-field">
                     <div className="eim-field-meta"><span className="eim-field-label">Paper size</span></div>
@@ -907,6 +909,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
                   <p className="eim-help">Makes a printable copy of your flights, laid out like a paper logbook with a cover, a profile page and one page per month.</p>
                 </div>
               )}
+              </PageSwitch>
 
               {exportStatus?.error && <div className="eim-note error elb-fade">{exportStatus.error}</div>}
               {exportStatus?.success && (
@@ -925,7 +928,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
           )}
 
           {tab === "import" && (
-            <div className="eim-pane">
+            <div className="eim-pane" data-steps="">
               <div className="eim-sh"><h3 className="eim-sh-title">Select file</h3><span className="eim-sh-hint">xlsx only</span></div>
 
               <div className="eim-field">
@@ -988,7 +991,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
           )}
 
           {tab === "backup" && (
-            <div className="eim-pane">
+            <div className="eim-pane" data-steps="">
               <div className="eim-sh"><h3 className="eim-sh-title">Full app backup</h3><span className="eim-sh-hint">json</span></div>
               <div className="eim-field">
                 <div className="eim-field-meta">
@@ -1015,7 +1018,7 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
               {backupStatus?.success && <div className="eim-note ok elb-fade">Restored. Reloading...</div>}
             </div>
           )}
-          </div>
+          </PageSwitch>
         </div>
 
         {/* ── FOOT ── */}
@@ -1153,6 +1156,8 @@ const exportImportCss = `
   .eim-seg.big button{padding:11px 8px;font-size:calc(11px * var(--fs));}
   .eim-field-control.wide{width:250px;}
   .eim-exp-opts .eim-sh:first-child{margin-top:24px;}
+  .eim-exp-opts{--cbs-dur:var(--elb-dur, 260ms);}
+  .eim-field:has(+ .cbs-dep:not(.open)){border-bottom:0;}
   .eim-help{font-size:calc(11px * var(--fs));color:var(--cb-ink-dim);line-height:1.5;margin:8px 0 0;}
 
   /* ── Footer ── */
