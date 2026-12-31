@@ -73,10 +73,9 @@ export default function LogbookTab({
       return;
     }
     const panel = (i) => tbodyRef.current?.querySelector(`[data-unfold="${i}"]`);
-    const on = settings.panelExpandAnimation !== false;
     const times = tbodyRef.current?.dataset.removing ? 1.8 : 1; // deleting is deliberately slower (removeRow)
-    playInner(panel(before), false, on, times);
-    playInner(panel(expandedRowIdx), true, on);
+    playInner(panel(before), false, true, times);
+    playInner(panel(expandedRowIdx), true);
   }, [expandedRowIdx, confirmDeleteRowIdx]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A deleted row's cells follow the same style on the way out.
@@ -647,8 +646,7 @@ export default function LogbookTab({
                     display: "grid",
                     gridTemplateRows: isExpanded ? "1fr" : "0fr",
                     // opens before its contents arrive, shuts after they have left (playInner)
-                    transition: settings.panelExpandAnimation === false ? "none"
-                      : isExpanded ? "grid-template-rows calc(var(--elb-dur, 260ms) * 0.5) ease"
+                    transition: isExpanded ? "grid-template-rows calc(var(--elb-dur, 260ms) * 0.5) ease"
                       : "grid-template-rows calc(var(--elb-dur, 260ms) * 0.6) ease calc(var(--elb-dur, 260ms) * 0.4)",
                   }}>
                     <div style={{ overflow: "hidden" }} data-unfold={rowIdx} data-grows="">

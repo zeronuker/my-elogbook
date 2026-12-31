@@ -63,7 +63,6 @@ export const DEFAULT_SETTINGS = {
   accentPreset: "gradient",
   columnDensity: "narrow",
   autoHideEmptyCols: true,
-  panelExpandAnimation: true,
   animEnabled: true,
   animStyle: "slide",
   animSpeed: "normal",
@@ -124,7 +123,6 @@ const TAB_DEFAULTS = {
     fontType: "jetbrains",
     brightness: 100,
     accentPreset: "gradient",
-    panelExpandAnimation: true,
     animEnabled: true,
     animStyle: "slide",
     animSpeed: "normal",
@@ -597,9 +595,6 @@ function AppearanceTab({ d, upd }) {
           <Switch label="Enable animations" on={animOn} onChange={(v) => upd({ animEnabled: v })} />
         </SettingsRow>
         <Reveal open={animOn}>
-          <SettingsRow label="Animate row detail panel">
-            <Switch label="Animate row detail panel" on={d.panelExpandAnimation !== false} onChange={(v) => upd({ panelExpandAnimation: v })} />
-          </SettingsRow>
           <SettingsRow label="Style" wide>
             <Seg label="Transition style"
               value={["slide", "rise", "stagger"].includes(d.animStyle) ? d.animStyle : "slide"}
