@@ -4,6 +4,7 @@ import { W, H, FPS } from "./lib.js";
 
 const AUDIO = { numberOfChannels: 2, sampleRate: 48000, bitrate: 160e3 };
 const rate = width => (width === 1080 ? 6e6 : 3.5e6);
+const MAX_BYTES = 42 * 1048576;   // Chrome (Android and desktop) refuses to share a file over 50 MB; the rest is room for a generous encoder
 
 // pace() is awaited after every frame. It resolves false to stop early; then this returns null.
 export async function makeVideo(film, music, pace) {
@@ -14,7 +15,8 @@ export async function makeVideo(film, music, pace) {
   const cv = document.createElement("canvas"), ctx = cv.getContext("2d", { alpha: false });
   cv.width = width; cv.height = width * H / W; ctx.scale(width / W, width / W);
   const out = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
-  const video = new CanvasSource(cv, { codec: "avc", bitrate: rate(width), keyFrameInterval: 2 });
+  const bitrate = Math.min(rate(width), Math.floor(MAX_BYTES * 8 / film.dur - AUDIO.bitrate));   // a longer film gets fewer bits a second
+  const video = new CanvasSource(cv, { codec: "avc", bitrate, keyFrameInterval: 2 });
   out.addVideoTrack(video, { frameRate: FPS });
   const audio = sounds ? new AudioBufferSource({ codec: "aac", bitrate: AUDIO.bitrate }) : null;
   if (audio) out.addAudioTrack(audio);
