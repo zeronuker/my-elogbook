@@ -232,7 +232,7 @@ function EndPanel({ closing, able, failed, file, onAgain }) {
   const share = async () => {
     setNote("");
     if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); } catch (err) { if (err.name !== "AbortError") setNote("The share options did not open. Tap Share video again."); }
+      try { await navigator.share({ files: [file] }); } catch (err) { if (err.name !== "AbortError") setNote(`The share options did not open. Tap Share video again. (${err.name}: ${err.message} | ${(file.size / 1048576).toFixed(1)} MB)`); }   // the reason and size, to find out why it fails
       return;
     }
     const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
