@@ -14,11 +14,15 @@ function Entry({ data, year, settings, paxOf, uid, children }) {
   const film = useExitAnim(!!open, open); // keeps the film on screen while it fades out
   const play = () => { const ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); setOpen({ audio: ac, id: Date.now() }); };
   const close = () => { open?.audio.close(); setOpen(null); };
-  const st = useMemo(() => computeYearStats(data, year, (row, m) => {
+  const latest = useMemo(() => computeYearStats(data, year, (row, m) => {
     const ft = calcFlightTimes(row, settings.dayNightMethod, year, m);
     const mins = keys => keys.reduce((t, k) => t + parseHHMM(ft[k] || ""), 0);
     return { day: mins(["dayP1", "dayP1US", "dayP2"]), night: mins(["nightP1", "nightP1US", "nightP2"]) };
   }, getCoords, settings.homeBase, (row, m) => paxOf(row, m, year)), [data, year, settings.dayNightMethod, settings.homeBase, paxOf]);
+  // The app reloads its data whenever its window comes back. Keep the same numbers object unless a number really changed,
+  // or the film starts over and takes Share video away.
+  const [st, setSt] = useState(latest);
+  if (st !== latest && JSON.stringify(st) !== JSON.stringify(latest)) setSt(latest);
   if (!st.sectors) return <div className="yir-title">{children}</div>;
   return (
     <>
