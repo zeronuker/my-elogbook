@@ -64,6 +64,25 @@ export function airliner(ctx, type, x, y, angle, size, spin) {
   aircraft(ctx, s, WHITE_PAINT, spin); ctx.restore();
 }
 
+// the scale that makes a type `px` pixels long or wide
+export const jetScale = (type, px) => { const s = shapeOf(type); return px / Math.max(s.len, s.span); };
+
+// A space shuttle orbiter seen from above, `size` pixels long, nose in the canvas direction `angle`; flame 0 to 1.
+export function shuttle(ctx, x, y, angle, size, flame, flicker) {
+  const shape = (color, pts) => { ctx.fillStyle = color; ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath(); ctx.fill(); ctx.stroke(); };
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle + Math.PI / 2); ctx.scale(size / 100, size / 100);
+  ctx.lineJoin = "round"; ctx.lineWidth = 1.6; ctx.strokeStyle = "rgba(6,10,20,.75)";   // brand-ok: thin joins on a canvas
+  const long = flame * (38 + 10 * Math.sin(flicker * 19));
+  for (const [nx, w] of [[-7, 4], [0, 5], [7, 4]]) for (const [color, k] of [["rgba(234,179,8,.85)", 1], ["rgba(255,255,255,.95)", 0.5]]) { ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(nx - w * k, 46); ctx.quadraticCurveTo(nx, 46 + long * k * 1.5, nx + w * k, 46); ctx.fill(); }   // brand-ok: engine flames
+  for (const nx of [-7, 0, 7]) shape("#3b4260", [[nx - 3, 40], [nx + 3, 40], [nx + 4, 48], [nx - 4, 48]]);   // brand-ok: engine nozzles
+  for (const d of [-1, 1]) { shape("#e8ecf5", [[d * 9, -10], [d * 14, 11], [d * 39, 33], [d * 39, 41], [d * 9, 42]]); shape("#1b2238", [[d * 14, 11], [d * 39, 33], [d * 39, 36], [d * 14, 17]]); }   // brand-ok: wings with dark leading edges
+  ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(0, -50); ctx.bezierCurveTo(8, -48, 10, -36, 10, -26); ctx.lineTo(10, 42); ctx.lineTo(-10, 42); ctx.lineTo(-10, -26); ctx.bezierCurveTo(-10, -36, -8, -48, 0, -50); ctx.closePath(); ctx.fill(); ctx.stroke();   // brand-ok: the orbiter's body
+  shape("#1b2238", [[0, -50], [5, -44], [-5, -44]]); shape("#1b2238", [[-6, -36], [0, -39], [6, -36], [6, -31], [0, -34], [-6, -31]]);   // brand-ok: nose cap and windows
+  ctx.strokeStyle = "#8b93b0"; ctx.lineWidth = 1; for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 4, -22); ctx.lineTo(d * 4, 18); ctx.stroke(); }   // brand-ok: cargo doors
+  shape("#c3cbe0", [[-1.6, 18], [1.6, 18], [2.4, 44], [-2.4, 44]]);   // brand-ok: the tail fin, edge on
+  ctx.restore();
+}
+
 // ── passengers ──
 const JUMBO = shapeOf("B744"), JUMBO_SEATS = 416;   // a typical 747-400 in three classes
 const icons = new Map();
@@ -79,25 +98,29 @@ function seatsOf(s, load) {
 const SHIRTS = [MINT, "#6f9dff", "#e8ecf5", "#ffd98a", "#b6a4ff", "#ff9f8a"], HAIR = ["#1b1512", "#3a271b", "#6b4a2f", "#101014", "#8f8f96"];   // brand-ok: people, painted on a canvas
 
 // u: 0 to 10 seconds. Jumbo jets enough for everyone, then one aircraft: empty, its cabin filling from the front, and whole again.
-export function passengers(ctx, u, total, avg, type, say) {
-  const s = shapeOf(type), a = ctx.globalAlpha, jumbos = Math.max(1, Math.round(total / JUMBO_SEATS)), top = 800, H1 = 900, gone = seg(u, 2.35, 2.9);
-  if (gone < 1) {
-    const cell = jumbos === 1 ? 900 : Math.min(230, Math.sqrt(900 * H1 / jumbos) * 0.97), cols = Math.floor(900 / cell), step = 900 / cols, img = jumboIcon(jumbos === 1 ? 880 : 230), rows = Math.ceil(jumbos / cols), meet = inOut(seg(u, 2.05, 2.85)), size = Math.min(step, H1 / rows) * 0.98;
+// pose(k): where the cabin plane is instead of the middle, as { x, y, turn, k, words }; k is its own size.
+export function passengers(ctx, u, total, avg, type, say, full, pose) {
+  const s = shapeOf(type), a = ctx.globalAlpha, jumbos = Math.max(1, Math.round(total / JUMBO_SEATS)), top = 880, H1 = 820, gone = seg(u, 2.2, 2.55);
+  if (u > 0 && gone < 1) {
+    const cell = jumbos === 1 ? 900 : Math.min(230, Math.sqrt(900 * H1 / jumbos) * 0.97), cols = Math.floor(900 / cell), step = 900 / cols, img = jumboIcon(jumbos === 1 ? 880 : 230), rows = Math.ceil(jumbos / cols), meet = inOut(seg(u, 2.05, 2.55)), size = Math.min(step, H1 / rows) * 0.98;
+    const out = outCubic(seg(u, 0, 0.9)), one = jumboIcon(600), wide = mix(600, size, out);   // they all come out of one big jet
     for (let i = 0; i < jumbos; i++) {
-      const p = outCubic(seg(u, 0.1 + 1.1 * i / jumbos, 0.5 + 1.1 * i / jumbos)); if (!p) continue;
-      const x = 90 + step * (i % cols + 0.5), y = top + size * (Math.floor(i / cols) + 0.5) + 50 * (1 - p); ctx.globalAlpha = a * p * (1 - gone);
-      ctx.drawImage(img, mix(x, W / 2, meet) - size / 2, mix(y, 1235, meet) - size / 2, size, size);
+      const x = 90 + step * (i % cols + 0.5), y = top + size * (Math.floor(i / cols) + 0.5); ctx.globalAlpha = a * (1 - gone);
+      ctx.drawImage(out < 0.3 ? one : img, mix(W / 2, mix(x, W / 2, meet), out) - wide / 2, mix(1235, mix(y, 960, meet), out) - wide / 2, wide, wide);
     }
-    ctx.globalAlpha = a * seg(u, 0.9, 1.3) * (1 - seg(u, 1.95, 2.2)); say(total < JUMBO_SEATS ? `Enough to fill ${Math.max(1, Math.round(total / JUMBO_SEATS * 100))}% of a jumbo jet` : `Enough to fill ${jumbos === 1 ? "a jumbo jet" : `${nf(jumbos)} jumbo jets`}`, 1800, 56);
+    ctx.globalAlpha = a * seg(u, 0.9, 1.3) * (1 - seg(u, 1.95, 2.2)); full(total < JUMBO_SEATS ? `Enough to fill ${Math.max(1, Math.round(total / JUMBO_SEATS * 100))}% of a jumbo jet` : `Enough to fill ${jumbos === 1 ? "a jumbo jet" : `${nf(jumbos)} jumbo jets`}`);
   }
-  const show = seg(u, 2.45, 3); if (!show) { ctx.globalAlpha = a; return; }
-  const cab = seatsOf(s, avg), whole = Math.min(900 / s.len, 920 / s.span), close = Math.max(whole, 560 / s.body), z = inOut(seg(u, 3.5, 4.6)) - inOut(seg(u, 7.2, 8.3)), k = whole * (close / whole) ** z;
-  const f = inOut(seg(u, 4.3, 7.3)) * 0.35 + seg(u, 4.3, 7.3) * 0.65, sat = f * avg, last = cab.seats.reduce((m, q) => (q[2] < avg ? Math.max(m, q[1]) : m), cab.top), front = mix(cab.top, last, f), half = 480 / close;   // the camera stays with the row that is filling
+  const show = seg(u, 2.55, 2.7); if (!show) { ctx.globalAlpha = a; return; }
+  const cab = seatsOf(s, avg), whole = 1860 / s.len,   // nose to tail fills the picture; the wingtips run off the sides
+    close = Math.max(whole, 560 / s.body), z = inOut(seg(u, 3.5, 4.6)) - inOut(seg(u, 7.2, 8.3)), k = whole * (close / whole) ** z;
+  const f = inOut(seg(u, 4.3, 7.3)) * 0.35 + seg(u, 4.3, 7.3) * 0.65, sat = f * avg, last = cab.seats.reduce((m, q) => (q[2] < avg ? Math.max(m, q[1]) : m), cab.top), front = mix(cab.top, last, f), half = 800 / close;   // the camera stays with the row that is filling
   const y0 = cab.end - cab.top < half * 2 ? (cab.top + cab.end) / 2 : clamp(front, cab.top + half * 0.55, cab.end - half * 0.55), look = z ? y0 * z ** 0.5 : 0;
-  ctx.save(); ctx.beginPath(); ctx.rect(0, 700, W, 1220); ctx.clip(); ctx.globalAlpha = a * show; ctx.translate(W / 2, 1235); ctx.scale(k, k); ctx.translate(0, -look);
+  const place = pose ? pose(k) : { x: W / 2, y: 960, turn: 0, k, words: 1 };
+  ctx.save(); ctx.globalAlpha = a * show;
+  ctx.translate(place.x, place.y); ctx.rotate(place.turn); ctx.scale(place.k, place.k); ctx.translate(0, -look);
   aircraft(ctx, s, LOOK.rest, u * 40);
   const f1 = s.body / 2; ctx.fillStyle = "#0d1730"; ctx.beginPath(); ctx.roundRect(-f1 * 0.92, cab.top - s.body * 0.12, f1 * 1.84, cab.end - cab.top + s.body * 0.2, [f1 * 0.7, f1 * 0.7, f1 * 0.4, f1 * 0.4]); ctx.fill();   // brand-ok: the cabin floor
-  const near = z > 0.12, y1 = look - 600 / k, y2 = look + 750 / k;
+  const near = z > 0.12, y1 = look - 1000 / k, y2 = look + 1000 / k;
   if (near) { ctx.fillStyle = "#bfe0ff"; ctx.globalAlpha = a * z * 0.8; for (let y = cab.top + 0.4; y < cab.end; y += 0.55) if (y > y1 && y < y2) for (const d of [-1, 1]) ctx.fillRect(d * f1 * 0.955 - 0.03, y, 0.06, 0.26); ctx.globalAlpha = a * show; }   // brand-ok: windows
   const { w, d } = cab;
   cab.seats.forEach(([x, y, place], i) => {
@@ -114,8 +137,9 @@ export function passengers(ctx, u, total, avg, type, say) {
     ctx.globalAlpha = b;
   });
   ctx.restore();
-  if (z) { ctx.globalAlpha = a * Math.min(1, z * 2); const g = ctx.createLinearGradient(0, 700, 0, 830); g.addColorStop(0, "#050914"); g.addColorStop(1, "rgba(5,9,20,0)"); ctx.fillStyle = g; ctx.fillRect(0, 700, W, 130); }   // brand-ok: the cabin fades out under the words
-  ctx.globalAlpha = a * seg(u, 8, 8.4); say(`That's about ${nf(avg)}`, 1780, 60); say(`${avg === 1 ? "passenger" : "passengers"} per flight`, 1856, 60); ctx.globalAlpha = a;
+  ctx.globalAlpha = a * seg(u, 8, 8.4) * place.words;
+  const g = ctx.createLinearGradient(0, 1540, 0, 1920); g.addColorStop(0, "rgba(5,9,20,0)"); g.addColorStop(0.55, "rgba(5,9,20,.92)"); g.addColorStop(1, "rgba(5,9,20,.92)"); ctx.fillStyle = g; ctx.fillRect(0, 1540, W, 380);   // brand-ok: shade behind the words, over the tail
+  say(`That's about ${nf(avg)}`, 1780, 60); say(`${avg === 1 ? "passenger" : "passengers"} per flight`, 1856, 60); ctx.globalAlpha = a;
 }
 
 // ── the types flown, u: 0 to 6 seconds. The aircraft fly in from below, then the board flips to each name and its hours. ──
@@ -131,20 +155,25 @@ const fleetLayout = types => {
   const shapes = types.map(([n]) => shapeOf(n)), room = Math.min(560, 1370 / types.length), y0 = 430 + (1370 - room * types.length) / 2;
   return { shapes, room, y0, k: Math.min(room * 0.94 / Math.max(...shapes.map(s => s.len)), 430 / Math.max(...shapes.map(s => s.span))) };
 };
-// where the first jet of the fleet parks, and how big one type is when it fills the picture
+// where the first jet of the fleet parks
 export const fleetSlot = types => { const { room, y0, k } = fleetLayout(types); return { x: 300, y: y0 + room / 2, k }; };
-export const jetFit = type => { const s = shapeOf(type); return Math.min(900 / s.len, 920 / s.span); };
 // one jet, heading in the canvas direction `angle`
-export function drawJet(ctx, type, x, y, angle, k, spin) { ctx.save(); ctx.translate(x, y); ctx.rotate(angle + Math.PI / 2); ctx.scale(k, k); aircraft(ctx, shapeOf(type), LOOK.top, spin); ctx.restore(); }
-export function fleet(ctx, u, types, say, lead, skipLead) {
+export function drawJet(ctx, type, x, y, angle, k, spin, edge) {
+  const s = shapeOf(type); ctx.save(); ctx.translate(x, y); ctx.rotate(angle + Math.PI / 2); ctx.scale(k, k);
+  if (edge) { const p = pathsOf(s); ctx.lineJoin = "round"; ctx.lineWidth = s.len * 0.09; ctx.strokeStyle = "rgba(6,10,20,.8)"; for (const part of [p.pods, p.wing, p.tail, p.hull]) ctx.stroke(part); }   // brand-ok: an edge, to stand out
+  aircraft(ctx, s, LOOK.top, spin); ctx.restore();
+}
+// parked: the first jet already stands in its place, this visible; left out, it flies in with the others
+export function fleet(ctx, u, types, say, parked) {
   const a = ctx.globalAlpha, { shapes, room, y0, k } = fleetLayout(types);
   say("Your aircraft", 350, 72);
   types.forEach(([name, mins], i) => {
     const s = shapes[i], p = outCubic(seg(u, 0.15 + i * 0.28, 1.75 + i * 0.28)), cy = y0 + room * (i + 0.5), y = mix(2300, cy, p);
-    const first = !i && lead, m = inOut(seg(u, 0, 1.4)), size = first ? mix(lead.k, k, m) : k;
-    ctx.save(); ctx.translate(first ? mix(lead.x, 300, m) : 300, first ? mix(lead.y, cy, m) : y);
-    const wake = first ? 0 : (1 - p) * 900; if (wake > 20) { const g = ctx.createLinearGradient(0, 0, 0, wake); g.addColorStop(0, "rgba(63,224,197,.35)"); g.addColorStop(1, "rgba(63,224,197,0)"); ctx.fillStyle = g; for (const d of [-1, 1]) ctx.fillRect(d * s.span * k * 0.17 - 5, s.len * k * 0.2, 10, wake); }   // brand-ok: a trail on a canvas
-    ctx.scale(size, size); if (i || !skipLead) aircraft(ctx, s, i ? LOOK.rest : LOOK.top, u * 40 + i); ctx.restore();
+    const first = !i && parked !== undefined;
+    ctx.save(); ctx.translate(300, first ? cy : y);
+    // the trail stays: they are all still flying
+    const wake = first ? 220 * parked : 220 + (1 - p) * 900; if (wake > 20) { const g = ctx.createLinearGradient(0, 0, 0, wake); g.addColorStop(0, "rgba(63,224,197,.35)"); g.addColorStop(1, "rgba(63,224,197,0)"); ctx.fillStyle = g; for (const d of [-1, 1]) ctx.fillRect(d * s.span * k * 0.17 - 5, s.len * k * 0.2, 10, wake); }   // brand-ok: a trail on a canvas
+    ctx.scale(k, k); if (first) ctx.globalAlpha *= parked; if (!first || parked > 0) aircraft(ctx, s, i ? LOOK.rest : LOOK.top, u * 40 + i); ctx.restore();
     const hours = nf(Math.max(1, mins / 60)), t0 = 1.75 + i * 0.28, x0 = 560, wide = 430, h = Math.min(112, room * 0.3), letters = [...name.slice(0, 12)], cw = Math.min(82, wide / letters.length), hw = Math.min(82, 290 / Math.max(3, hours.length)), done = j => seg(u, t0 + j * 0.06, t0 + 0.9 + j * 0.06);
     letters.forEach((c, j) => { if (c !== " ") flap(ctx, c, x0 + j * cw, cy - h - 7, cw - 6, h, done(j), "white"); });
     let x = x0; [...hours].forEach((c, j) => { if (c === ",") { ctx.globalAlpha = a * done(j); text(ctx, c, x + 8, cy + 7 + h * 0.78, { size: h * 0.6, color: i ? INK : MINT }); ctx.globalAlpha = a; x += 20; return; } flap(ctx, c, x, cy + 7, hw - 6, h, done(j + 2), i ? "#ffd98a" : MINT); x += hw; });   // brand-ok: board amber on a canvas

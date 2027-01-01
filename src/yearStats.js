@@ -21,7 +21,7 @@ export function computeYearStats(data, year, getMinutes, getCoords, homeBase = "
     year, sectors: 0, dayMins: 0, nightMins: 0, totalMins: 0, daysFlown: 0, pf: 0, pm: 0,
     km: 0, notCounted: 0, longest: null, shortest: null, longestTime: null, busiestDay: null,
     routes: [], network: [], airports: 0, busiest: null, countries: [], types: [], months: Array(12).fill(0),
-    away: { base: null, airports: 0, busiest: null, countries: [] },
+    away: { base: null, airports: 0, codes: [], busiest: null, countries: [] },
     pax: { total: 0, sectors: 0, months: Array(12).fill(0), avgSector: 0, avgMonth: 0 },   // sectors = those with a passenger count
   };
   const paxMonths = Array(12).fill(0);   // sectors with a passenger count, per month
@@ -101,6 +101,7 @@ export function computeYearStats(data, year, getMinutes, getCoords, homeBase = "
   s.away = {
     base,
     airports: awayAirports.length,
+    codes: awayAirports.map(([c]) => c),
     busiest: awayAirports[0] ? { icao: awayAirports[0][0], n: awayAirports[0][1] } : null,
     countries: top(new Map([...landings].filter(([c]) => c !== baseCountry)), e => e[1]).map(([name, n]) => ({ name, n })),
   };

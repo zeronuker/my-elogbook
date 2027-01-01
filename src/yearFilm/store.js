@@ -2,7 +2,7 @@
 // Small on purpose: the app imports it at start-up, so nothing heavy belongs here.
 const CACHE = "year-video";
 export const KEEP_MS = 30 * 24 * 3600e3;
-const VERSION = 2;   // raise when the film's looks, music or video quality change, so saved videos are made again
+const VERSION = 3;   // raise when the film's looks, music or video quality change, so saved videos are made again
 
 const urlOf = (uid, year) => `/year-video/${encodeURIComponent(uid)}/${year}`;
 const old = (res, now) => now - Number(res.headers.get("x-made")) > KEEP_MS;

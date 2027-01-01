@@ -154,12 +154,12 @@ export default function YearFilm({ st, year, uid, settings, audio, closing, onCl
         if (!live) return;
         if (music) { p.video = screen; setSaved(true); begin(music); return; }
       }
-      const [, music] = await Promise.all([loadPlanets(PLANETS), makeMusic(film), document.fonts.load(`500 40px ${face}`, words), document.fonts.load(LOGO_FONT, "C"), loadFlags(st.away.countries.map(c => c.name)).then(got => got.forEach((v, k) => flags.set(k, v)))]);
+      const [, music] = await Promise.all([loadPlanets(PLANETS), makeMusic(film), document.fonts.load(`500 40px ${face}`, words), document.fonts.load(LOGO_FONT, "C"), loadFlags(st.countries).then(got => got.forEach((v, k) => flags.set(k, v)))]);
       if (!live) return;
       begin(music);
       const can = await canMake();
       if (live) setAble(can);
-      const whole = st.away.countries.every(c => flags.has(c.name));   // a video missing a flag (offline) is shared but not kept
+      const whole = st.countries.every(c => flags.has(c));   // a video missing a flag (offline) is shared but not kept
       if (can && !kept) makeShared(film, music, uid, year, print, whole)
         .then(made => { if (live && made) setFile(made); })
         .catch(err => { console.error("Year in Review video:", err); if (live) setFailed(true); });
