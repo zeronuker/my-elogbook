@@ -8,6 +8,7 @@ import {
 import { FTL_COLOR, FTL_BG, FTL_BORDER } from "./logbookConstants";
 import { FlightDutyIcon, RecencyIcon } from "./SubTabIcons";
 import { PaidChip } from "./PaidPlan";
+import { shortOfDays, shortOfYear } from "./logbookRules";
 
 const SUB_ORDER = ["flight", "recency"];
 
@@ -17,7 +18,8 @@ const SUB_TABS = [
 ];
 
 // `guest`: hours and counts only, in grey, with no verdict of any kind.
-export default function LimitsRecencyTab({ data, settings, setActivePopup, guest }) {
+// `onHistoryWarning(hidden)` remembers whether the "not enough history" warning is folded away.
+export default function LimitsRecencyTab({ data, settings, setActivePopup, guest, onHistoryWarning }) {
   const [subTab, setSubTab] = useState("flight");
 
   const dutyBufferMins = settings.useStandardFormula === false
@@ -37,14 +39,20 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup, guest
   const duty14dMins = rollingMins(allSectors, 13,  "dutyMins",   today);
   const duty28dMins = rollingMins(allSectors, 27,  "dutyMins",   today);
 
+  // A limit is incomplete while the logbook does not go back far enough to cover its window
+  const earliest = allSectors.reduce((first, s) => (!first || s.date < first ? s.date : first), null);
+  const short7  = shortOfDays(earliest, today, 7);
+  const short14 = shortOfDays(earliest, today, 14);
+  const short28 = shortOfDays(earliest, today, 28);
+
   const ftlLimits = [
-    { key: "ft28d", label: "ANY 28 CONSECUTIVE DAYS",           used: ft28dMins,   max: 100 * 60, popupId: "ftl-28d" },
-    { key: "ft12m", label: "ANY 12 MONTHS (END OF PREV MONTH)", used: ft12mMins,   max: 900 * 60, popupId: "ftl-12m" },
+    { key: "ft28d", label: "ANY 28 CONSECUTIVE DAYS",           used: ft28dMins,   max: 100 * 60, popupId: "ftl-28d", incomplete: short28 },
+    { key: "ft12m", label: "ANY 12 MONTHS (END OF PREV MONTH)", used: ft12mMins,   max: 900 * 60, popupId: "ftl-12m", incomplete: shortOfYear(earliest, today) },
   ];
   const dutyLimits = [
-    { key: "duty7d",  label: "DUTY · ANY 7 CONSECUTIVE DAYS",  used: duty7dMins,  max:  55 * 60, popupId: "duty-7d"  },
-    { key: "duty14d", label: "DUTY · ANY 14 CONSECUTIVE DAYS", used: duty14dMins, max:  95 * 60, popupId: "duty-14d" },
-    { key: "duty28d", label: "DUTY · ANY 28 CONSECUTIVE DAYS", used: duty28dMins, max: 190 * 60, popupId: "duty-28d" },
+    { key: "duty7d",  label: "DUTY · ANY 7 CONSECUTIVE DAYS",  used: duty7dMins,  max:  55 * 60, popupId: "duty-7d",  incomplete: short7  },
+    { key: "duty14d", label: "DUTY · ANY 14 CONSECUTIVE DAYS", used: duty14dMins, max:  95 * 60, popupId: "duty-14d", incomplete: short14 },
+    { key: "duty28d", label: "DUTY · ANY 28 CONSECUTIVE DAYS", used: duty28dMins, max: 190 * 60, popupId: "duty-28d", incomplete: short28 },
   ];
 
   const allComputedLimits = [...ftlLimits, ...dutyLimits].map(l => ({
@@ -63,6 +71,8 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup, guest
     red:    { label: "LIMIT REACHED OR EXCEEDED",      text: "At least one CAD 1901 limit is at 100% or more, based on your logbook entries. Check your hours before any further duty and tell your Chief Pilot and CAAM." },
   };
   const bannerInfo = bannerMessages[bannerCls];
+  const anyIncomplete = !guest && allComputedLimits.some(l => l.incomplete);
+  const historyHidden = !!settings.historyWarningHidden;
 
   // Unique aircraft types found in logbook for recency dropdown
   const aircraftTypes = [...new Set(allSectors.map(s => s.type).filter(Boolean))].sort();
@@ -97,9 +107,9 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup, guest
   };
 
   // Build recency data for all aircraft types
-  const getRecencyExpiry = (arr) => {
-    if (arr.length < 3) return null;
-    const exp = new Date(arr[arr.length - 3].date);
+  const getRecencyExpiry = (arr, need) => {
+    if (arr.length < need) return null;
+    const exp = new Date(arr[arr.length - need].date);
     exp.setDate(exp.getDate() + 90);
     return exp;
   };
@@ -112,19 +122,15 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup, guest
 
     const pf90 = allPfForType.filter(s => s.date > cutoff90);
 
-    const dayTakeoffs90   = pf90.filter(s =>  isDayTakeoffDynamic(s)).length;
-    const nightTakeoffs90 = pf90.filter(s => !isDayTakeoffDynamic(s)).length;
-    const dayLandings90   = pf90.filter(s =>  isDayLandingDynamic(s)).length;
-    const nightLandings90 = pf90.filter(s => !isDayLandingDynamic(s)).length;
-
-    const dayTOExpiry    = getRecencyExpiry(allPfForType.filter(s =>  isDayTakeoffDynamic(s)));
-    const nightTOExpiry  = getRecencyExpiry(allPfForType.filter(s => !isDayTakeoffDynamic(s)));
-    const dayLdgExpiry   = getRecencyExpiry(allPfForType.filter(s =>  isDayLandingDynamic(s)));
-    const nightLdgExpiry = getRecencyExpiry(allPfForType.filter(s => !isDayLandingDynamic(s)));
-
+    // CAD 6 9.4.1: 3 takeoffs and 3 landings, day and night combined, plus 1 night landing.
+    // Every pilot is asked for the night landing because the app does not know their instrument rating.
     allRecencyByType[type] = {
-      dayTakeoffs90, nightTakeoffs90, dayLandings90, nightLandings90,
-      dayTOExpiry, nightTOExpiry, dayLdgExpiry, nightLdgExpiry
+      count:         pf90.length, // each pilot flying sector is 1 takeoff and 1 landing
+      dayTakeoffs:   pf90.filter(s =>  isDayTakeoffDynamic(s)).length,
+      dayLandings:   pf90.filter(s =>  isDayLandingDynamic(s)).length,
+      nightLandings: pf90.filter(s => !isDayLandingDynamic(s)).length,
+      expiry:         getRecencyExpiry(allPfForType, 3),
+      nightLdgExpiry: getRecencyExpiry(allPfForType.filter(s => !isDayLandingDynamic(s)), 1),
     };
   });
 
@@ -184,7 +190,8 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup, guest
   // ── Render helper: FTL/Duty limit card ────────────────────────────────────
   const renderLimitCard = (l) => {
     const pct    = Math.min(l.rawPct, 100);
-    const status = l.status;
+    // partial history never reads as a clear green
+    const status = l.incomplete && l.status === "green" ? "yellow" : l.status;
     const c      = guest ? "var(--cb-ink-dim)" : FTL_COLOR[status];
     const remaining = l.max - l.used;
     const remStr = remaining >= 0
@@ -204,7 +211,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup, guest
         {/* Header row */}
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 10 }}>
           <div style={{ fontSize: 11, letterSpacing: "0.08em", color: "var(--elb-txt-muted, #4a6a8a)", lineHeight: 1.4 }}>{l.label}</div>
-          {!guest && <div style={{
+          {!guest && l.incomplete ? <span style={{ flexShrink: 0, padding: "1px 6px", fontFamily: "var(--cb-font-mono)", fontSize: 10, letterSpacing: "0.1em", border: "1px solid var(--cb-warn)", borderRadius: 4, color: "var(--cb-warn)" }}>INCOMPLETE</span> : !guest && <div style={{
             width: 7, height: 7, borderRadius: "50%", marginTop: 2, flexShrink: 0,
             background: c,
             boxShadow: `0 0 6px ${c}`,
@@ -303,7 +310,23 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup, guest
       <PageSwitch pageKey={subTab} order={SUB_ORDER} pageStyle={settings.pageStyle}>
       {subTab === "flight" && (<>
       {/* ── STATUS BANNER ── */}
-      {guest ? <div className="elb-paidnote"><span>See limits, time remaining and warnings with the paid plan.</span><PaidChip /></div> : <div style={{
+      {anyIncomplete && (
+        <div role="status" className="elb-fade" style={{ borderRadius: 4, padding: "10px 16px", marginBottom: 14, textAlign: "left", background: FTL_BG.yellow, border: `1px solid ${FTL_BORDER.yellow}`, borderLeft: `3px solid ${FTL_COLOR.yellow}` }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 700, letterSpacing: "0.1em", color: FTL_COLOR.yellow }}>NOT ENOUGH FLIGHT HISTORY</div>
+            <button type="button" className="elb-dlgbtn" aria-expanded={!historyHidden} onClick={() => onHistoryWarning(!historyHidden)}
+              style={{ flexShrink: 0, minWidth: 72, padding: "6px 14px", cursor: "pointer", fontFamily: "var(--cb-font-mono)", fontSize: 11, letterSpacing: "0.1em", color: "var(--cb-ink)", background: "var(--cb-surface-2)", border: "1px solid var(--cb-line-2)", borderRadius: 4, boxShadow: "var(--elb-key)" }}>
+              {historyHidden ? "SHOW" : "HIDE"}
+            </button>
+          </div>
+          <div aria-hidden={historyHidden} style={{ display: "grid", gridTemplateRows: historyHidden ? "0fr" : "1fr", opacity: historyHidden ? 0 : 1, transition: "grid-template-rows var(--elb-dur, 260ms) var(--cb-ease), opacity var(--elb-dur, 260ms) var(--cb-ease)" }}>
+            <div style={{ overflow: "hidden", minHeight: 0 }}>
+              <div style={{ fontSize: "var(--elb-desc-sz)", color: "var(--elb-txt-muted, #4a6a8a)", marginTop: 4, lineHeight: 1.5 }}>Your logbook doesn't go back far enough, so some totals may be lower than your real hours. Add older flights, or wait and it clears by itself.</div>
+            </div>
+          </div>
+        </div>
+      )}
+      {guest ? <div className="elb-paidnote"><span>See limits, time remaining and warnings with the paid plan.</span><PaidChip /></div> : anyIncomplete && bannerCls === "green" ? null : <div style={{
         borderRadius: 4,
         padding: "12px 16px",
         marginBottom: 14,
@@ -369,15 +392,15 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup, guest
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
           {aircraftTypes.map(type => {
             const recency = allRecencyByType[type];
-            const anyRed = recency.dayTakeoffs90 < 3 || recency.dayLandings90 < 3 || recency.nightTakeoffs90 < 3 || recency.nightLandings90 < 3;
+            const anyRed = recency.count < 3 || recency.nightLandings < 1;
             const borderCol = guest ? "var(--cb-line-2)" : anyRed ? "var(--cb-danger)" : "var(--cb-ok)";
             const dotCol = anyRed ? "var(--cb-danger)" : "var(--cb-ok)";
 
+            const split = (day) => `${day} DAY · ${recency.count - day} NIGHT`;
             const recencyCards = [
-              { label: "☀ DAY TAKEOFFS",   count: recency.dayTakeoffs90,   expiry: recency.dayTOExpiry   },
-              { label: "☀ DAY LANDINGS",   count: recency.dayLandings90,   expiry: recency.dayLdgExpiry  },
-              { label: "☾ NIGHT TAKEOFFS", count: recency.nightTakeoffs90, expiry: recency.nightTOExpiry },
-              { label: "☾ NIGHT LANDINGS", count: recency.nightLandings90, expiry: recency.nightLdgExpiry},
+              { label: "TAKEOFFS",         count: recency.count,         need: 3, dayNight: split(recency.dayTakeoffs), expiry: recency.expiry },
+              { label: "LANDINGS",         count: recency.count,         need: 3, dayNight: split(recency.dayLandings), expiry: recency.expiry },
+              { label: "☾ NIGHT LANDINGS", count: recency.nightLandings, need: 1, expiry: recency.nightLdgExpiry, wide: true },
             ];
 
             return (
@@ -394,7 +417,7 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup, guest
                       background: "color-mix(in srgb, var(--cb-accent) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-accent) 30%, transparent)", color: "var(--cb-accent)",
                     }}>{type}</div>
                     <div style={{ fontSize: "var(--elb-desc-sz)", color: "var(--elb-txt-muted, #4a6a8a)", letterSpacing: "0.08em" }}>
-                      LAST 90 DAYS{!guest && " · MINIMUM 3 EACH"}
+                      LAST 90 DAYS
                     </div>
                   </div>
                   {!guest && <div style={{
@@ -406,8 +429,8 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup, guest
 
                 {/* Live recency counters */}
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
-                  {recencyCards.map(({ label, count, expiry }) => {
-                    const ok = count >= 3;
+                  {recencyCards.map(({ label, count, need, dayNight, expiry, wide }) => {
+                    const ok = count >= need;
                     const c  = guest ? "var(--cb-ink-dim)" : ok ? "var(--cb-ok)" : "var(--cb-danger)";
                     const expiryStr = fmtRecencyDate(expiry);
                     const daysLeft = expiry
@@ -419,13 +442,15 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup, guest
                         border: `1px solid ${guest ? "var(--cb-line)" : `color-mix(in srgb, ${c} 20%, transparent)`}`,
                         borderTop: `2px solid ${guest ? "var(--cb-line-2)" : c}`,
                         borderRadius: 4, padding: "10px 6px",
+                        gridColumn: wide ? "1 / -1" : undefined,
                       }}>
                         <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--elb-txt-muted, #4a6a8a)", letterSpacing: "0.1em", marginBottom: 4 }}>{label}</div>
                         <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1, color: c, fontFamily: "var(--cb-font-mono)" }}>
                           {count}
                         </div>
+                        {dayNight && <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--cb-ink-dim)", marginTop: 3 }}>{dayNight}</div>}
                         {!guest && <>
-                        <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--cb-ink-dim)", marginTop: 3 }}>REQ: 3 IN 90 DAYS</div>
+                        <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--cb-ink-dim)", marginTop: 3 }}>REQ: {need} IN 90 DAYS</div>
                         <div style={{ fontSize: "var(--elb-hint-sz)", fontWeight: 700, letterSpacing: "0.08em", color: c, marginTop: 5 }}>
                           {ok ? "CURRENT" : "NOT CURRENT"}
                         </div>
@@ -437,12 +462,12 @@ export default function LimitsRecencyTab({ data, settings, setActivePopup, guest
                             )}
                           </div>
                         )}
-                        {!ok && count > 0 && (
+                        {!ok && (count > 0 || need === 1) && (
                           <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--cb-danger)", marginTop: 3 }}>
-                            NEED {3 - count} MORE
+                            NEED {need - count} MORE
                           </div>
                         )}
-                        {!ok && count === 0 && (
+                        {!ok && count === 0 && need > 1 && (
                           <div style={{ fontSize: "var(--elb-hint-sz)", color: "var(--cb-ink-dim)", marginTop: 3 }}>
                             NO DATA
                           </div>

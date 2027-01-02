@@ -49,7 +49,7 @@ export const FTL_POPUPS = {
     para:  "CAD 6 PART 1 (CAT) · PARA 9.4.1",
     title: "TAKEOFF & LANDING RECENCY · 3 WITHIN 90 DAYS",
     body:  `Flight crew shall not be assigned to operate an aeroplane as part of the <strong style="color:#c8d6e5">minimum certificated crew</strong>, as pilot flying or pilot monitoring, unless they have carried out <span style="color:#4fc3f7">three take-offs and three landings in the previous 90 days</span> as pilot flying in an aeroplane, or in a flight simulator, of the <span style="color:#4fc3f7">same type/class</span> (para 9.4.1(a)).<br><br>A pilot without a valid instrument rating shall not operate an aeroplane at night as <strong style="color:#c8d6e5">pilot-in-command</strong> unless they have carried out <span style="color:#4fc3f7">at least one landing at night in the preceding 90 days</span> as pilot flying in an aeroplane or flight simulator of the same type/class (para 9.4.1(b)).`,
-    note:  `Tick <strong style="color:#c8d6e5">PILOT FLYING</strong> in the logbook for sectors where you were the handling pilot. Each ticked sector counts as 1 T/O and 1 LDG. Simulator takeoffs and landings count under CAD 6, but this app does not track them.`,
+    note:  `Tick <strong style="color:var(--cb-ink)">PILOT FLYING</strong> in the logbook for sectors where you were the handling pilot. Each ticked sector counts as 1 T/O and 1 LDG. This app asks every pilot for the night landing, because it does not know your instrument rating. Simulator takeoffs and landings count under CAD 6, but this app does not track them.`,
   },
   "rec-autoland": {
     para:  "CAGM 6008(III) LVO · PARA 4.4.6 & 4.6",

@@ -2096,6 +2096,7 @@ export default function ELogbook2026({ user, onSignIn: signInNow, onLogout: logo
             settings={figureSettings}
             setActivePopup={setActivePopup}
             guest={isGuest}
+            onHistoryWarning={(historyWarningHidden) => saveSettings({ ...settingsRef.current, historyWarningHidden })}
           />
         )}
         </PageSwitch>

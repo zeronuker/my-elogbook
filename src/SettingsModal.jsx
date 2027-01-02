@@ -78,6 +78,7 @@ export const DEFAULT_SETTINGS = {
   preFlightBuffer: 75,
   postFlightBuffer: 15,
   dutyLogSyncCode: "",
+  historyWarningHidden: false, // Compliance: the "not enough flight history" warning is folded away
 };
 
 // ── Carry-forward helpers ────────────────────────────────────────────
@@ -645,6 +646,9 @@ function LogbookTab({ d, upd, dutyLogStatus, guest }) {
 
       <SettingsSection title={guest ? <>Carry-forward hours<PaidChip text="Paid" /></> : "Carry-forward hours"}>
         <Lockable locked={guest} text={null}>
+        <SettingsRow full>
+          <div role="note" style={{ width: "100%", boxSizing: "border-box", textAlign: "left", padding: "12px 14px", borderRadius: 4, border: "1px solid var(--cb-warn)", borderLeft: "4px solid var(--cb-warn)", background: "color-mix(in srgb, var(--cb-warn) 14%, transparent)", color: "var(--cb-warn)", fontFamily: "var(--cb-font-mono)", fontSize: "calc(13px * var(--fs))", fontWeight: 700, lineHeight: 1.5 }}>⚠ Don't include hours for flights that are already in this logbook.</div>
+        </SettingsRow>
         <SettingsRow hint="Hours flown before this logbook, by aircraft type" full>
           <div style={{ width: "100%" }}>
       <div style={{ overflowX: "auto" }}>

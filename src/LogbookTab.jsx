@@ -4,7 +4,7 @@ import RollingTime from "./RollingTime";
 import { getCoords } from "./airportCoords";
 import {
   MONTHS, EMPTY_ROW, makeMonthRows, DEFAULT_ROWS,
-  parseHHMM, toHHMM, calcFlightTimes,
+  parseHHMM, toHHMM, calcFlightTimes, longFlightKey,
 } from "./logbookCalculations";
 import {
   CREW_RANK_ORDER, COLUMN_SCALE, timeCols,
@@ -36,7 +36,6 @@ export default function LogbookTab({
 }) {
   const [revealedAutoCols, setRevealedAutoCols] = useState(() => new Set());
   const [openedRowIds, setOpenedRowIds] = useState(() => new Set());
-  const [confirmedLongFlights, setConfirmedLongFlights] = useState(() => new Set());
   const [leavingRowId, setLeavingRowId] = useState(null); // row playing its exit animation before it's deleted
 
   // Plays the row's exit animation, then deletes it. `deleteRow` is the instance from this
@@ -325,9 +324,7 @@ export default function LogbookTab({
               return e - s;
             })() : 0;
             const isLongFlight = hasCap && rawFlightMins > 18 * 60;
-            const longFlightConfirmed = confirmedLongFlights.has(row.id);
-            const needsLongFlightWarning = isLongFlight && !longFlightConfirmed;
-            const allowLong = isLongFlight && longFlightConfirmed;
+            const needsLongFlightWarning = isLongFlight && row.longFlightOk !== longFlightKey(row);
             // Non-blocking overlap check: same date, overlapping STD–STA window as another row this month
             const hasOverlap = hasStdSta && row.date && rows.some((other, oIdx) => {
               if (oIdx === rowIdx || String(other.date) !== String(row.date) || !other.std || !other.sta) return false;
@@ -337,7 +334,7 @@ export default function LogbookTab({
               if (e2 <= s2) e2 += 1440;
               return s1 < e2 && s2 < e1;
             });
-            const computedFT = calcFlightTimes(row, settings.dayNightMethod, selectedYear, selectedMonth, allowLong);
+            const computedFT = calcFlightTimes(row, settings.dayNightMethod, selectedYear, selectedMonth);
             const computedTotalMins = ["dayP1","dayP1US","dayP2","nightP1","nightP1US","nightP2"].reduce((s, k) => s + parseHHMM(computedFT[k] || ""), 0);
             const computedTotal = computedTotalMins ? toHHMM(computedTotalMins) : "";
             const capColors = {
@@ -444,7 +441,7 @@ export default function LogbookTab({
                         <td key="long-flight-warning" className="elb-fade" colSpan={autoCalcVisibleCount} style={{ ...tdStyle, background: "color-mix(in srgb, var(--cb-warn) 6%, transparent)", borderLeft: "2px solid color-mix(in srgb, var(--cb-warn) 40%, transparent)", textAlign: "center", color: "var(--cb-warn)", fontSize: 11, letterSpacing: "0.05em", padding: "4px 10px", whiteSpace: "nowrap" }}>
                           {toHHMM(rawFlightMins)} block time. Is this correct?
                           <button
-                            onClick={() => setConfirmedLongFlights(prev => new Set([...prev, row.id]))}
+                            onClick={() => updateCell(rowIdx, "longFlightOk", longFlightKey(row))}
                             style={{ marginLeft: 10, padding: "1px 8px", fontSize: 10, letterSpacing: "0.06em", background: "color-mix(in srgb, var(--cb-warn) 15%, transparent)", border: "1px solid color-mix(in srgb, var(--cb-warn) 50%, transparent)", color: "var(--cb-warn)", borderRadius: 4, cursor: "pointer", fontFamily: "inherit", fontStyle: "normal" }}
                           >YES</button>
                           <button

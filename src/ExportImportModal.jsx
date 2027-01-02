@@ -10,12 +10,32 @@ import { useEscClose } from "./useEscClose";
 import { useScrollLock } from "./useScrollLock";
 import { downloadBackup, markBackedUp } from "./backup";
 import { LockTag, usePaidPlan } from "./PaidPlan";
+import ImportReplaceFlow from "./ImportReplaceFlow";
+import { replaceLogbook } from "./logbookRules";
+import { makeMonthRows } from "./logbookCalculations";
 
 const COLUMN_ORDER = [
   "date", "type", "markings", "captain", "cap", "pilotFlying",
   "departure", "arrival", "std", "sta", "dayP1", "dayP1US", "dayP2",
   "nightP1", "nightP1US", "nightP2", "total", "remarks", "autoland"
 ];
+
+// An empty month, as the logbook first makes it
+const blankMonth = (key) => { const [monthIdx, year] = key.split("-").map(Number); return makeMonthRows(monthIdx, year); };
+
+// A file's rows grouped the way the logbook stores them: { "monthIdx-year": rows }, each month in date order
+const groupByMonth = (rows) => {
+  const byMonth = {};
+  rows.forEach(row => {
+    const [, mm, yyyy] = row.date.split('/');
+    (byMonth[`${Number(mm) - 1}-${Number(yyyy)}`] ||= []).push(Object.fromEntries(COLUMN_ORDER.map(col => [col, row[col] || ""])));
+  });
+  Object.values(byMonth).forEach(list => {
+    list.sort((a, b) => parseInt(a.date) - parseInt(b.date));
+    list.forEach((row, i) => { row.id = i + 1; });
+  });
+  return byMonth;
+};
 
 const TABS = [
   { id: "export", label: "Export", hint: "xlsx · pdf" },
@@ -54,9 +74,10 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
   const [orient, setOrient] = useState("landscape"); // PDF only: "landscape" | "portrait"
   const [backupStatus, setBackupStatus] = useState(null);
   const [restoreFileName, setRestoreFileName] = useState(null);
+  const [replacing, setReplacing] = useState(false); // the warnings before an import replaces the logbook
   // back to the first tab on opening, during render so the last one never shows first
   const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) { setWasOpen(open); if (open) setTab(firstTab); }
+  if (open !== wasOpen) { setWasOpen(open); setReplacing(false); if (open) setTab(firstTab); }
 
   useEffect(() => {
     if (open) {
@@ -86,7 +107,8 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
     try {
       const backup = JSON.parse(await f.text());
       if (!backup.data) throw new Error("This file has no logbook data.");
-      localStorage.setItem(`elb_data_${user.uid}`, JSON.stringify(backup.data));
+      localStorage.setItem(`elb_data_${user.uid}`, JSON.stringify(replaceLogbook(monthData, backup.data, blankMonth)));
+      if (!guest) localStorage.setItem(`elb_unsynced_${user.uid}`, "1"); // shows PENDING until synced
       if (backup.settings) localStorage.setItem(`elb_settings_${user.uid}`, JSON.stringify(backup.settings));
       markBackedUp(user.uid, backup.data); // these flights are already in a file
       setBackupStatus({ success: true });
@@ -606,13 +628,13 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
       }
 
       // Validate and create preview
-      const { validRows, errors, duplicateCount } = validateImportData(rawData, headerMap);
+      const { validRows, errors } = validateImportData(rawData, headerMap);
 
       setImportPreview({
         totalDetected: rawData.length - 1,
         validRows,
         errors,
-        duplicateCount,
+        missingColumns,
         headerMap,
       });
     } catch (err) {
@@ -639,7 +661,6 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
   const validateImportData = (data, headerMap) => {
     const validRows = [];
     const errors = [];
-    let duplicateCount = 0;
 
     data.forEach((row, idx) => {
       let dateRaw = row[headerMap.date];
@@ -682,9 +703,9 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
       // Normalize date format: convert DD/MM/YYYY to YYYY-MM-DD
       let normalizedDate = date;
       try {
-        if (/^\d{2}\/\d{2}\/\d{4}$/.test(date)) {
+        if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(date)) {
           const [day, month, year] = date.split('/');
-          normalizedDate = `${year}-${month}-${day}`;
+          normalizedDate = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
         } else if (/^\d{2}-\w{3}-\d{4}$/.test(date)) {
           // Handle DD-MMM-YYYY format from export
           const [day, month, year] = date.split('-');
@@ -693,35 +714,6 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
         }
       } catch {
         // Keep original date if parsing fails
-      }
-
-      // Check if flight already exists in logbook.
-      // Handles both DD/MM/YYYY (imported rows) and day-number (manually entered rows).
-      const existsInLogbook = Object.entries(monthData).some(([key, monthRows]) => {
-        if (!Array.isArray(monthRows)) return false;
-        const [monthIdxStr, yearStr] = key.split('-');
-        const keyMonthIdx = parseInt(monthIdxStr); // 0-based
-        const keyYear = parseInt(yearStr);
-        return monthRows.some(r => {
-          if (!r.date) return false;
-          let rDateNorm;
-          if (/^\d{2}\/\d{2}\/\d{4}$/.test(r.date)) {
-            // DD/MM/YYYY — imported rows
-            const [day, month, year] = r.date.split('/');
-            rDateNorm = `${year}-${month}-${day}`;
-          } else {
-            // Day number only — manually entered rows; reconstruct from month key
-            const dayNum = parseInt(r.date);
-            if (!dayNum || isNaN(dayNum) || dayNum < 1 || dayNum > 31) return false;
-            rDateNorm = `${keyYear}-${String(keyMonthIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
-          }
-          return rDateNorm === normalizedDate && r.departure === departure && r.arrival === arrival;
-        });
-      });
-
-      if (existsInLogbook) {
-        duplicateCount++;
-        return;
       }
 
       // Build complete row with all fields using headerMap
@@ -757,74 +749,21 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
       validRows.push(newRow);
     });
 
-    return { validRows, errors, duplicateCount };
+    return { validRows, errors };
   };
 
+  // Runs from the last step of ImportReplaceFlow: the whole logbook becomes the file's flights
   const handleImport = async () => {
-    if (!importPreview || importPreview.validRows.length === 0) {
-      setImportStatus({ error: "No valid rows to import" });
-      return;
-    }
-
-    // Update monthData with new rows
-    const newMonthData = JSON.parse(JSON.stringify(monthData));
-    let addedCount = 0;
-
-    importPreview.validRows.forEach(row => {
-      const [, mm, yyyy] = row.date.split('/');
-      const monthIdx = parseInt(mm) - 1;
-      const year = parseInt(yyyy);
-      const key = `${monthIdx}-${year}`;
-
-      if (!newMonthData[key]) {
-        newMonthData[key] = [];
-      } else {
-        newMonthData[key] = newMonthData[key].filter(row => row.date && row.date.trim());
-      }
-
-      // Create row object with all fields
-      const newRow = {
-        id: newMonthData[key].length + 1,
-        ...Object.fromEntries(
-          COLUMN_ORDER.map(col => [col, row[col] || ""])
-        ),
-      };
-
-      newMonthData[key].push(newRow);
-      addedCount++;
-    });
-
-    // Sort rows within each month by date (chronological order)
-    Object.keys(newMonthData).forEach(key => {
-      newMonthData[key].sort((a, b) => {
-        const aDate = a.date ? new Date(a.date.split('/').reverse().join('-')) : new Date(0);
-        const bDate = b.date ? new Date(b.date.split('/').reverse().join('-')) : new Date(0);
-        return aDate - bDate;
-      });
-      // Reassign IDs after sorting
-      newMonthData[key].forEach((row, idx) => {
-        row.id = idx + 1;
-      });
-    });
-
-    setImportStatus({ saving: true });
+    const count = importPreview.validRows.length;
     try {
-      await onImport(newMonthData);
-      setImportStatus({
-        success: true,
-        added: addedCount,
-        skipped: importPreview.duplicateCount,
-        errors: importPreview.errors.length,
-      });
-      setTimeout(() => {
-        onClose();
-      }, 2000);
+      await onImport(replaceLogbook(monthData, groupByMonth(importPreview.validRows), blankMonth));
+      setImportStatus({ success: true, added: count });
+      return true;
     } catch (e) {
-      // Data is loaded in the app (setData ran) but Firestore save failed.
+      // Data is loaded in the app (setData ran) but saving it failed.
       // Keep modal open so user sees the error and can retry manually.
-      setImportStatus({
-        error: e?.message || "Saving to the cloud failed. Your data is still open in the app.",
-      });
+      setImportStatus({ error: e?.message || "Saving failed. Your data is still open in the app." });
+      return false;
     }
   };
 
@@ -958,7 +897,6 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
                     <table className="eim-ptable">
                       <tbody>
                         <tr><td>Valid flights</td><td style={{ color: "var(--cb-ok)" }}>{importPreview.validRows.length}</td></tr>
-                        <tr><td>Existing (skipped)</td><td style={{ color: "var(--cb-warn)" }}>{importPreview.duplicateCount}</td></tr>
                         <tr><td>Errors (skipped)</td><td style={{ color: "var(--cb-danger)" }}>{importPreview.errors.length}</td></tr>
                       </tbody>
                     </table>
@@ -968,13 +906,12 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
 
               {importStatus?.error && <div className="eim-note error elb-fade">{importStatus.error}</div>}
               {importStatus?.warning && <div className="eim-note warn elb-fade">{importStatus.warning}</div>}
-              {importStatus?.saving && <div className="eim-note warn elb-fade">Saving to the cloud...</div>}
-              {importStatus?.success && <div className="eim-note ok elb-fade">{importStatus.added} flights added, {importStatus.skipped} skipped</div>}
+              {importStatus?.success && <div className="eim-note ok elb-fade">Logbook replaced: {importStatus.added} flights imported.</div>}
 
               <div className="eim-actions">
                 <button
                   className="eim-btn-primary"
-                  onClick={handleImport}
+                  onClick={() => setReplacing(true)}
                   disabled={!importPreview || importPreview.validRows.length === 0}
                 >
                   Import ({importPreview?.validRows.length || 0} valid)
@@ -1028,6 +965,18 @@ export default function ExportImportModal({ open, onClose, monthData, settings, 
           </div>
         </footer>
       </ChamferFrame>
+
+      <ImportReplaceFlow
+        open={open && replacing}
+        current={monthData}
+        incoming={groupByMonth(importPreview?.validRows || [])}
+        method={settings.dayNightMethod}
+        errorCount={importPreview?.errors.length || 0}
+        missingColumns={importPreview?.missingColumns || []}
+        onCancel={() => setReplacing(false)}
+        onReplace={handleImport}
+        onDone={(ok) => { setReplacing(false); if (ok) setTimeout(onClose, 2000); }}
+      />
     </>
   );
 }

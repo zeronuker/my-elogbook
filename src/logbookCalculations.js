@@ -131,8 +131,8 @@ export function isTimeInDay(hhmm) {
   return mins < NIGHT_START || mins > NIGHT_END;
 }
 
-export function calcTotal(row, method, year, monthIdx, allowLong = false) {
-  const ft = calcFlightTimes(row, method, year, monthIdx, allowLong);
+export function calcTotal(row, method, year, monthIdx) {
+  const ft = calcFlightTimes(row, method, year, monthIdx);
   const sum = ["dayP1","dayP1US","dayP2","nightP1","nightP1US","nightP2"]
     .reduce((acc, k) => acc + parseHHMM(ft[k]), 0);
   return sum ? toHHMM(sum) : "";
@@ -234,7 +234,7 @@ export function calcDayNightRoute(std, sta, dayStr, depIcao, arrIcao, year, mont
       : calcDayNight(std, sta, allowLong);
   }
 
-  const key = `${std}|${sta}|${dayStr}|${depIcao}|${arrIcao}|${year}|${monthIdx}`;
+  const key = `${std}|${sta}|${dayStr}|${depIcao}|${arrIcao}|${year}|${monthIdx}|${allowLong}`;
   const cached = _routeDayNightCache.get(key);
   if (cached) return cached;
 
@@ -283,7 +283,12 @@ export function calcDayNightRoute(std, sta, dayStr, depIcao, arrIcao, year, mont
   return result;
 }
 
-export function calcFlightTimes(row, method, year, monthIdx, allowLong = false) {
+// A flight over 18 hours counts only once the pilot says YES. The answer is saved on the row
+// with the times it was given for, so changing either time asks again.
+export const longFlightKey = (row) => `${row.std}-${row.sta}`;
+
+export function calcFlightTimes(row, method, year, monthIdx) {
+  const allowLong = row.longFlightOk === longFlightKey(row);
   const { day, night } = method === "sunrise"
     ? calcDayNightRoute(row.std, row.sta, row.date, row.departure, row.arrival, year, monthIdx, allowLong)
     : calcDayNight(row.std, row.sta, allowLong);

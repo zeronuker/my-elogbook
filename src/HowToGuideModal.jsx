@@ -669,6 +669,7 @@ function CarryForwardMockup() {
       {/* Logbook tab content — carry forward sub-section */}
       <div style={{ padding: "14px 16px" }}>
         <div style={{ fontSize: 9, letterSpacing: "0.14em", color: A, fontWeight: 700, fontFamily: F, marginBottom: 12 }}>CARRY-FORWARD HOURS · Hours flown before this logbook, by aircraft type</div>
+        <div style={{ border: "1px solid var(--cb-warn)", borderLeft: "3px solid var(--cb-warn)", borderRadius: 4, background: "color-mix(in srgb, var(--cb-warn) 14%, transparent)", color: "var(--cb-warn)", padding: "8px 10px", marginBottom: 10, fontSize: 10, fontWeight: 700, fontFamily: "var(--cb-font-mono)", lineHeight: 1.5 }}>⚠ Don't include hours for flights that are already in this logbook.</div>
         <div style={{ background: BG2, border: `1px solid ${BDR}`, borderRadius: 4, padding: "10px 12px", marginBottom: 10 }}>
           <div style={{ fontSize: 11, color: TXT, fontFamily: F, letterSpacing: "0.1em", marginBottom: 10, fontWeight: 700 }}>B737-8</div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 16px" }}>
@@ -1013,8 +1014,9 @@ const SECTIONS = [
         <ul>
           <li>Tap the <strong>Import</strong> tab in the same window</li>
           <li>Select a .xlsx file previously exported from ClaudeBorne eLogBook</li>
-          <li>Review the import preview (valid rows, duplicates, errors)</li>
-          <li>Tap <strong>Import</strong> to confirm. The app skips duplicate entries</li>
+          <li>Review the import preview (valid rows and errors)</li>
+          <li>Tap <strong>Import</strong>, then answer the three warnings. The file <strong>replaces your whole logbook</strong>: flights that aren't in the file are deleted</li>
+          <li>Back up first (<strong>Backup</strong> tab). After the last warning there are a few seconds to press <strong>Cancel</strong></li>
         </ul>
         <Note>You can only import Excel files exported from ClaudeBorne eLogBook. PDF exports are for printing and filing, and files from other logbook apps aren't supported.</Note>
       </div>
@@ -1034,6 +1036,7 @@ const SECTIONS = [
           <li>Add a separate entry for each aircraft type you have prior hours on</li>
         </ul>
         <CarryForwardMockup />
+        <Note>Don't include hours for flights that are already in this logbook. Carry forward hours don't count towards the flight time limits.</Note>
         <Tip>Carry forward hours are added to your logged hours in the Flight Summary tab and the grand total. They don't appear as rows in the Logbook.</Tip>
       </div>
     ),
