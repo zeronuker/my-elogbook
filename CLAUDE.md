@@ -4,8 +4,8 @@
 
 - Before any change that touches the screen, read `brand-kit/DESIGN.md` and build to it. If the folder is empty,
   run `git submodule update --init brand-kit`. If it still cannot be read, stop and tell the user.
-- After a screen change, run only `npm run check:brand` (about a second), then say "Full test not run". Skip
-  `check:brand` for a small change.
+- After all screen changes are done, ask before running `npm run check:brand` (about a second). This overrides
+  DESIGN.md section 10. Say plainly if the brand check or the full test was not run.
 - **Run the full test only when the user asks** ("run the full test"): browser checks, screenshots, every device
   size, dark and light, and the pass / fail table in DESIGN.md section 10. Never claim something was checked
   when it was not.
@@ -39,7 +39,7 @@ Every UI change (new screen, feature, fix, dialog, toast, animation) follows `br
 3. The version is read from the `current` entry, so the footer, login screen and feedback form follow automatically. Labels follow the scheme at the top of `src/changelog.js` (+0.1 per release, and the entry after x.10 becomes the next x.0)
 4. Keep the `version` in `package.json`, the two root `version` fields at the top of `package-lock.json`, and the "Current version" line in `README.md` in step with it
 5. Commit changelog + version changes
-6. Deploy
+6. Push (which deploys) only when told
 
 **Changelog location:** `src/changelog.js` (shown in Settings → Misc by the shared `@brand/Changelog` component)
 
@@ -55,7 +55,6 @@ Every UI change (new screen, feature, fix, dialog, toast, animation) follows `br
     "FIX: Bug fix description",
   ],
 },
-```
 ```
 
 ---
@@ -80,13 +79,13 @@ Every UI change (new screen, feature, fix, dialog, toast, animation) follows `br
 ## Before Every Commit
 
 - [ ] Features/fixes implemented
-- [ ] Code tested locally (if needed)
+- [ ] Tests run only if the owner approved them; otherwise say "not tested"
 - [ ] If change is major: changelog entry reviewed
 - [ ] Version numbers updated (if releasing new version: `src/changelog.js`, `package.json`, `package-lock.json`, `README.md`)
 - [ ] If change is major: changelog entry added to `src/changelog.js`
 - [ ] If UI changed, review HowToGuideModal.jsx mockups for accuracy
 - [ ] Commit message descriptive
-- [ ] Ready to `git push origin main`
+- [ ] `git push origin main` only when told
 
 ---
 
@@ -94,18 +93,18 @@ Every UI change (new screen, feature, fix, dialog, toast, animation) follows `br
 
 **Add new feature (major):**
 1. Code the feature
-2. Test locally
+2. Ask before testing (at the end)
 3. Draft the changelog entry and review it
 4. Add it to `src/changelog.js` with `current: true` (and remove `current` from the previous entry)
 5. Bump the version everywhere (v4.3 → v4.4): `package.json`, `package-lock.json`, `README.md`
 6. Update the how-to guide if the UI changed
-7. Commit + push
+7. Commit; push only when told
 
 **Bug fix:**
 1. Fix the bug
-2. Test
+2. Ask before testing (at the end)
 3. If the fix is major, add a "FIX" entry to current version in changelog (skip for minor fixes)
-4. Commit + push (no version bump needed)
+4. Commit; push only when told (no version bump needed)
 
 ---
 
@@ -113,71 +112,3 @@ Every UI change (new screen, feature, fix, dialog, toast, animation) follows `br
 
 Reference the memory system: the notes in the `/memory/` folder (see its `MEMORY.md` index) cover the changelog and version process, deploy checks, the dev login bypass and the PDF export.
 
-
-# Karpathy Principles
-
-# CLAUDE.md
-
-Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
-
-**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
-
-## 1. Think Before Coding
-
-**Don't assume. Don't hide confusion. Surface tradeoffs.**
-
-Before implementing:
-- State your assumptions explicitly. If uncertain, ask.
-- If multiple interpretations exist, present them - don't pick silently.
-- If a simpler approach exists, say so. Push back when warranted.
-- If something is unclear, stop. Name what's confusing. Ask.
-
-## 2. Simplicity First
-
-**Minimum code that solves the problem. Nothing speculative.**
-
-- No features beyond what was asked.
-- No abstractions for single-use code.
-- No "flexibility" or "configurability" that wasn't requested.
-- No error handling for impossible scenarios.
-- If you write 200 lines and it could be 50, rewrite it.
-
-Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
-
-## 3. Surgical Changes
-
-**Touch only what you must. Clean up only your own mess.**
-
-When editing existing code:
-- Don't "improve" adjacent code, comments, or formatting.
-- Don't refactor things that aren't broken.
-- Match existing style, even if you'd do it differently.
-- If you notice unrelated dead code, mention it - don't delete it.
-
-When your changes create orphans:
-- Remove imports/variables/functions that YOUR changes made unused.
-- Don't remove pre-existing dead code unless asked.
-
-The test: Every changed line should trace directly to the user's request.
-
-## 4. Goal-Driven Execution
-
-**Define success criteria. Loop until verified.**
-
-Transform tasks into verifiable goals:
-- "Add validation" → "Write tests for invalid inputs, then make them pass"
-- "Fix the bug" → "Write a test that reproduces it, then make it pass"
-- "Refactor X" → "Ensure tests pass before and after"
-
-For multi-step tasks, state a brief plan:
-```
-1. [Step] → verify: [check]
-2. [Step] → verify: [check]
-3. [Step] → verify: [check]
-```
-
-Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
-
----
-
-**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
