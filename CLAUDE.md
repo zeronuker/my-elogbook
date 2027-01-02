@@ -38,7 +38,7 @@ Every UI change (new screen, feature, fix, dialog, toast, animation) follows `br
 2. Add it to the end of the `CHANGELOG` array in `src/changelog.js` and move `current: true` onto it
 3. The version is read from the `current` entry, so the footer, login screen and feedback form follow automatically. Labels follow the scheme at the top of `src/changelog.js` (+0.1 per release, and the entry after x.10 becomes the next x.0)
 4. Keep the `version` in `package.json`, the two root `version` fields at the top of `package-lock.json`, and the "Current version" line in `README.md` in step with it
-5. Commit changelog + version changes
+5. Commit changelog + version changes only when the owner asks
 6. Push (which deploys) only when told
 
 **Changelog location:** `src/changelog.js` (shown in Settings → Misc by the shared `@brand/Changelog` component)
@@ -98,17 +98,27 @@ Every UI change (new screen, feature, fix, dialog, toast, animation) follows `br
 4. Add it to `src/changelog.js` with `current: true` (and remove `current` from the previous entry)
 5. Bump the version everywhere (v4.3 → v4.4): `package.json`, `package-lock.json`, `README.md`
 6. Update the how-to guide if the UI changed
-7. Commit; push only when told
+7. Commit and push only when told
 
 **Bug fix:**
 1. Fix the bug
 2. Ask before testing (at the end)
 3. If the fix is major, add a "FIX" entry to current version in changelog (skip for minor fixes)
-4. Commit; push only when told (no version bump needed)
+4. Commit and push only when told (no version bump needed)
 
 ---
 
 ## Questions?
 
-Reference the memory system: the notes in the `/memory/` folder (see its `MEMORY.md` index) cover the changelog and version process, deploy checks, the dev login bypass and the PDF export.
+On the owner's computer only, memory notes (`MEMORY.md` index) cover the changelog and version process, deploy checks, the dev login bypass and the PDF export.
 
+## Project habits
+
+- Every feature or change covers both guest mode (limited) and paid mode (everything). Say what each gets.
+- Treat the owner as the only user until they say otherwise.
+- Ask before deciding anything about plans, pricing or what happens when a plan lapses.
+- Screen previews use the real ClaudeBorne look (brand-kit/DESIGN.md), dark and light.
+- When tests are approved, run independent parts in parallel agents, then check their findings.
+- Test sign-in changes on the emulator, never on production.
+- Test offline maps on the real iPad only.
+- Fetch before committing: cloud sessions also push to this repo.
